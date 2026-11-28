@@ -26,6 +26,7 @@ const channel = typeof BroadcastChannel === 'undefined'
   : new BroadcastChannel(CHANNEL_NAME)
 
 let lifecycle: Lifecycle = localStorage.getItem(LIFECYCLE_KEY)
+let pendingLogin: { lifecycle: string; observed: Lifecycle; session: AuthResponse } | null = null
 let refreshPromise: Promise<AuthResponse> | null = null
 let bootstrapPromise: Promise<void> | null = null
 let election: Map<string, RefreshOperation> | null = null
@@ -44,24 +45,22 @@ class ObsoleteRefresh extends Error {
 
 channel?.addEventListener('message', (event: MessageEvent<SessionMessage>) => {
   const message = event.data
-  if (!message || message.tabId === tabId ||
-      message.lifecycle !== localStorage.getItem(LIFECYCLE_KEY)) return
+  if (!message || message.tabId === tabId) return
+  const shared = localStorage.getItem(LIFECYCLE_KEY)
 
   if (message.type === 'login') {
     if (typeof message.lifecycle !== 'string' || !message.lifecycle.startsWith('login:')) return
-    if (lifecycle === message.lifecycle && useAuthStore().isAuthenticated) return
-    changeLifecycle(message.lifecycle)
-    applySession(message.session)
+    if (message.lifecycle === lifecycle && shared !== lifecycle) return
+    pendingLogin = { lifecycle: message.lifecycle, observed: shared, session: message.session }
+    reconcileLifecycle()
     return
   }
 
+  if (message.lifecycle !== shared) return
+
   if (message.type === 'anonymous') {
-    if (typeof message.lifecycle !== 'string' || lifecycle === message.lifecycle ||
-        !message.lifecycle.startsWith(message.reason + ':')) return
-    changeLifecycle(message.lifecycle)
-    finishAnonymous(message.reason)
-    if (message.reason === 'deleted') redirectToPublicEntry()
-    else void redirectToLoginIfProtected(message.reason === 'logout' ? 'logout' : 'session-expired')
+    if (typeof message.lifecycle !== 'string' || !message.lifecycle.startsWith(message.reason + ':')) return
+    reconcileLifecycle()
     return
   }
 
@@ -104,6 +103,10 @@ export function isCurrentSessionLifecycle(expected: Lifecycle): boolean {
 }
 
 export function configureSessionLifecycle(): void {
+  window.addEventListener('storage', onLifecycleStorage)
+  window.addEventListener('focus', reconcileLifecycle)
+  document.addEventListener('visibilitychange', onVisible)
+
   useAuthStore().configureRefresh(async () => {
     try {
       await refreshSessionSingleFlight()
@@ -202,11 +205,48 @@ export function completeAccountDeletion(): void {
 }
 
 export function closeSessionCoordination(): void {
+  window.removeEventListener('storage', onLifecycleStorage)
+  window.removeEventListener('focus', reconcileLifecycle)
+  document.removeEventListener('visibilitychange', onVisible)
+  pendingLogin = null
   channel?.close()
 }
 
 if (import.meta.hot) {
   import.meta.hot.dispose(closeSessionCoordination)
+}
+
+function onLifecycleStorage(event: StorageEvent): void {
+  if (event.key === LIFECYCLE_KEY && event.storageArea === localStorage) {
+    reconcileLifecycle()
+  }
+}
+
+function onVisible(): void {
+  if (document.visibilityState === 'visible') reconcileLifecycle()
+}
+
+function reconcileLifecycle(): void {
+  // Firefox can deliver the broadcast before this tab sees the shared marker.
+  const next = localStorage.getItem(LIFECYCLE_KEY)
+  if (pendingLogin && pendingLogin.lifecycle === next) {
+    const { session } = pendingLogin
+    pendingLogin = null
+    if (lifecycle === next && useAuthStore().isAuthenticated) return
+    changeLifecycle(next)
+    applySession(session)
+    return
+  }
+  if (pendingLogin && pendingLogin.observed !== next) pendingLogin = null
+
+  if (!next || next === lifecycle) return
+  const [reason, id] = next.split(':', 2)
+  if (!id || (reason !== 'logout' && reason !== 'revoked' && reason !== 'deleted')) return
+
+  changeLifecycle(next)
+  finishAnonymous(reason)
+  if (reason === 'deleted') redirectToPublicEntry()
+  else void redirectToLoginIfProtected(reason === 'logout' ? 'logout' : 'session-expired', next)
 }
 
 function endSession(reason: AnonymousReason): void {
@@ -222,6 +262,7 @@ function startLifecycle(kind: 'login' | AnonymousReason): string {
 }
 
 function publishLifecycle(kind: 'login' | AnonymousReason): string {
+  pendingLogin = null
   const next = kind + ':' + crypto.randomUUID()
   localStorage.setItem(LIFECYCLE_KEY, next)
   return next
