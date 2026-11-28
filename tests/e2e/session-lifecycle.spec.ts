@@ -133,6 +133,146 @@ for (const terminal of ['revocation', 'deletion'] as const) {
   })
 }
 
+for (const scenario of ['logout', 'revocation', 'deletion', 'refocus'] as const) {
+  test('peer reconciles ' + scenario + ' when the terminal broadcast is delayed', async ({ context, page }) => {
+    const mock = await mockAuth(context)
+    const peer = await context.newPage()
+    await page.addInitScript(() => {
+      const send = BroadcastChannel.prototype.postMessage
+      BroadcastChannel.prototype.postMessage = function (message) {
+        if (this.name === 'duit-auth-session' && message.type === 'anonymous') {
+          Reflect.set(window, 'releaseTerminalBroadcast', () => send.call(this, message))
+          return
+        }
+        send.call(this, message)
+      }
+    })
+    if (scenario === 'refocus') {
+      await peer.addInitScript(() => {
+        let suspended = false
+        const suppressFocus = (event: Event) => {
+          if (suspended) event.stopImmediatePropagation()
+        }
+        window.addEventListener('storage', (event) => {
+          if (suspended && event.key === 'duit-auth-lifecycle') event.stopImmediatePropagation()
+        }, { capture: true })
+        window.addEventListener('focus', suppressFocus, { capture: true })
+        document.addEventListener('visibilitychange', suppressFocus, { capture: true })
+        Reflect.set(window, 'suspendPeer', () => {
+          suspended = true
+        })
+        Reflect.set(window, 'resumePeer', () => {
+          suspended = false
+          window.dispatchEvent(new Event('focus'))
+        })
+      })
+    }
+
+    await page.goto('/login')
+    await peer.goto('/login')
+    await signIn(page, OLD_SESSION.user.email)
+    await expect.poll(() => token(peer)).toBe(OLD_SESSION.token)
+    await page.goto('/settings')
+    await peer.goto('/settings')
+    await expect(peer.getByText(OLD_SESSION.user.email, { exact: true })).toBeVisible()
+    if (scenario === 'refocus') {
+      await peer.evaluate(() => Reflect.get(window, 'suspendPeer')())
+    }
+
+    const held = scenario === 'logout' ? mock.holdRefresh() : undefined
+    if (held) {
+      await beginRefresh(peer, 1)
+      await held.started
+    }
+    const requestsBefore = mock.refreshesSinceLogin()
+    if (scenario === 'logout' || scenario === 'refocus') {
+      await page.bringToFront()
+      await page.getByRole('button', { name: /Sign out/ }).click()
+      await expect.poll(mock.revocations).toBe(1)
+    } else {
+      await page.evaluate(async (reason) => {
+        const path = '/src/lib/sessionCoordinator.ts'
+        const coordinator = await import(path)
+        if (reason === 'deletion') coordinator.propagateAccountDeletion()
+        else coordinator.propagateRevocation()
+      }, scenario)
+    }
+
+    if (scenario === 'refocus') {
+      await expect.poll(() => lifecycle(peer)).toMatch(/^logout:/)
+      await expect(peer.getByText(OLD_SESSION.user.email, { exact: true })).toBeVisible()
+      await peer.bringToFront()
+      await peer.evaluate(() => Reflect.get(window, 'resumePeer')())
+    }
+    await expect(peer).toHaveURL(scenario === 'deletion' ? /\/$/ : /\/login(?:\?|$)/)
+    if (scenario === 'deletion') {
+      await expect(peer.getByRole('heading', { level: 1 })).toBeVisible()
+    }
+    await expect.poll(() => token(peer)).toBeNull()
+    await expect(peer.getByText(OLD_SESSION.user.email, { exact: true })).toHaveCount(0)
+
+    if (held) {
+      held.release(200)
+      expect(await refreshResults(peer)).toEqual(['rejected'])
+      await expect.poll(() => token(peer)).toBeNull()
+    }
+    await page.evaluate(() => Reflect.get(window, 'releaseTerminalBroadcast')())
+    expect(mock.refreshesSinceLogin()).toBe(requestsBefore)
+
+    await page.goto('/login')
+    await signIn(page, NEW_SESSION.user.email)
+    if (scenario !== 'deletion') {
+      await expect.poll(() => token(peer)).toBe(NEW_SESSION.token)
+    }
+  })
+}
+
+test('peer accepts a login after its matching lifecycle marker becomes visible', async ({ context, page }) => {
+  const mock = await mockAuth(context)
+  const peer = await context.newPage()
+  await peer.addInitScript(() => {
+    const key = 'duit-auth-lifecycle'
+    let holdStorage = true
+    let staleRead = false
+    const read = Storage.prototype.getItem
+    Storage.prototype.getItem = function (name) {
+      return staleRead && this === localStorage && name === key ? null : read.call(this, name)
+    }
+    window.addEventListener('storage', event => {
+      if (holdStorage && event.key === key) event.stopImmediatePropagation()
+    }, { capture: true })
+    const listen = BroadcastChannel.prototype.addEventListener
+    BroadcastChannel.prototype.addEventListener = function (type, listener, options) {
+      if (this.name !== 'duit-auth-session' || type !== 'message' || typeof listener !== 'function') {
+        return listen.call(this, type, listener, options)
+      }
+      return listen.call(this, type, (event: MessageEvent) => {
+        staleRead = event.data.type === 'login' && holdStorage
+        try {
+          listener.call(this, event)
+          if (staleRead) Reflect.set(window, 'earlyLoginReceived', true)
+        } finally {
+          staleRead = false
+        }
+      }, options)
+    }
+    Reflect.set(window, 'resumeLoginMarker', () => {
+      holdStorage = false
+      window.dispatchEvent(new StorageEvent('storage', {
+        key, storageArea: localStorage, newValue: localStorage.getItem(key),
+      }))
+    })
+  })
+  await page.goto('/login')
+  await peer.goto('/login')
+  await signIn(page, OLD_SESSION.user.email)
+  await expect.poll(() => peer.evaluate(() => Reflect.get(window, 'earlyLoginReceived'))).toBe(true)
+  const requestsBefore = mock.refreshesSinceLogin()
+  await peer.evaluate(() => Reflect.get(window, 'resumeLoginMarker')())
+  await expect.poll(() => token(peer)).toBe(OLD_SESSION.token)
+  expect(mock.refreshesSinceLogin()).toBe(requestsBefore)
+})
+
 async function mockAuth(context: BrowserContext) {
   let active: ReturnType<typeof session> | null = null
   let revocations = 0
@@ -243,7 +383,7 @@ function lifecycle(page: Page): Promise<string | null> {
 }
 
 async function deliverDelayedMessages(page: Page, oldLifecycle: string | null, logoutLifecycle?: string | null) {
-  await page.evaluate(async ({ oldLifecycle, logoutLifecycle, session }) => {
+  await page.evaluate(async ({ oldLifecycle, logoutLifecycle, session, login }) => {
     const sender = new BroadcastChannel('duit-auth-session')
     const observer = new BroadcastChannel('duit-auth-session')
     const delivered = new Promise<void>((resolve) => {
@@ -254,6 +394,9 @@ async function deliverDelayedMessages(page: Page, oldLifecycle: string | null, l
     const operation = { tabId: 'delayed-peer', lifecycle: oldLifecycle, operationId: 'obsolete-refresh' }
     sender.postMessage({ ...operation, type: 'refresh-start' })
     sender.postMessage({ ...operation, type: 'refresh-result', session })
+    if (oldLifecycle) {
+      sender.postMessage({ type: 'login', tabId: 'delayed-peer', lifecycle: oldLifecycle, session: login })
+    }
     if (logoutLifecycle) {
       sender.postMessage({ type: 'anonymous', tabId: 'delayed-peer', lifecycle: logoutLifecycle, reason: 'logout' })
     }
@@ -261,7 +404,7 @@ async function deliverDelayedMessages(page: Page, oldLifecycle: string | null, l
     await delivered
     sender.close()
     observer.close()
-  }, { oldLifecycle, logoutLifecycle, session: LATE_REFRESH })
+  }, { oldLifecycle, logoutLifecycle, session: LATE_REFRESH, login: OLD_SESSION })
 }
 
 function deferred<T>() {
