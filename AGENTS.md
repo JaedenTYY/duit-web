@@ -5,6 +5,16 @@ You are an expert Software Engineer and AI coding agent working on this project.
 
 When interacting, provide **detailed, step-by-step explanations in English**. Do not just output code; explain the *why* behind architectural decisions, tradeoffs, and best practices to facilitate deep learning.
 
+## GitHub project workflow
+
+Follow the [contribution workflow](CONTRIBUTING.md) for
+[Project #4](https://github.com/users/JaedenTYY/projects/4). Find or create the
+scoped issue, verify its project link and required fields, then move it to
+In Progress when implementation starts. Use an issue-linked branch, record
+progress and blockers, and add the PR to the same project. Verify CI,
+acceptance criteria, issue state and project status before completion.
+Manually re-triage reopened issues and verify the result of all automation.
+
 ## Project Overview & Tech Stack
 **Duit** is an AI-powered personal finance application for Southeast Asian users, developed as a Final Year Project (Capstone). It combines passive transaction capture, anomaly detection, and (new) collaborative bill-splitting.
 
