@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { completedHabits } from './support/financialHabits';
 
 test.describe('FYP Demo Flow Smoke Tests', () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('duit:onboardingCompleted', 'true'));
     let refreshFamilyActive = false;
     const ok = (data: unknown) => ({
       status: 200,
@@ -81,6 +81,8 @@ test.describe('FYP Demo Flow Smoke Tests', () => {
         }
         return route.fulfill(ok(authResponse));
       }
+
+      if (path === '/financial-habits') return route.fulfill(ok(completedHabits));
 
       if (path === '/categories') {
         return route.fulfill(ok([
@@ -365,6 +367,7 @@ test('browser session restores by refresh without persistent access-token storag
         { 'Set-Cookie': 'duit-refresh=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0' }
       ));
     }
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits));
     if (path === '/categories') {
       return route.fulfill(ok([
         { id: 'food', name: 'Food & Dining', icon: '🍜', color: '#2563eb' },

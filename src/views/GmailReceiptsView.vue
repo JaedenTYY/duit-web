@@ -92,17 +92,17 @@ async function confirmExtraction(extraction: EmailExtraction) {
                   : 'Only the Gmail read-only scope will be requested.' }}
               </p>
               <span
-                v-if="store.status?.provider === 'mock'"
+                v-if="store.status?.provider === 'disabled'"
                 class="mt-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700"
               >
-                Mock provider
+                Gmail unavailable
               </span>
             </div>
           </div>
 
           <div class="flex flex-col gap-2 sm:flex-row">
             <button
-              v-if="!store.status?.connected"
+              v-if="!store.status?.connected && store.status?.provider !== 'disabled'"
               type="button"
               class="min-h-11 rounded-2xl bg-rose-600 px-6 py-3 font-black text-white disabled:opacity-60"
               :disabled="store.connecting"
@@ -110,7 +110,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
             >
               {{ store.connecting ? 'Connecting…' : 'Connect Gmail' }}
             </button>
-            <template v-else>
+            <template v-else-if="store.status?.connected">
               <button
                 type="button"
                 class="min-h-11 rounded-2xl bg-blue-600 px-6 py-3 font-black text-white disabled:opacity-60"

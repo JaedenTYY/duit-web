@@ -12,6 +12,26 @@ vi.mock('@/lib/sessionCoordinator', () => ({
   }),
 }))
 
+const getFinancialHabits = vi.hoisted(() => vi.fn())
+vi.mock('@/api/generated/financial-habits-controller/financial-habits-controller', () => ({
+  getFinancialHabits,
+  saveFinancialHabits: vi.fn(),
+}))
+
+const COMPLETED = {
+  data: {
+    habits: {
+      paymentMethod: 'CASH',
+      incomeCycle: 'MONTHLY',
+      topSpendArea: 'FOOD',
+      splitFrequency: 'RARELY',
+      primaryGoal: 'TRACK',
+      createdAt: '2026-07-01T00:00:00.000Z',
+      updatedAt: '2026-07-01T00:00:00.000Z',
+    },
+  },
+}
+
 const USER: User = {
   id: '5e51fe8c-306d-463c-9c76-dd5368bfa5ab',
   email: 'user@example.test',
@@ -26,6 +46,7 @@ describe('authenticationGuard', () => {
     vi.setSystemTime(new Date('2026-07-27T00:00:00.000Z'))
     vi.stubGlobal('localStorage', createMemoryStorage())
     setActivePinia(createPinia())
+    getFinancialHabits.mockReset().mockResolvedValue(COMPLETED)
   })
 
   afterEach(() => {
@@ -77,6 +98,29 @@ describe('authenticationGuard', () => {
       authenticatedNext
     )
     expect(authenticatedNext).toHaveBeenCalledWith()
+  })
+
+  it('sends signed-in users without saved answers to the welcome questions', async () => {
+    getFinancialHabits.mockResolvedValue({ data: {} })
+    useAuthStore().setSession('access-token', USER, '2026-07-27T00:15:00.000Z')
+    const next = vi.fn()
+
+    await authenticationGuard(route('/dashboard', 'dashboard', {}), route('/login', 'login', { hideNav: true }), next)
+
+    expect(next).toHaveBeenCalledWith({ name: 'welcome' })
+  })
+
+  it('requires sign-in for the welcome questions even though they hide the nav', async () => {
+    const next = vi.fn()
+
+    await authenticationGuard(
+      route('/welcome', 'welcome', { hideNav: true, requiresAuth: true }),
+      route('/', 'landing', { hideNav: true }),
+      next
+    )
+
+    expect(next).toHaveBeenCalledWith({ name: 'landing' })
+    expect(getFinancialHabits).not.toHaveBeenCalled()
   })
 
   it('resolves unknown paths to a real not-found recovery route', () => {

@@ -6,9 +6,12 @@ import type {
   AuthResponse,
 } from '@/api/generated/model'
 
+export const AUTH_REQUEST_TIMEOUT_MS = 5_000
+
 const transport = axios.create({
   baseURL: CONFIG.API_BASE_URL,
   withCredentials: true,
+  timeout: AUTH_REQUEST_TIMEOUT_MS,
   headers: {
     Accept: 'application/json',
   },

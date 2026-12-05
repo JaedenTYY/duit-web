@@ -61,102 +61,15 @@ const router = useRouter()
           </small>
         </div>
 
-        <!-- Realistic App Preview Matching Foundations -->
-        <div class="landing-preview" aria-label="Preview of Duit mobile home">
-          <div class="preview-top">
-            <div>
-              <strong>November</strong>
-              <small>25 Oct – 24 Nov · day 9 of 31</small>
-            </div>
-            <span class="preview-bell" aria-hidden="true">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.75"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"
-                />
-              </svg>
-              <span class="preview-dot" />
-            </span>
-          </div>
-
+        <div class="landing-preview" aria-label="What you can do with Duit">
+          <div class="preview-top"><strong>Your spending</strong></div>
           <div class="preview-hero">
-            <span class="preview-eyebrow">Spent so far</span>
-            <div class="preview-amount num">
-              <span>RM</span> 1,386<small>.40</small>
-            </div>
-            <p class="preview-sub">RM 96 more than this point last cycle</p>
-
-            <!-- Segmented Category Bar -->
-            <div
-              class="preview-bar"
-              role="img"
-              aria-label="Spending breakdown: Food 30%, Shopping 28%, Groceries 16%, Transport 12%, Other 14%"
-            >
-              <div style="flex: 30; background: #c9772e" />
-              <div style="flex: 28; background: #a0566e" />
-              <div style="flex: 16; background: #4c8466" />
-              <div style="flex: 12; background: #3f6c98" />
-              <div style="flex: 14; background: #b5afa4" />
-            </div>
-            <div class="preview-legend num">
-              <span><strong>Food</strong> 30%</span>
-              <span><strong>Shopping</strong> 28%</span>
-              <span><strong>Groceries</strong> 16%</span>
-              <span><strong>Transport</strong> 12%</span>
-            </div>
+            <span class="preview-eyebrow">Activity</span>
+            <p class="preview-sub">Add an expense or scan a receipt to see where your money goes.</p>
           </div>
-
-          <!-- To Review Queue Preview -->
           <div class="preview-section">
-            <div class="preview-sec-head">
-              <strong>To review</strong>
-              <span class="preview-tag num">2</span>
-            </div>
-            <div class="preview-grp">
-              <div class="preview-row">
-                <div
-                  class="preview-av"
-                  style="background: #f9e6dc; color: #a3421a"
-                >
-                  !
-                </div>
-                <div class="preview-rt">
-                  <b>Shopee · RM 389.00</b>
-                  <span>Unusual for you</span>
-                </div>
-                <span class="preview-link">Review</span>
-              </div>
-              <div class="preview-row">
-                <div
-                  class="preview-av"
-                  style="background: #e2eeea; color: #0a4540"
-                >
-                  HK
-                </div>
-                <div class="preview-rt">
-                  <b>Hakka Kitchen split</b>
-                  <span>2 people waiting</span>
-                </div>
-                <span class="preview-link">Open</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Mobile Nav Preview -->
-          <div class="preview-nav">
-            <span class="active">Home</span>
-            <span>Activity</span>
-            <b class="preview-add-fab">＋</b>
-            <span>Split</span>
-            <span>You</span>
+            <div class="preview-sec-head"><strong>Shared bills</strong></div>
+            <p class="preview-sub">Create a split and share it with the people who paid with you.</p>
           </div>
         </div>
       </section>
@@ -343,7 +256,7 @@ const router = useRouter()
   font-size: 13px;
 }
 
-/* Phone Mockup Preview */
+/* Capability overview */
 .landing-preview {
   position: relative;
   width: 390px;
@@ -370,28 +283,6 @@ const router = useRouter()
   color: #1c1b19;
 }
 
-.preview-top small {
-  display: block;
-  font-size: 12px;
-  color: #6e6a62;
-}
-
-.preview-bell {
-  position: relative;
-  color: #1c1b19;
-}
-
-.preview-dot {
-  position: absolute;
-  top: -1px;
-  right: -1px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #d9a23a;
-  box-shadow: 0 0 0 2px #f7f5f0;
-}
-
 .preview-hero {
   display: flex;
   flex-direction: column;
@@ -403,47 +294,10 @@ const router = useRouter()
   color: #57534c;
 }
 
-.preview-amount {
-  font-size: 38px;
-  line-height: 42px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #1c1b19;
-}
-
-.preview-amount span {
-  font-size: 22px;
-  color: #57534c;
-  margin-right: 4px;
-}
-
-.preview-amount small {
-  font-size: 28px;
-  color: #6e6a62;
-}
-
 .preview-sub {
   margin: 4px 0 0;
   color: #57534c;
   font-size: 12px;
-}
-
-.preview-bar {
-  display: flex;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  gap: 2px;
-  margin-top: 14px;
-}
-
-.preview-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 11px;
-  color: #57534c;
-  margin-top: 6px;
 }
 
 .preview-section {
@@ -462,109 +316,6 @@ const router = useRouter()
   font-weight: 600;
 }
 
-.preview-tag {
-  background: #1c1b19;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 0 6px;
-  border-radius: 999px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-}
-
-.preview-grp {
-  background: #ffffff;
-  border-radius: 14px;
-  padding: 0 12px;
-  border: 1px solid #e4e0d7;
-}
-
-.preview-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 0;
-  border-bottom: 1px solid #efece5;
-  font-size: 13px;
-}
-
-.preview-row:last-child {
-  border-bottom: 0;
-}
-
-.preview-av {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  flex: none;
-}
-
-.preview-rt {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-}
-
-.preview-rt b {
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.preview-rt span {
-  font-size: 11px;
-  color: #57534c;
-}
-
-.preview-link {
-  color: #0e5a52;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.preview-nav {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 64px;
-  border-top: 1px solid #e4e0d7;
-  border-radius: 0 0 28px 28px;
-  background: #ffffff;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  font-size: 11px;
-  font-weight: 500;
-  color: #57534c;
-}
-
-.preview-nav .active {
-  color: #0e5a52;
-  font-weight: 600;
-}
-
-.preview-add-fab {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: #0e5a52;
-  color: #ffffff;
-  display: grid;
-  place-items: center;
-  font-size: 20px;
-}
-
-/* Steps Section */
 .landing-steps {
   padding: 80px 24px;
   border-top: 1px solid #e4e0d7;
@@ -640,7 +391,7 @@ const router = useRouter()
 
 @media (max-width: 860px) {
   .landing-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 48px;
     padding: 40px 20px 60px;
   }

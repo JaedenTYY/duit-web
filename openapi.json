@@ -232,6 +232,30 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseFinancialHabitsResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/FinancialHabitsResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
+      "ApiResponseFinancialHabitsStateResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/FinancialHabitsStateResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseGmailConnectResponse" : {
         "properties" : {
           "data" : {
@@ -1230,6 +1254,48 @@
         "required" : [ "confidence", "currency", "fieldsNeedingReview", "lineItems", "paymentMethod", "total" ],
         "type" : "object"
       },
+      "FinancialHabitsResponse" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "incomeCycle" : {
+            "enum" : [ "MONTHLY", "BIWEEKLY", "IRREGULAR", "ALLOWANCE" ],
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "enum" : [ "CASH", "CARD", "EWALLET", "MIXED" ],
+            "type" : "string"
+          },
+          "primaryGoal" : {
+            "enum" : [ "TRACK", "SAVE", "CATCH_UNUSUAL", "SPLIT_FAIRLY" ],
+            "type" : "string"
+          },
+          "splitFrequency" : {
+            "enum" : [ "RARELY", "MONTHLY", "WEEKLY" ],
+            "type" : "string"
+          },
+          "topSpendArea" : {
+            "enum" : [ "FOOD", "TRANSPORT", "SHOPPING", "BILLS", "FUN" ],
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "updatedAt" ],
+        "type" : "object"
+      },
+      "FinancialHabitsStateResponse" : {
+        "properties" : {
+          "habits" : {
+            "$ref" : "#/components/schemas/FinancialHabitsResponse"
+          }
+        },
+        "type" : "object"
+      },
       "GmailConnectResponse" : {
         "properties" : {
           "authorizationUrl" : {
@@ -1862,6 +1928,31 @@
           }
         },
         "required" : [ "requestId", "timestamp" ],
+        "type" : "object"
+      },
+      "SaveFinancialHabitsRequest" : {
+        "properties" : {
+          "incomeCycle" : {
+            "enum" : [ "MONTHLY", "BIWEEKLY", "IRREGULAR", "ALLOWANCE" ],
+            "type" : "string"
+          },
+          "paymentMethod" : {
+            "enum" : [ "CASH", "CARD", "EWALLET", "MIXED" ],
+            "type" : "string"
+          },
+          "primaryGoal" : {
+            "enum" : [ "TRACK", "SAVE", "CATCH_UNUSUAL", "SPLIT_FAIRLY" ],
+            "type" : "string"
+          },
+          "splitFrequency" : {
+            "enum" : [ "RARELY", "MONTHLY", "WEEKLY" ],
+            "type" : "string"
+          },
+          "topSpendArea" : {
+            "enum" : [ "FOOD", "TRANSPORT", "SHOPPING", "BILLS", "FUN" ],
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "SelectBillItemsRequest" : {
@@ -4437,6 +4528,250 @@
           }
         },
         "tags" : [ "category-controller" ]
+      }
+    },
+    "/financial-habits" : {
+      "get" : {
+        "operationId" : "getFinancialHabits",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseFinancialHabitsStateResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "financial-habits-controller" ]
+      },
+      "put" : {
+        "operationId" : "saveFinancialHabits",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveFinancialHabitsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseFinancialHabitsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "financial-habits-controller" ]
       }
     },
     "/gmail/callback" : {

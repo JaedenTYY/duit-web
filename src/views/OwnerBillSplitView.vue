@@ -160,7 +160,7 @@ async function applyPaymentProfile() {
           </section>
           <section class="owner-section owner-people">
             <div class="owner-heading">
-              <h2>People</h2>
+              <h2 class="section-title">People</h2>
               <button
                 type="button"
                 :disabled="isTerminalBill"
@@ -186,7 +186,7 @@ async function applyPaymentProfile() {
             </div>
           </section>
           <section class="owner-section owner-items">
-            <h2>Receipt items</h2>
+            <h2 class="section-title">Receipt items</h2>
             <div class="owner-list">
               <BillItemCard
                 v-for="item in currentBill.items"
@@ -200,7 +200,7 @@ async function applyPaymentProfile() {
         <div>
           <QRShareCard :share-url="shareUrl" />
           <section class="owner-section owner-allocation">
-            <h2>Allocation</h2>
+            <h2 class="section-title tone-saffron">Allocation</h2>
             <dl>
               <div>
                 <dt>Not yet assigned</dt>
@@ -339,16 +339,16 @@ async function applyPaymentProfile() {
   font-size: 13px;
 }
 .owner-section {
-  margin-top: 28px;
-}
-.owner-section h2 {
-  margin: 0 0 12px;
-  font-size: 17px;
+  margin-top: var(--space-6);
 }
 .owner-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: var(--space-3);
+}
+.owner-heading .section-title {
+  margin: 0;
 }
 .owner-heading button {
   min-height: 44px;

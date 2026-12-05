@@ -5,7 +5,10 @@ import { useTransactionStore } from '@/stores/transaction'
 import { useBillStore } from '@/stores/bill'
 import { useAnomalyStore } from '@/stores/anomaly'
 import { useInsightStore } from '@/stores/insight'
+import { useHabitsStore } from '@/stores/habits'
+import { recommendedActions } from '@/utils/habitGuide'
 import { formatCurrency } from '@/utils/currency'
+import { useCountUp } from '@/composables/useCountUp'
 import { toPresentationNumber } from '@/utils/financialDecimal'
 import {
   currentReportingYearMonth,
@@ -21,6 +24,7 @@ const transactions = useTransactionStore()
 const bills = useBillStore()
 const anomalies = useAnomalyStore()
 const insights = useInsightStore()
+const habits = useHabitsStore()
 
 const now = new Date()
 const { year, month } = currentReportingYearMonth(now)
@@ -34,12 +38,21 @@ const dayOfMonth = new Intl.DateTimeFormat('en-MY', {
 }).format(now)
 const totalDaysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
 
+const spentAmount = useCountUp(() => transactions.monthlySummary?.totalSpend)
 const spentDisplay = computed(() => {
   const summary = transactions.monthlySummary
-  return summary ? formatCurrency(summary.totalSpend, summary.currency) : null
+  return summary && spentAmount.value
+    ? formatCurrency(spentAmount.value, summary.currency)
+    : null
 })
 
 const recent = computed(() => transactions.transactions.slice(0, 5))
+// Shown to new users until they have a handful of records.
+const plan = computed(() =>
+  habits.habits && transactions.transactions.length < 5
+    ? recommendedActions(habits.habits)
+    : []
+)
 const pendingAnomalies = computed(() =>
   anomalies.anomalies.filter((alert) => alert.status === 'pending')
 )
@@ -188,7 +201,24 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
     <div class="home-grid">
       <div class="home-column">
-        <section class="home-spend" aria-labelledby="home-spend-title">
+        <section v-if="plan.length" class="home-plan" aria-labelledby="home-plan-title">
+          <p class="home-plan-eyebrow">Picked for you</p>
+          <h2 id="home-plan-title">Your first steps with Duit</h2>
+          <ol>
+            <li v-for="(action, i) in plan" :key="action.to">
+              <RouterLink :to="action.to" class="home-plan-step">
+                <span class="home-plan-num num">{{ i + 1 }}</span>
+                <span class="rt">
+                  <b>{{ action.title }}</b>
+                  <span>{{ action.detail }}</span>
+                </span>
+                <span class="home-plan-go" aria-hidden="true">→</span>
+              </RouterLink>
+            </li>
+          </ol>
+        </section>
+
+        <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
           <h2 id="home-spend-title" class="home-caption">Spent so far</h2>
 
           <LoadingSkeleton
@@ -213,8 +243,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </template>
         </section>
 
-        <section class="home-section" aria-labelledby="home-review-title">
-          <h2 id="home-review-title" class="home-section-title">
+        <section class="home-section" data-tour="review" aria-labelledby="home-review-title">
+          <h2 id="home-review-title" class="section-title tone-saffron">
             To review
             <span v-if="toReviewCount" class="home-count tag num">{{
               toReviewCount
@@ -271,7 +301,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
         <section class="home-section" aria-labelledby="home-recent-title">
           <div class="home-section-heading">
-            <h2 id="home-recent-title" class="home-section-title">Recent</h2>
+            <h2 id="home-recent-title" class="section-title">Recent</h2>
             <RouterLink to="/transactions" class="home-link"
               >See all activity</RouterLink
             >
@@ -310,8 +340,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       </div>
 
       <div class="home-column">
-        <section class="home-week" aria-labelledby="home-week-title">
-          <h2 id="home-week-title">Weekly review</h2>
+        <section class="home-week" data-tour="week" aria-labelledby="home-week-title">
+          <h2 id="home-week-title">Your week in review</h2>
           <ErrorBanner :message="insights.error" />
           <LoadingSkeleton
             v-if="insights.loading && !latestInsight"
@@ -340,12 +370,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             Record expenses to build your first weekly review.
           </p>
           <RouterLink to="/insights" class="home-link">
-            Open weekly review <span aria-hidden="true">→</span>
+            Read the full review <span aria-hidden="true">→</span>
           </RouterLink>
         </section>
 
         <section class="home-section" aria-labelledby="home-tools-title">
-          <h2 id="home-tools-title" class="home-section-title">Money tools</h2>
+          <h2 id="home-tools-title" class="section-title">Money tools</h2>
           <div class="grp">
             <RouterLink to="/inbox" class="row">
               <span class="av home-tool-icon"><AppIcon name="receipt" /></span>
@@ -376,14 +406,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 28px;
+  gap: var(--space-6);
   min-width: 0;
 }
 
 .home-header,
 .home-header-actions,
-.home-section-heading,
-.home-section-title {
+.home-section-heading {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -395,8 +424,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 }
 
 .home-header h1 {
-  font-size: 17px;
-  line-height: 24px;
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.home-header .home-caption {
+  margin-top: var(--space-1);
 }
 
 .home-header-actions {
@@ -446,7 +481,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 28px;
+  gap: var(--space-6);
 }
 
 .home-spend,
@@ -455,7 +490,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -488,9 +523,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   font-size: 0.58em;
 }
 
-.home-section-title {
-  font-size: 17px;
-  line-height: 24px;
+.home-section .section-title {
+  margin: 0;
 }
 
 .home-count {
@@ -568,12 +602,18 @@ a.row:hover .rt b {
 }
 
 .home-week {
-  gap: 8px;
+  gap: var(--space-2);
   padding: 20px 20px 12px;
+  border-top: 4px solid var(--plum);
+  background: linear-gradient(180deg, var(--plum-tint), var(--panel) 55%);
+}
+
+.home-week .home-link {
+  color: var(--plum);
 }
 
 .home-week h2 {
-  color: var(--caption);
+  color: var(--plum);
   font-size: 12px;
   line-height: 16px;
   letter-spacing: 0.06em;
@@ -614,7 +654,96 @@ a.row:hover .rt b {
 }
 
 .home-week-chart li:last-child .home-week-bar {
-  background: var(--accent);
+  background: var(--plum);
+}
+
+.home-plan {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 22px 20px 14px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%);
+  color: #fff;
+}
+
+.home-plan::after {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(217 162 58 / 0.45), transparent 70%);
+  pointer-events: none;
+}
+
+.home-plan-eyebrow {
+  color: var(--saffron);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-plan h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.home-plan ol {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-plan-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+.home-plan li:first-child .home-plan-step {
+  border-top: 0;
+}
+
+.home-plan-step .rt b {
+  color: #fff;
+}
+
+.home-plan-step .rt span {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.home-plan-num {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.home-plan-go {
+  color: var(--saffron);
+  font-size: 18px;
+  transition: transform 150ms ease;
+}
+
+.home-plan-step:hover .home-plan-go {
+  transform: translateX(3px);
 }
 
 @media (max-width: 860px) {
@@ -625,15 +754,17 @@ a.row:hover .rt b {
 
 @media (min-width: 861px) {
   .duit-home-page,
-  .home-column,
+  .home-column {
+    gap: var(--space-6);
+  }
+
   .home-grid {
-    gap: 32px;
+    gap: var(--space-6) 40px;
   }
 
   .home-header h1 {
-    font-size: 28px;
-    line-height: 34px;
-    font-weight: 700;
+    font-size: 34px;
+    line-height: 40px;
   }
 
   .home-header-actions {

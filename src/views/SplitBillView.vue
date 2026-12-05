@@ -34,7 +34,7 @@ async function uploadReceipt(file: File) {
       </section>
 
       <aside class="split-how">
-        <h2>How it works</h2>
+        <h2 class="section-title tone-plum">How it works</h2>
         <ol>
           <li>
             <span>1</span>
@@ -89,11 +89,8 @@ async function uploadReceipt(file: File) {
   background: var(--panel);
 }
 
-.split-how h2 {
-  margin: 0 0 20px;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1c1b19;
+.split-how .section-title {
+  margin-bottom: var(--space-5);
 }
 
 .split-how ol {

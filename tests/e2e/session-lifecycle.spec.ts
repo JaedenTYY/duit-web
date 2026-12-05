@@ -1,3 +1,4 @@
+import { completedHabits } from './support/financialHabits'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 
 const OLD_SESSION = session('old')
@@ -123,7 +124,7 @@ for (const terminal of ['revocation', 'deletion'] as const) {
 
     expect(await refreshResults(page)).toEqual(['rejected'])
     if (terminal === 'deletion') {
-      await expect(peer).toHaveURL('http://127.0.0.1:5173/')
+      await expect(peer).toHaveURL('/')
       await expect(peer.getByRole('heading', { level: 1 })).toBeVisible()
     }
     await expect.poll(() => token(peer)).toBeNull()
@@ -290,6 +291,7 @@ async function mockAuth(context: BrowserContext) {
     if (path === '/api/auth/csrf') {
       return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'masked-csrf' }))
     }
+    if (path === '/api/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/api/auth/login') {
       active = route.request().postDataJSON().email === NEW_SESSION.user.email ? NEW_SESSION : OLD_SESSION
       refreshCount = 0

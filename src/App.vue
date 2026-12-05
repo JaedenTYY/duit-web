@@ -21,6 +21,7 @@ interface NavItem {
   label: string
   icon: AppIconName
   badge?: number
+  tour?: string
 }
 
 const navItems = computed<NavItem[]>(() => [
@@ -31,8 +32,9 @@ const navItems = computed<NavItem[]>(() => [
     label: 'Split',
     icon: 'users',
     badge: billStore.bill ? 1 : undefined,
+    tour: 'split',
   },
-  { to: '/settings', label: 'You', icon: 'user' },
+  { to: '/settings', label: 'You', icon: 'user', tour: 'you' },
 ])
 
 const active = (path: string) =>
@@ -69,6 +71,7 @@ function openSplit() {
       <button
         type="button"
         class="sidebar-add"
+        data-tour="add"
         aria-label="Add spending"
         @click="showAddSheet = true"
       >
@@ -80,6 +83,7 @@ function openSplit() {
           v-for="item in navItems"
           :key="item.to"
           :to="item.to"
+          :data-tour="item.tour"
           class="nav-link"
           :class="{ selected: active(item.to) }"
           :aria-current="active(item.to) ? 'page' : undefined"
@@ -124,6 +128,7 @@ function openSplit() {
       <button
         type="button"
         class="mobile-scan"
+        data-tour="add"
         aria-label="Add spending"
         @click="showAddSheet = true"
       >
@@ -132,6 +137,7 @@ function openSplit() {
 
       <RouterLink
         :to="navItems[2].to"
+        :data-tour="navItems[2].tour"
         :class="{ selected: active(navItems[2].to) }"
         :aria-current="active(navItems[2].to) ? 'page' : undefined"
       >
@@ -141,6 +147,7 @@ function openSplit() {
 
       <RouterLink
         :to="navItems[3].to"
+        :data-tour="navItems[3].tour"
         :class="{ selected: active(navItems[3].to) }"
         :aria-current="active(navItems[3].to) ? 'page' : undefined"
       >
