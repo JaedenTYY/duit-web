@@ -1,9 +1,10 @@
 """Local regression coverage for release gates. No provider credentials or network."""
 from email.message import Message
 from pathlib import Path
+import os
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import json
 
 import release
@@ -62,6 +63,44 @@ class ReleaseTest(TestCase):
             with self.subTest(url=url), patch.object(release, 'request', side_effect=bad_response), self.assertRaises(SystemExit):
                 release.verify_host(origin, manifest, {'authentication': 'synthetic'}, True)
 
+
+    def test_first_production_uses_verified_azure_fallback_without_a_prior_vercel_alias(self):
+        origin = 'https://app.duit-now.my'
+        inspect = Mock(side_effect=AssertionError('bootstrap must not require a previous Vercel deployment'))
+        with patch.dict(os.environ, {'DUIT_VERCEL_PRODUCTION_ROUTE': 'azure-bootstrap',
+                                     'DUIT_VERCEL_PRODUCTION_ALIAS': 'duit-web-nu.vercel.app'}, clear=True), \
+                patch.object(release, 'verify_azure_landing') as verify:
+            target, recovery = release.production_route(origin, inspect)
+            self.assertEqual(target, 'https://duit-web-nu.vercel.app')
+            self.assertEqual(recovery, f'DNS rollback {release.AZURE_LANDING_CNAME}')
+            verify.assert_called_once_with(origin)
+            inspect.assert_not_called()
+            with patch.dict(os.environ, {'DUIT_VERCEL_ROLLBACK_ID': 'dpl_old'}), self.assertRaises(SystemExit):
+                release.production_route(origin, inspect)
+
+    def test_first_production_rejects_unverified_azure_fallback(self):
+        origin = 'https://app.duit-now.my'
+        with patch.object(release, 'verify_cname') as verify, \
+                patch.object(release, 'request', return_value=(200, {}, b'wrong landing page')), \
+                self.assertRaises(SystemExit):
+            release.verify_azure_landing(origin)
+        verify.assert_called_once_with(origin, release.AZURE_LANDING_CNAME)
+
+    def test_steady_production_requires_recorded_deployment_at_current_alias(self):
+        origin = 'https://app.duit-now.my'
+        previous = {'id': 'dpl_recorded', 'target': 'production', 'aliasAssigned': True}
+        with patch.dict(os.environ, {'DUIT_VERCEL_PRODUCTION_ROUTE': 'vercel-steady',
+                                     'DUIT_VERCEL_ROLLBACK_ID': 'dpl_recorded',
+                                     'DUIT_VERCEL_CNAME': 'project.vercel-dns-017.com.'}, clear=True), \
+                patch.object(release, 'verify_cname') as verify, \
+                patch.object(release, 'request', return_value=(200, {}, b'')):
+            inspect = Mock(side_effect=[previous, {'id': 'dpl_other'}])
+            with self.assertRaises(SystemExit):
+                release.production_route(origin, inspect)
+            inspect = Mock(side_effect=[previous, previous])
+            self.assertEqual(release.production_route(origin, inspect),
+                             (origin, 'Vercel Instant Rollback dpl_recorded'))
+            verify.assert_called_with(origin, 'project.vercel-dns-017.com')
 
 if __name__ == '__main__':
     main()

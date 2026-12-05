@@ -13,6 +13,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 HERE = Path(__file__).resolve().parent
 AZURE_CONFIG = 'staticwebapp.config.json'
+AZURE_LANDING_CNAME = 'ashy-field-0378c5600.4.azurestaticapps.net'
+AZURE_LANDING_INDEX = '6d8c269e9e1f4abdaf936e304c82d4076ef9a5bd00dae4fc1f1652b68b9e3bf3'
 
 
 def require(condition, message):
@@ -118,6 +120,43 @@ def verify_host(origin, public, headers, protected):
     print(f'HOSTED PASS files={len(public)} origin={origin}')
 
 
+def verify_cname(origin, expected):
+    host = urlsplit(origin).hostname
+    for nameserver in ('hyperion.dns-parking.com', 'atlas.dns-parking.com', '1.1.1.1'):
+        answer = subprocess.run(['dig', '+time=3', '+tries=1', '+short', '@' + nameserver, 'CNAME', host], capture_output=True, text=True, timeout=8)
+        require(answer.returncode == 0 and answer.stdout.strip().lower().rstrip('.') == expected, 'Final hostname CNAME gate failed')
+
+
+def verify_azure_landing(origin):
+    verify_cname(origin, AZURE_LANDING_CNAME)
+    status, _, body = request(origin + '/')
+    require(status == 200 and digest(body) == AZURE_LANDING_INDEX, 'Existing Azure landing page did not match the rollback evidence')
+
+
+def production_route(public_origin, inspect):
+    route = os.environ.get('DUIT_VERCEL_PRODUCTION_ROUTE')
+    rollback = os.environ.get('DUIT_VERCEL_ROLLBACK_ID', '')
+    if route == 'azure-bootstrap':
+        require(not rollback, 'Clear the Vercel rollback ID for the Azure DNS bootstrap')
+        alias = os.environ.get('DUIT_VERCEL_PRODUCTION_ALIAS', '')
+        require(re.fullmatch(r'duit-web(?:-[a-z0-9-]+)?\.vercel\.app', alias), 'Reviewed Vercel production hostname is missing')
+        verify_azure_landing(public_origin)
+        return f'https://{alias}', f'DNS rollback {AZURE_LANDING_CNAME}'
+
+    require(route == 'vercel-steady', 'Select the approved production route explicitly')
+    require(re.fullmatch(r'dpl_[A-Za-z0-9]+', rollback), 'Approved rollback deployment is missing')
+    cname = os.environ.get('DUIT_VERCEL_CNAME', '').lower().rstrip('.')
+    require(re.fullmatch(r'[a-z0-9][a-z0-9.-]*\.(?:vercel-dns\.com|vercel-dns-\d+\.com|vercel-dns-\d+\.net)', cname), 'Approved Vercel CNAME is missing')
+    verify_cname(public_origin, cname)
+    previous = inspect(rollback)
+    require(previous.get('target') == 'production' and previous.get('aliasAssigned'), 'Rollback target is not serving production')
+    current = inspect(urlsplit(public_origin).hostname)
+    require(current.get('id') == rollback, 'Final hostname does not resolve to the approved current Vercel deployment')
+    status, _, _ = request(public_origin + '/')
+    require(status == 200, f'Final hostname is not serving valid HTTPS content HTTP {status}')
+    return public_origin, f'Vercel Instant Rollback {rollback}'
+
+
 def publish(mode, release, staging, public):
     expect_full_bundle(staging, public)
     require(os.environ.get('DUIT_VERCEL_UPLOADS_ALLOWED') == 'true', 'Vercel uploads are disabled')
@@ -132,16 +171,6 @@ def publish(mode, release, staging, public):
     require(re.fullmatch(r'prj_[A-Za-z0-9]+', project) and re.fullmatch(r'(?:team_)?[A-Za-z0-9]+', org), 'Vercel project identifiers are missing or invalid')
     require(scope == 'jaedentyys-projects' and token and bypass, 'Vercel scope or environment credentials are missing')
     hosted_headers = {'x-vercel-protection-bypass': bypass}
-    rollback = os.environ.get('DUIT_VERCEL_ROLLBACK_ID', '')
-    if mode == 'production':
-        require(re.fullmatch(r'dpl_[A-Za-z0-9]+', rollback), 'Approved rollback deployment is missing')
-        cname = os.environ.get('DUIT_VERCEL_CNAME', '').lower().rstrip('.')
-        require(re.fullmatch(r'[a-z0-9][a-z0-9.-]*\.(?:vercel-dns\.com|vercel-dns-\d+\.com|vercel-dns-\d+\.net)', cname), 'Approved Vercel CNAME is missing')
-        domain = urlsplit(release['publicOrigin']).hostname
-        for nameserver in ('hyperion.dns-parking.com', 'atlas.dns-parking.com', '1.1.1.1'):
-            answer = subprocess.run(['dig', '+time=3', '+tries=1', '+short', '@' + nameserver, 'CNAME', domain], capture_output=True, text=True, timeout=8)
-            require(answer.returncode == 0 and answer.stdout.strip().lower().rstrip('.') == cname, 'Final hostname CNAME gate failed')
-
     query = '?' + urlencode({'teamId': org}) if org.startswith('team_') else ''
     auth = {'Authorization': f'Bearer {token}'}
     settings = read_json(f'https://api.vercel.com/v9/projects/{project}{query}', auth)
@@ -153,12 +182,7 @@ def publish(mode, release, staging, public):
         return info
 
     if mode == 'production':
-        previous = inspect(rollback)
-        require(previous.get('target') == 'production' and previous.get('aliasAssigned'), 'Rollback target is not serving production')
-        current = inspect(urlsplit(release['publicOrigin']).hostname)
-        require(current.get('id') == rollback, 'Final hostname does not resolve to the approved current Vercel deployment')
-        status, _, _ = request(release['publicOrigin'] + '/')
-        require(status == 200, f'Final hostname is not serving valid HTTPS content HTTP {status}')
+        production_origin, rollback_plan = production_route(release['publicOrigin'], inspect)
 
     (staging / '.vercel' / 'project.json').write_text(json.dumps({'projectId': project, 'orgId': org, 'projectName': 'duit-web'}))
     cli = os.environ['VERCEL_CLI']
@@ -186,10 +210,13 @@ def publish(mode, release, staging, public):
     verify_host(origin, public, hosted_headers, protected=True)
     print(f'VERCEL {mode} verified {deployment_id} {origin} frontend={release["frontend"]} manifest={release["manifestSha256"]}')
     if mode == 'production':
-        print(f'Production rollback deployment {rollback}')
+        print(f'Production rollback {rollback_plan}')
         command('promote', deployment_id, '--yes')
-        require(inspect(urlsplit(release['publicOrigin']).hostname).get('id') == deployment_id, 'Production alias points elsewhere')
-        verify_host(release['publicOrigin'], public, {}, protected=False)
+        require(inspect(urlsplit(production_origin).hostname).get('id') == deployment_id, 'Production alias points elsewhere')
+        verify_host(production_origin, public, {}, protected=False)
+        if production_origin != release['publicOrigin']:
+            verify_azure_landing(release['publicOrigin'])
+            print('BOOTSTRAP PASS Vercel production hostname verified; custom domain still serves the Azure landing page')
 
 
 def main():
