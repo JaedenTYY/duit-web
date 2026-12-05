@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { logger } from '@/utils/logger'
 import { CONFIG } from '@/config'
 import { extractApiFailure } from '@/lib/apiError'
+import { AUTH_REQUEST_TIMEOUT_MS } from '@/lib/authTransport'
 import {
   getSessionLifecycle,
   isCurrentSessionLifecycle,
@@ -33,6 +34,9 @@ api.interceptors.request.use(
       return Promise.reject(new Error('Refusing credentialed request to an untrusted origin'))
     }
     config.withCredentials = true
+    if (config.url === '/auth/login' || config.url === '/auth/register') {
+      config.timeout ||= AUTH_REQUEST_TIMEOUT_MS
+    }
     const duitConfig = config as DuitRequestConfig
     const token = useAuthStore().token
     if (duitConfig._duitAuthRetried &&
