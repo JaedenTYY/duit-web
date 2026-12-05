@@ -55,6 +55,8 @@ jobs:
           npm ci
           npm run verify:api-contract
           npm run build
+      - name: Audit the locked native upload client
+        run: npm audit --prefix .github/vercel/uploader --package-lock-only --audit-level=high
       - name: Verify all 44 approved files and prepare the 43-file Vercel package
         id: package
         run: |

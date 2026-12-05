@@ -45,9 +45,11 @@ jobs:
           test "$(sha256sum "$RUNNER_TEMP/download/duit-vercel.tar" | cut -d' ' -f1)" = "$BUNDLE_SHA256"
           mkdir "$RUNNER_TEMP/prebuilt"
           tar -xf "$RUNNER_TEMP/download/duit-vercel.tar" -C "$RUNNER_TEMP/prebuilt"
-          cli_version="$(jq -er .cli .github/vercel/release.json)"
-          npm install --prefix "$RUNNER_TEMP/vercel-cli" --ignore-scripts --no-fund --save-exact "vercel@$cli_version"
-          npm audit --prefix "$RUNNER_TEMP/vercel-cli" --omit=dev --audit-level=high
+          test "$(uname -m)" = x86_64
+          npm ci --prefix .github/vercel/uploader --ignore-scripts --no-fund
+          npm audit --prefix .github/vercel/uploader --audit-level=high
+          binary=".github/vercel/uploader/node_modules/@vercel/vc-native-linux-x64/bin/vercel"
+          test "$(VERCEL_TELEMETRY_DISABLED=1 "$binary" --version)" = "$(jq -er .cli .github/vercel/release.json)"
       - name: Verify exact private backend CI runs
         env:
           DUIT_BACKEND_CI_READ_TOKEN: ${{ secrets.DUIT_BACKEND_CI_READ_TOKEN }}
@@ -66,5 +68,5 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           VERCEL_TELEMETRY_DISABLED: '1'
         run: |
-          export VERCEL_CLI="$RUNNER_TEMP/vercel-cli/node_modules/.bin/vercel"
+          export VERCEL_CLI="$GITHUB_WORKSPACE/.github/vercel/uploader/node_modules/@vercel/vc-native-linux-x64/bin/vercel"
           python3 .github/vercel/release.py "$TARGET" "$RUNNER_TEMP/prebuilt" | tee -a "$GITHUB_STEP_SUMMARY"

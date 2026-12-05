@@ -5,7 +5,7 @@ This workflow uses the existing `duit-web` project in the personal `jaedentyys-p
 ## Current gates
 
 - The private backend's four exact workflow runs passed when queried by the maintainer. Authenticated jobs repeat that check using an Actions-read credential limited to `duit-api`.
-- Vercel CLI 68.6.0 currently fails the High/Critical dependency audit. Its npm-suggested alternative 65.2.0 also fails. The workflow stops before receiving the deployment token. Reassess a supported CLI version or a supported no-rebuild uploader in a separately reviewed change. Keep the audit gate in place.
+- The general npm Vercel CLI launcher reported High/Critical advisories. The workflow installs the separately distributed official Linux AMD64 native CLI 68.6.0 directly from a reviewed npm lockfile. This distribution passed its complete npm audit. The workflow rechecks the audit and binary version before receiving the deployment token. The authenticated path remains to be tested. [Vercel native CLI distributions](https://github.com/vercel/vercel#native-cli-binaries)
 - Operator authorization is required for the VM, Preview upload, DNS changes and public production publication. Preview requires verified deployment of the matching backend, confirmed in its deployment evidence and a current `/api/ping` response.
 
 ## Vercel Dashboard setup

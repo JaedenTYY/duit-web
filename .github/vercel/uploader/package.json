@@ -1,0 +1,5 @@
+{
+  "name": "duit-vercel-uploader",
+  "private": true,
+  "dependencies": {"@vercel/vc-native-linux-x64": "68.6.0"}
+}
