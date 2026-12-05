@@ -9,7 +9,6 @@ import {
   saveFinancialHabits,
 } from '@/api/generated/financial-habits-controller/financial-habits-controller'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
-import { logger } from '@/utils/logger'
 import { captureUserScopeEpoch, isCurrentUserScope } from '@/stores/resetUserScopedState'
 
 type Status = 'idle' | 'loading' | 'ready' | 'error'
@@ -27,27 +26,28 @@ export const useHabitsStore = defineStore('habits', () => {
     if (inFlight) return inFlight
     const scope = captureUserScopeEpoch()
     status.value = 'loading'
-    inFlight = getFinancialHabits()
+    const pending = getFinancialHabits()
       .then((response) => {
         if (!isCurrentUserScope(scope)) return
         habits.value = response.data.habits ?? null
         status.value = 'ready'
       })
-      .catch((err: unknown) => {
+      .catch(() => {
         if (!isCurrentUserScope(scope)) return
         status.value = 'error'
-        logger.error('Failed to load financial habits', err)
       })
       .finally(() => {
-        inFlight = null
+        if (inFlight === pending) inFlight = null
       })
-    return inFlight
+    inFlight = pending
+    return pending
   }
 
   /** True only when the server confirmed there are no answers yet; errors never trap the user. */
   async function needsOnboarding(): Promise<boolean> {
+    const scope = captureUserScopeEpoch()
     await load()
-    return status.value === 'ready' && habits.value === null
+    return isCurrentUserScope(scope) && status.value === 'ready' && habits.value === null
   }
 
   async function save(answers: SaveFinancialHabitsRequest): Promise<boolean> {
@@ -64,7 +64,6 @@ export const useHabitsStore = defineStore('habits', () => {
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return false
       error.value = apiFailureMessage(extractApiFailure(err))
-      logger.error('Failed to save financial habits', err)
       return false
     } finally {
       if (isCurrentUserScope(scope)) saving.value = false

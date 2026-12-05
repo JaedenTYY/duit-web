@@ -1285,7 +1285,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "incomeCycle", "paymentMethod", "primaryGoal", "splitFrequency", "topSpendArea", "updatedAt" ],
+        "required" : [ "createdAt", "updatedAt" ],
         "type" : "object"
       },
       "FinancialHabitsStateResponse" : {
@@ -1953,7 +1953,6 @@
             "type" : "string"
           }
         },
-        "required" : [ "incomeCycle", "paymentMethod", "primaryGoal", "splitFrequency", "topSpendArea" ],
         "type" : "object"
       },
       "SelectBillItemsRequest" : {

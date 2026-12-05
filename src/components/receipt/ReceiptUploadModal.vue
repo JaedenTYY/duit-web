@@ -26,6 +26,7 @@ const step = ref<'upload' | 'choose' | 'reviewing' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
 const dialogRef = ref<HTMLElement | null>(null)
 const savedLine = ref('')
+let closeTimer: number | undefined
 // The photo the scan line sweeps over while Duit reads it.
 const previewUrl = ref<string | null>(null)
 watch(selectedFile, (file) => {
@@ -33,6 +34,7 @@ watch(selectedFile, (file) => {
   previewUrl.value = file ? URL.createObjectURL(file) : null
 })
 onUnmounted(() => {
+  window.clearTimeout(closeTimer)
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
 })
 const isWorking = computed(
@@ -91,7 +93,7 @@ async function handleConfirm(payload: ConfirmExtractionPayload) {
       : amount
     await transactionStore.reconcileAfterFinancialMutation()
     step.value = 'done'
-    setTimeout(() => {
+    closeTimer = window.setTimeout(() => {
       emit('success')
       emit('close')
     }, 1500)

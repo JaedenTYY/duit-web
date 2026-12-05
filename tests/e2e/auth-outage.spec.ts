@@ -1,3 +1,4 @@
+import { completedHabits } from './support/financialHabits'
 import { expect, test } from '@playwright/test'
 
 const csrfResponse = { data: { headerName: 'X-XSRF-TOKEN', token: 'synthetic-csrf' } }
@@ -30,6 +31,7 @@ test('sign-in times out with a retryable message and recovers', async ({ page })
   const stalled = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/auth/login', async () => { await stalled }, { times: 1 })
   await page.route('**/api/transactions**', route => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/financial-habits', route => route.fulfill({ json: { data: completedHabits } }))
   await page.goto('/login')
   await page.locator('input[type=email]').fill('outage@example.test')
   await page.locator('input[type=password]').fill('synthetic-password')

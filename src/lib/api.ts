@@ -34,7 +34,7 @@ api.interceptors.request.use(
       return Promise.reject(new Error('Refusing credentialed request to an untrusted origin'))
     }
     config.withCredentials = true
-    if (config.url === '/auth/login' || config.url === '/auth/register') {
+    if (config.url === '/auth/login' || config.url === '/auth/register' || config.url === '/financial-habits') {
       config.timeout ||= AUTH_REQUEST_TIMEOUT_MS
     }
     const duitConfig = config as DuitRequestConfig

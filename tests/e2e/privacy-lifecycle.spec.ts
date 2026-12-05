@@ -183,11 +183,11 @@ test('privacy export, Gmail disconnect, account deletion, and guest access lifec
 
   await page.getByTestId('delete-account-phrase').fill('DELETE MY ACCOUNT')
   await page.getByTestId('delete-account-submit').click()
-  await page.waitForURL('http://127.0.0.1:5173/')
+  await page.waitForURL('/')
   expect(deletionAttempts).toBe(1)
 
   await page.reload()
-  await expect(page).toHaveURL('http://127.0.0.1:5173/')
+  await expect(page).toHaveURL('/')
   await page.goto('/guest/bills/public-share-token')
   await expect(page.getByText('Guest-safe bill')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Which one is you?' })).toBeVisible()

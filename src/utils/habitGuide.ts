@@ -86,14 +86,14 @@ export interface HabitAction {
   icon: AppIconName
 }
 
-const CAPTURE_ACTION: Record<FinancialHabitsResponse['paymentMethod'], HabitAction> = {
+const CAPTURE_ACTION: Record<NonNullable<FinancialHabitsResponse['paymentMethod']>, HabitAction> = {
   CASH: { title: 'Scan your next receipt', detail: 'Cash leaves no trail, so a quick photo keeps it on record.', to: '/inbox', icon: 'camera' },
   CARD: { title: 'Import a bank statement', detail: 'Upload a PDF statement to bring in a month of card spending at once.', to: '/statements', icon: 'card' },
   EWALLET: { title: 'Connect Gmail eReceipts', detail: 'Pull e-wallet and online-order receipts in automatically.', to: '/gmail', icon: 'mail' },
   MIXED: { title: 'Set up your imports', detail: 'Receipts, statements and Gmail all land in one place.', to: '/inbox', icon: 'receipt' },
 }
 
-const GOAL_ACTION: Record<FinancialHabitsResponse['primaryGoal'], HabitAction> = {
+const GOAL_ACTION: Record<NonNullable<FinancialHabitsResponse['primaryGoal']>, HabitAction> = {
   TRACK: { title: 'Add your first expense', detail: 'Every entry makes your monthly picture sharper.', to: '/transactions?add=1', icon: 'plus' },
   SAVE: { title: 'Open your weekly review', detail: 'See what changed this week and where you could cut back.', to: '/insights', icon: 'insights' },
   CATCH_UNUSUAL: { title: 'Check unusual spending', detail: 'Duit flags charges that don’t fit your usual pattern.', to: '/insights#anomalies', icon: 'check' },
@@ -112,12 +112,12 @@ export function recommendedActions(
   habits: Pick<FinancialHabitsResponse, 'paymentMethod' | 'primaryGoal' | 'splitFrequency'>
 ): HabitAction[] {
   const candidates = [
-    CAPTURE_ACTION[habits.paymentMethod],
-    GOAL_ACTION[habits.primaryGoal],
-    ...(habits.splitFrequency === 'RARELY' ? [] : [SPLIT_ACTION]),
+    habits.paymentMethod ? CAPTURE_ACTION[habits.paymentMethod] : undefined,
+    habits.primaryGoal ? GOAL_ACTION[habits.primaryGoal] : undefined,
+    ...(habits.splitFrequency && habits.splitFrequency !== 'RARELY' ? [SPLIT_ACTION] : []),
   ]
   const seen = new Set<string>()
-  return candidates.filter((action) => !seen.has(action.to) && seen.add(action.to)).slice(0, 3)
+  return candidates.filter((action): action is HabitAction => !!action && !seen.has(action.to) && !!seen.add(action.to)).slice(0, 3)
 }
 
 export function optionLabel(key: HabitKey, value: string): string {
@@ -126,13 +126,14 @@ export function optionLabel(key: HabitKey, value: string): string {
 
 /** Tour copy that refers back to what the user told us. */
 export function tourCopy(habits: FinancialHabitsResponse | null) {
-  const area = habits ? optionLabel('topSpendArea', habits.topSpendArea).toLowerCase() : 'your top category'
-  const capture = habits ? CAPTURE_ACTION[habits.paymentMethod] : CAPTURE_ACTION.MIXED
+  const area = habits?.topSpendArea ? optionLabel('topSpendArea', habits.topSpendArea).toLowerCase() : 'your top category'
+  const capture = habits?.paymentMethod ? CAPTURE_ACTION[habits.paymentMethod] : null
   return {
     spend: habits?.incomeCycle === 'IRREGULAR'
       ? 'Your running total for the month. With income that varies, this is the number to glance at before big spends.'
       : 'Your running total for the month, broken down by category as you record spending.',
-    add: `Tap here to add spending. Based on how you pay, a good first step is: ${capture.title}.`,
+    add: capture ? `Tap here to add spending. Based on how you pay, a good first step is: ${capture.title}.`
+      : 'Tap here to add spending or scan a receipt.',
     review: habits?.primaryGoal === 'CATCH_UNUSUAL'
       ? 'This is where unusual charges show up first. You said this matters most, so it’s at the top.'
       : 'Unusual charges and bills waiting on friends show up here, so nothing slips past you.',

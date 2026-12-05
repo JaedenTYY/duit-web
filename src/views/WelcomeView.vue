@@ -27,16 +27,16 @@ const total = HABIT_QUESTIONS.length
 const onSummary = computed(() => step.value === total)
 const question = computed(() => HABIT_QUESTIONS[step.value])
 const firstName = computed(() => auth.user?.fullName?.split(' ')[0] || 'there')
-const complete = computed(() => HABIT_QUESTIONS.every((q) => answers[q.key]))
-const plan = computed(() =>
-  complete.value ? recommendedActions(answers as SaveFinancialHabitsRequest) : []
-)
+const plan = computed(() => recommendedActions(answers as SaveFinancialHabitsRequest))
+const edited = new Set<HabitKey>()
 
 onMounted(async () => {
   // Retaking from Settings: start from the saved answers.
   await habitsStore.load()
   const saved = habitsStore.habits
-  if (saved) HABIT_QUESTIONS.forEach((q) => (answers[q.key] = saved[q.key]))
+  if (saved) HABIT_QUESTIONS.forEach(({ key }) => {
+    if (!edited.has(key)) answers[key] = saved[key] ?? undefined
+  })
 })
 
 async function goTo(index: number) {
@@ -47,13 +47,17 @@ async function goTo(index: number) {
 }
 
 function choose(value: string) {
+  edited.add(question.value.key)
   answers[question.value.key] = value
-  // Short pause so the selection registers visually before moving on.
-  window.setTimeout(() => void goTo(step.value + 1), 220)
+}
+
+function skip() {
+  edited.add(question.value.key)
+  delete answers[question.value.key]
+  void goTo(step.value + 1)
 }
 
 async function finish() {
-  if (!complete.value) return
   const saved = await habitsStore.save(answers as SaveFinancialHabitsRequest)
   if (saved) await router.replace({ path: '/dashboard', query: { tour: '1' } })
 }
@@ -98,6 +102,7 @@ async function finish() {
       <Transition
         :name="`slide-${direction}`"
         mode="out-in"
+        @after-enter="heading?.focus()"
       >
         <section
           v-if="!onSummary"
@@ -168,6 +173,9 @@ async function finish() {
             >
               ← Back
             </button>
+            <button type="button" class="welcome-back" @click="skip">
+              Skip this question
+            </button>
             <button
               v-if="answers[question.key]"
               type="button"
@@ -194,10 +202,10 @@ async function finish() {
             Here’s your Duit plan
           </h1>
           <p class="welcome-sub">
-            Based on your answers, start with these. They’ll stay on your home screen until you’re rolling.
+            {{ plan.length ? 'These suggestions are based on your answers.' : 'You can answer these questions later in Settings.' }}
           </p>
 
-          <ol class="welcome-plan">
+          <ol v-if="plan.length" class="welcome-plan">
             <li
               v-for="(action, i) in plan"
               :key="action.to"
@@ -231,7 +239,7 @@ async function finish() {
           <button
             type="button"
             class="btn b1"
-            :disabled="!complete || habitsStore.saving"
+            :disabled="habitsStore.saving"
             @click="finish"
           >
             {{ habitsStore.saving ? 'Saving…' : 'Show me around' }}

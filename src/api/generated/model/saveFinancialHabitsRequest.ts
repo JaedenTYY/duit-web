@@ -12,9 +12,9 @@ import type { SaveFinancialHabitsRequestSplitFrequency } from './saveFinancialHa
 import type { SaveFinancialHabitsRequestTopSpendArea } from './saveFinancialHabitsRequestTopSpendArea.ts';
 
 export interface SaveFinancialHabitsRequest {
-  incomeCycle: SaveFinancialHabitsRequestIncomeCycle;
-  paymentMethod: SaveFinancialHabitsRequestPaymentMethod;
-  primaryGoal: SaveFinancialHabitsRequestPrimaryGoal;
-  splitFrequency: SaveFinancialHabitsRequestSplitFrequency;
-  topSpendArea: SaveFinancialHabitsRequestTopSpendArea;
+  incomeCycle?: SaveFinancialHabitsRequestIncomeCycle;
+  paymentMethod?: SaveFinancialHabitsRequestPaymentMethod;
+  primaryGoal?: SaveFinancialHabitsRequestPrimaryGoal;
+  splitFrequency?: SaveFinancialHabitsRequestSplitFrequency;
+  topSpendArea?: SaveFinancialHabitsRequestTopSpendArea;
 }

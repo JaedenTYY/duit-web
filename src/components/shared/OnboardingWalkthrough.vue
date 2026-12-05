@@ -76,12 +76,14 @@ const cardStyle = computed(() => {
 // Re-measure every frame while open: smooth scrolling and late-loading cards shift the
 // target without firing scroll/resize events.
 let frame = 0
+let returnFocus: HTMLElement | null = null
 function track() {
   measure()
   frame = requestAnimationFrame(track)
 }
 
 function start() {
+  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   index.value = 0
   open.value = true
   track()
@@ -91,6 +93,8 @@ function start() {
 function close() {
   cancelAnimationFrame(frame)
   open.value = false
+  if (returnFocus?.isConnected) returnFocus.focus()
+  returnFocus = null
   if (route.query.tour) void router.replace({ query: { ...route.query, tour: undefined } })
 }
 
@@ -124,8 +128,13 @@ function onKeydown(event: KeyboardEvent) {
 // Started by the welcome flow (?tour=1) or by "Replay tour" in Settings.
 watch(
   () => route.path === '/dashboard' && route.query.tour === '1',
-  (shouldStart) => {
-    if (shouldStart && !open.value) window.setTimeout(start, 300)
+  async (shouldStart) => {
+    if (!shouldStart) {
+      if (open.value) close()
+      return
+    }
+    await nextTick()
+    if (route.path === '/dashboard' && route.query.tour === '1' && !open.value) start()
   },
   { immediate: true }
 )

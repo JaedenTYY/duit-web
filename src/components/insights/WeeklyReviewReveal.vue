@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import type { Insight } from '@/types'
 
 const props = defineProps<{
@@ -7,30 +7,7 @@ const props = defineProps<{
   thinking: boolean
 }>()
 
-const STEPS = [
-  "Going through this week's transactions",
-  'Comparing with last week',
-  'Writing your summary',
-]
 const WORD_MS = 45
-
-// The request time is unknown, so steps advance on a timer and hold on the last one.
-const stepIndex = ref(0)
-let timer = 0
-watch(
-  () => props.thinking,
-  (thinking) => {
-    window.clearInterval(timer)
-    stepIndex.value = 0
-    if (thinking) {
-      timer = window.setInterval(() => {
-        stepIndex.value = Math.min(stepIndex.value + 1, STEPS.length - 1)
-      }, 900)
-    }
-  },
-  { immediate: true }
-)
-onUnmounted(() => window.clearInterval(timer))
 
 const headWords = computed(() => props.insight?.content.headline.split(/\s+/) ?? [])
 const bodyWords = computed(() => props.insight?.content.summary.split(/\s+/) ?? [])
@@ -51,16 +28,7 @@ function wordDelay(i: number) {
   <section class="reveal" aria-live="polite">
     <span class="reveal-glow" aria-hidden="true" />
 
-    <ol v-if="thinking" class="reveal-steps">
-      <li
-        v-for="(label, i) in STEPS"
-        :key="label"
-        :class="{ done: i < stepIndex, now: i === stepIndex }"
-      >
-        <span class="reveal-dot" aria-hidden="true" />
-        {{ label }}
-      </li>
-    </ol>
+    <p v-if="thinking" class="reveal-body" role="status">Generating your weekly review…</p>
 
     <template v-else-if="insight">
       <h3 class="reveal-head">
@@ -132,46 +100,6 @@ function wordDelay(i: number) {
   background: linear-gradient(90deg, var(--plum), var(--saffron), var(--accent), var(--plum));
   background-size: 200% 100%;
   animation: sweep 2.4s linear infinite;
-}
-
-.reveal-steps {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reveal-steps li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--caption);
-  font-size: 14px;
-  transition: color var(--dur-base) ease;
-}
-
-.reveal-steps li.now,
-.reveal-steps li.done {
-  color: var(--ink);
-}
-
-.reveal-dot {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--rule);
-  transition: background-color var(--dur-base) ease;
-}
-
-.reveal-steps li.now .reveal-dot {
-  background: var(--plum);
-  animation: pulse 1s ease-in-out infinite;
-}
-
-.reveal-steps li.done .reveal-dot {
-  background: var(--accent);
 }
 
 .reveal-head {

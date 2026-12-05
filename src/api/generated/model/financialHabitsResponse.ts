@@ -13,10 +13,10 @@ import type { FinancialHabitsResponseTopSpendArea } from './financialHabitsRespo
 
 export interface FinancialHabitsResponse {
   createdAt: string;
-  incomeCycle: FinancialHabitsResponseIncomeCycle;
-  paymentMethod: FinancialHabitsResponsePaymentMethod;
-  primaryGoal: FinancialHabitsResponsePrimaryGoal;
-  splitFrequency: FinancialHabitsResponseSplitFrequency;
-  topSpendArea: FinancialHabitsResponseTopSpendArea;
+  incomeCycle?: FinancialHabitsResponseIncomeCycle;
+  paymentMethod?: FinancialHabitsResponsePaymentMethod;
+  primaryGoal?: FinancialHabitsResponsePrimaryGoal;
+  splitFrequency?: FinancialHabitsResponseSplitFrequency;
+  topSpendArea?: FinancialHabitsResponseTopSpendArea;
   updatedAt: string;
 }

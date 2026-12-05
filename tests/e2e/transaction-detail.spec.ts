@@ -1,3 +1,4 @@
+import { completedHabits } from './support/financialHabits'
 import { expect, test } from '@playwright/test'
 import type { Transaction } from '../../src/types'
 
@@ -60,7 +61,8 @@ for (const width of [390, 1280]) {
       await page.addInitScript(() =>
         localStorage.setItem('duit:onboardingCompleted', 'true')
       )
-      await page.route('**/api/**', async (route) => {
+      await page.route('**/api/financial-habits', route => route.fulfill({ json: { data: completedHabits } }))
+  await page.route('**/api/**', async (route) => {
         const path = new URL(route.request().url()).pathname
         if (path === '/api/auth/csrf') {
           return route.fulfill({
