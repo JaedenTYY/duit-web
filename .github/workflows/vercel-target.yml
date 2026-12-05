@@ -1,0 +1,70 @@
+name: Duit Vercel target
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      bundle_sha256:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: github.repository == 'JaedenTYY/duit-web' && github.ref == 'refs/heads/main' && (inputs.target == 'preview' || inputs.target == 'production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    environment: vercel-${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify stored upload configuration
+        id: release
+        env:
+          UPLOADS_ALLOWED: ${{ vars.DUIT_VERCEL_UPLOADS_ALLOWED }}
+        run: |
+          test "$UPLOADS_ALLOWED" = true
+          jq -er '"node=\(.node)"' .github/vercel/release.json >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ steps.release.outputs.node }}
+          package-manager-cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: duit-vercel-prebuilt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/download
+      - name: Verify package transfer and install the reviewed CLI
+        env:
+          BUNDLE_SHA256: ${{ inputs.bundle_sha256 }}
+        run: |
+          test "$(sha256sum "$RUNNER_TEMP/download/duit-vercel.tar" | cut -d' ' -f1)" = "$BUNDLE_SHA256"
+          mkdir "$RUNNER_TEMP/prebuilt"
+          tar -xf "$RUNNER_TEMP/download/duit-vercel.tar" -C "$RUNNER_TEMP/prebuilt"
+          cli_version="$(jq -er .cli .github/vercel/release.json)"
+          npm install --prefix "$RUNNER_TEMP/vercel-cli" --ignore-scripts --no-fund --save-exact "vercel@$cli_version"
+          npm audit --prefix "$RUNNER_TEMP/vercel-cli" --omit=dev --audit-level=high
+      - name: Verify exact private backend CI runs
+        env:
+          DUIT_BACKEND_CI_READ_TOKEN: ${{ secrets.DUIT_BACKEND_CI_READ_TOKEN }}
+        run: python3 .github/vercel/release.py backend-gate
+      - name: Upload and verify hosted files
+        env:
+          TARGET: ${{ inputs.target }}
+          DUIT_VERCEL_UPLOADS_ALLOWED: ${{ vars.DUIT_VERCEL_UPLOADS_ALLOWED }}
+          DUIT_VERIFIED_BACKEND_SHA: ${{ vars.DUIT_VERIFIED_BACKEND_SHA }}
+          DUIT_VERCEL_ROLLBACK_ID: ${{ vars.DUIT_VERCEL_ROLLBACK_ID }}
+          DUIT_VERCEL_CNAME: ${{ vars.DUIT_VERCEL_CNAME }}
+          VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          VERCEL_TELEMETRY_DISABLED: '1'
+        run: |
+          export VERCEL_CLI="$RUNNER_TEMP/vercel-cli/node_modules/.bin/vercel"
+          python3 .github/vercel/release.py "$TARGET" "$RUNNER_TEMP/prebuilt" | tee -a "$GITHUB_STEP_SUMMARY"
