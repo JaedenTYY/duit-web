@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { completedHabits } from './support/financialHabits'
 
 test('privacy export, Gmail disconnect, account deletion, and guest access lifecycle', async ({ page }) => {
   let refreshActive = false
@@ -58,6 +59,7 @@ test('privacy export, Gmail disconnect, account deletion, and guest access lifec
         }),
       })
     }
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok([]))
     if (path === '/transactions') {
       return route.fulfill(ok({

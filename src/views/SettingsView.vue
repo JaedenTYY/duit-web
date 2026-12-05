@@ -35,7 +35,7 @@ async function handleLogout() {
 
     <div class="you-grid">
       <section class="you-section">
-        <h2>Money tools</h2>
+        <h2 class="section-title">Money tools</h2>
         <div class="grp">
           <RouterLink to="/insights" class="row">
             <div class="rt">
@@ -69,7 +69,7 @@ async function handleLogout() {
       </section>
 
       <section class="you-section">
-        <h2>Account & preferences</h2>
+        <h2 class="section-title tone-plum">Account & preferences</h2>
         <div class="grp">
           <div class="row" style="cursor: default">
             <div class="rt">
@@ -89,6 +89,20 @@ async function handleLogout() {
               user?.preferredCurrency || 'MYR'
             }}</strong>
           </div>
+          <RouterLink to="/welcome" class="row">
+            <div class="rt">
+              <b>Retake money questions</b>
+              <span>Update your habits so suggestions stay relevant</span>
+            </div>
+            <span style="color: #0e5a52; font-size: 20px">›</span>
+          </RouterLink>
+          <RouterLink :to="{ path: '/dashboard', query: { tour: '1' } }" class="row">
+            <div class="rt">
+              <b>Replay the tour</b>
+              <span>A quick walk through the main screens</span>
+            </div>
+            <span style="color: #0e5a52; font-size: 20px">›</span>
+          </RouterLink>
           <RouterLink to="/settings/privacy" class="row">
             <div class="rt">
               <b>Privacy & data</b>
@@ -161,19 +175,12 @@ async function handleLogout() {
 .you-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px;
-  margin-top: 28px;
+  gap: var(--space-6);
+  margin-top: var(--space-6);
 }
 
 .you-section {
   min-width: 0;
-}
-
-.you-section h2 {
-  margin: 0 0 12px;
-  font-size: 17px;
-  font-weight: 600;
-  color: #1c1b19;
 }
 
 @media (min-width: 1080px) {

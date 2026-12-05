@@ -4,6 +4,7 @@ import {
   type NavigationGuard,
 } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useHabitsStore } from '@/stores/habits'
 import {
   ensureSessionBootstrapped,
   refreshSessionSingleFlight,
@@ -34,6 +35,12 @@ const router = createRouter({
       name: 'register',
       component: () => import('@/views/LoginView.vue'),
       meta: { hideNav: true }
+    },
+    {
+      path: '/welcome',
+      name: 'welcome',
+      component: () => import('@/views/WelcomeView.vue'),
+      meta: { hideNav: true, requiresAuth: true }
     },
     {
       path: '/transactions',
@@ -123,12 +130,14 @@ export const authenticationGuard: NavigationGuard = async (to, from, next) => {
     authenticated = authStore.ensureValidSession()
   }
 
-  if (!to.meta.hideNav && !authenticated) {
+  if ((!to.meta.hideNav || to.meta.requiresAuth) && !authenticated) {
     next(authStore.sessionExpired
       ? { name: 'login', query: { reason: 'session-expired', redirect: to.fullPath } }
       : { name: 'landing' })
   } else if ((to.name === 'landing' || to.name === 'login' || to.name === 'register') && authenticated) {
     next({ name: 'dashboard' })
+  } else if (authenticated && !to.meta.hideNav && await useHabitsStore().needsOnboarding()) {
+    next({ name: 'welcome' })
   } else {
     next()
   }

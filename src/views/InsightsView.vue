@@ -10,6 +10,7 @@ import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
 import AnomalyDashboard from '@/components/anomaly/AnomalyDashboard.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
+import WeeklyReviewReveal from '@/components/insights/WeeklyReviewReveal.vue'
 
 const store = useTransactionStore()
 const insightStore = useInsightStore()
@@ -24,6 +25,20 @@ const period = new Date(Date.UTC(year, month - 1)).toLocaleDateString('en-MY', {
 })
 
 const categories = computed(() => store.monthlySummary?.byCategory || [])
+
+// Only a review generated on this visit gets the written-out reveal; older ones stay in the list.
+const freshId = ref<string | null>(null)
+const freshInsight = computed(
+  () => insightStore.insights.find((i) => i.id === freshId.value) ?? null
+)
+const pastInsights = computed(() =>
+  insightStore.insights.filter((i) => i.id !== freshId.value)
+)
+
+async function reviewWeek() {
+  await insightStore.generateWeeklyInsight()
+  if (!insightStore.error) freshId.value = insightStore.insights[0]?.id ?? null
+}
 
 async function focusAlerts() {
   if (route.hash !== '#anomalies') return
@@ -58,24 +73,36 @@ watch(() => route.hash, focusAlerts)
       <div>
         <section class="insight-section">
           <div class="insight-heading">
-            <h2>Your weekly review</h2>
+            <h2 class="section-title tone-plum">Your week in review</h2>
             <button
               type="button"
               class="b3 btn"
               :disabled="insightStore.generating"
-              @click="insightStore.generateWeeklyInsight()"
+              @click="reviewWeek"
             >
-              {{ insightStore.generating ? 'Preparing…' : 'Refresh review' }}
+              {{
+                insightStore.generating
+                  ? 'Writing…'
+                  : insightStore.insights.length
+                    ? 'Refresh'
+                    : 'Review my week'
+              }}
             </button>
           </div>
+
+          <WeeklyReviewReveal
+            v-if="insightStore.generating || freshInsight"
+            :insight="freshInsight"
+            :thinking="insightStore.generating"
+          />
 
           <div v-if="insightStore.loading && !insightStore.insights.length">
             <LoadingSkeleton :rows="2" />
           </div>
 
-          <div v-else-if="insightStore.insights.length" class="insight-list">
+          <div v-else-if="pastInsights.length" class="insight-list stagger">
             <details
-              v-for="insight in insightStore.insights"
+              v-for="insight in pastInsights"
               :key="insight.id"
               class="insight-entry"
             >
@@ -119,7 +146,7 @@ watch(() => route.hash, focusAlerts)
           </div>
 
           <div
-            v-else
+            v-else-if="!insightStore.generating && !freshInsight"
             style="
               padding: 24px;
               background: #ffffff;
@@ -135,8 +162,9 @@ watch(() => route.hash, focusAlerts)
                 line-height: 20px;
               "
             >
-              We're still learning your spending patterns. Your weekly AI
-              insights will appear after recording a few expenses.
+              See how your week went. Duit looks over your spending and sums up
+              your week in a few lines. Record a few expenses first, then tap
+              Review my week.
             </p>
           </div>
         </section>
@@ -148,8 +176,8 @@ watch(() => route.hash, focusAlerts)
           tabindex="-1"
           class="insight-section scroll-mt-6"
         >
-          <h2>Unusual for you</h2>
-          <p class="insight-section-copy">
+          <h2 class="section-title tone-saffron">Unusual for you</h2>
+          <p class="section-lede">
             Duit alerts you when an amount differs significantly from your usual
             patterns. You always decide what's right.
           </p>
@@ -160,8 +188,8 @@ watch(() => route.hash, focusAlerts)
       <!-- Right Column: Monthly Category Summary -->
       <div>
         <section class="insight-section">
-          <h2>By category</h2>
-          <p class="insight-section-copy">
+          <h2 class="section-title">By category</h2>
+          <p class="section-lede">
             Where your spending went this month.
           </p>
 
@@ -212,19 +240,11 @@ watch(() => route.hash, focusAlerts)
 .insight-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  gap: 32px;
-  margin-top: 24px;
+  gap: 40px;
 }
 
 .insight-section {
-  margin-bottom: 38px;
-}
-
-.insight-section h2 {
-  margin: 0 0 8px;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1c1b19;
+  margin-bottom: var(--space-7);
 }
 
 .insight-heading {
@@ -232,7 +252,7 @@ watch(() => route.hash, focusAlerts)
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .insight-heading h2 {
@@ -305,13 +325,6 @@ watch(() => route.hash, focusAlerts)
   margin-top: 8px;
 }
 
-.insight-section-copy {
-  margin: 0 0 14px;
-  color: #57534c;
-  font-size: 13px;
-  line-height: 19px;
-}
-
 .insight-total-card {
   display: flex;
   flex-direction: column;
@@ -329,7 +342,7 @@ watch(() => route.hash, focusAlerts)
     gap: 0;
   }
   .insight-section {
-    margin-bottom: 32px;
+    margin-bottom: var(--space-6);
   }
 }
 </style>

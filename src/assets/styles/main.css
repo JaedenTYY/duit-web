@@ -24,6 +24,24 @@
   --accent-tint: #e2eeea;
   --saffron: #d9a23a;
   --saffron-tint: #fbf0d9;
+  /* Third accent: reserved for insight / AI moments. */
+  --plum: #6a4c93;
+  --plum-deep: #4f3770;
+  --plum-tint: #efe8f5;
+  /* Spacing scale: use these for gaps between and inside sections. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  /* Motion: fast for taps, base for screens, slow for reveals, spring for big moments. */
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+  --dur-slow: 420ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1.25);
   --sidebar-width: 240px;
 }
 
@@ -76,6 +94,43 @@ h4 {
 h1 {
   font-size: clamp(1.5rem, 4vw, 1.75rem);
   line-height: 1.25;
+}
+
+/* Section headings: one style app-wide; the bar colour says what kind of section it is. */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 var(--space-3);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.section-title::before {
+  content: '';
+  flex: none;
+  width: 4px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--section-tone, var(--accent));
+}
+
+.section-title.tone-saffron {
+  --section-tone: var(--saffron);
+}
+
+.section-title.tone-plum {
+  --section-tone: var(--plum);
+}
+
+.section-lede {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-4);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .money,
@@ -391,8 +446,13 @@ h1 {
   width: 100%;
   cursor: pointer;
   transition:
-    opacity 150ms ease,
-    background-color 150ms ease;
+    opacity var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .b1 {
@@ -682,10 +742,34 @@ h1 {
   }
 }
 
+/* Each new screen fades up as the router swaps it in (the view root is a fresh element).
+   backwards, not both: a held transform would trap position:fixed children of the view. */
+.app-content > * {
+  animation: rise var(--dur-base) var(--ease-out) backwards;
+}
+
+/* Children rise in one after another; only the first six wait, so long lists stay quick. */
+.stagger > * {
+  animation: rise var(--dur-slow) var(--ease-out) backwards;
+}
+.stagger > :nth-child(2) { animation-delay: 60ms; }
+.stagger > :nth-child(3) { animation-delay: 120ms; }
+.stagger > :nth-child(4) { animation-delay: 180ms; }
+.stagger > :nth-child(5) { animation-delay: 240ms; }
+.stagger > :nth-child(n + 6) { animation-delay: 300ms; }
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { completedHabits } from './support/financialHabits'
 
 for (const width of [360, 390, 1280, 1440, 1920]) {
   test(`reference navigation and Activity work at ${width}px`, async ({ page }, testInfo) => {
     page.on('pageerror', error => { throw error })
     await page.setViewportSize({ width, height: 900 })
-    await page.addInitScript(() => localStorage.setItem('duit:onboardingCompleted', 'true'))
     let insightCalls = 0
     await page.route('**/api/**', async route => {
       const pathname = new URL(route.request().url()).pathname
@@ -16,6 +16,7 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
         fxRate: '1.000000', userId: 'test-user', version: 0,
       })
       let data: unknown = []
+      if (path === '/financial-habits') data = completedHabits
       if (path === '/auth/csrf') data = { headerName: 'X-XSRF-TOKEN', token: 'test-csrf' }
       if (path === '/auth/refresh') data = {
         token: 'test-token', expiresAt: '2099-01-01T00:00:00Z',

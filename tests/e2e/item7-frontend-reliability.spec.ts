@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page, type Route } from '@playwright/test'
+import { completedHabits } from './support/financialHabits'
 
 const userA = authUser('user-a', 'a@example.test', 'User A')
 const userB = authUser('user-b', 'b@example.test', 'User B')
@@ -33,6 +34,7 @@ test('cross-user category summary cache is cleared before a second user sees del
         : privateSummary('USER_A_PRIVATE_CATEGORY')))
     }
     if (path === '/anomalies') return route.fulfill(ok([]))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok([]))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/gmail/status') return route.fulfill(ok(gmailDisconnected()))
@@ -102,6 +104,7 @@ test('in-flight user A category summary response cannot commit after user B logs
       return route.fulfill(ok([]))
     }
     if (path === '/anomalies') return route.fulfill(ok([]))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok([]))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/gmail/status') return route.fulfill(ok(gmailDisconnected()))
@@ -174,9 +177,6 @@ test('login redirect query accepts only safe internal targets', async ({ browser
 })
 
 async function startAtLogin(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('duit:onboardingCompleted', 'true')
-  })
   await page.goto('/login')
 }
 
@@ -206,6 +206,7 @@ async function expectLoginRedirect(browser: Browser, redirect: string, expectedU
     if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item7' }))
     if (path === '/auth/refresh') return route.fulfill(authError())
     if (path === '/auth/login') return route.fulfill(ok(authResponse(userA)))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok([]))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
@@ -215,9 +216,6 @@ async function expectLoginRedirect(browser: Browser, redirect: string, expectedU
       return route.fulfill(ok([]))
     }
     return route.fulfill(ok([]))
-  })
-  await page.addInitScript(() => {
-    localStorage.setItem('duit:onboardingCompleted', 'true')
   })
   await page.goto(`/login?redirect=${encodeURIComponent(redirect)}`)
   await page.fill('input[type="email"]', userA.email)
@@ -230,6 +228,7 @@ async function expectLoginRedirect(browser: Browser, redirect: string, expectedU
 async function fulfillAuthenticatedLongBillRoute(route: Route, path: string, refreshActive: boolean) {
   if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item7' }))
   if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse(userA)) : authError())
+  if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
   if (path === '/categories') return route.fulfill(ok([]))
   if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
   if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))

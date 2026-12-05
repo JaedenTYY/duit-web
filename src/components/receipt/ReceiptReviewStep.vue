@@ -166,16 +166,16 @@ function formatReviewField(field: string) {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="space-y-5 stagger">
     <div
       class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
     >
       <div>
         <p class="text-xs font-black uppercase tracking-[0.18em] text-blue-600">
-          Review before saving
+          Check before saving
         </p>
         <h3 class="mt-1 text-2xl font-black tracking-tight text-slate-950">
-          Check the receipt details
+          Does this look right?
         </h3>
       </div>
       <div

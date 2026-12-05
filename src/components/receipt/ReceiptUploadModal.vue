@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBillStore } from '@/stores/bill'
 import {
@@ -10,6 +10,7 @@ import { useTransactionStore } from '@/stores/transaction'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
 import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
+import { formatCurrency } from '@/utils/currency'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -24,15 +25,23 @@ const transactionStore = useTransactionStore()
 const step = ref<'upload' | 'choose' | 'reviewing' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
 const dialogRef = ref<HTMLElement | null>(null)
+const savedLine = ref('')
+// The photo the scan line sweeps over while Duit reads it.
+const previewUrl = ref<string | null>(null)
+watch(selectedFile, (file) => {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = file ? URL.createObjectURL(file) : null
+})
+onUnmounted(() => {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+})
 const isWorking = computed(
   () => receiptStore.uploading || receiptStore.confirming || billStore.uploading
 )
 const currentError = computed(() => receiptStore.error || billStore.error)
 const workingLabel = computed(() => {
-  if (billStore.uploading) return 'Creating bill split...'
-  return receiptStore.uploading
-    ? 'Scanning receipt...'
-    : 'Saving transaction...'
+  if (billStore.uploading) return 'Setting up your bill split…'
+  return receiptStore.uploading ? 'Reading your receipt…' : 'Saving your expense…'
 })
 
 useDialogFocusManagement(dialogRef, {
@@ -76,6 +85,10 @@ async function handleConfirm(payload: ConfirmExtractionPayload) {
   try {
     const newTransaction = await receiptStore.confirmExtraction(payload)
     transactionStore.recordCreatedTransaction(newTransaction)
+    const amount = formatCurrency(newTransaction.amount, newTransaction.currency)
+    savedLine.value = newTransaction.merchantName
+      ? `${amount} at ${newTransaction.merchantName}`
+      : amount
     await transactionStore.reconcileAfterFinancialMutation()
     step.value = 'done'
     setTimeout(() => {
@@ -155,18 +168,26 @@ function closeModal() {
         </div>
         <div class="receipt-content">
           <div v-if="isWorking" class="receipt-working" role="status">
-            <span class="receipt-spinner" aria-hidden="true" /><strong>{{
+            <div
+              v-if="receiptStore.uploading && previewUrl"
+              class="receipt-scan"
+              aria-hidden="true"
+            >
+              <img :src="previewUrl" alt="" />
+              <span class="receipt-scan-line" />
+            </div>
+            <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{
               workingLabel
             }}</strong>
-            <p>Keep this sheet open while Duit reads the details.</p>
+            <p>Keep this open while Duit reads the details.</p>
           </div>
           <p v-if="currentError" role="alert" class="receipt-error">
             {{ currentError }}
           </p>
           <template v-if="step === 'upload'"
             ><p class="receipt-help">
-              Take a clear photo or choose a receipt image. You'll check the
-              details before saving.
+              Fit the whole receipt in the photo. You'll check everything before
+              it's saved.
             </p>
             <ReceiptUploadStep
               action-label="Continue"
@@ -207,9 +228,11 @@ function closeModal() {
             @back="handleBack"
           />
           <div v-else-if="step === 'done'" class="receipt-done">
-            <span>✓</span>
+            <span aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
             <h3>Saved to Activity</h3>
-            <p>You can edit this expense whenever you need to.</p>
+            <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
           </div>
         </div>
       </div>
@@ -225,6 +248,7 @@ function closeModal() {
   align-items: flex-end;
   justify-content: center;
   background: rgb(28 27 25 / 48%);
+  animation: fade var(--dur-base) ease backwards;
 }
 .receipt-sheet {
   position: relative;
@@ -236,6 +260,51 @@ function closeModal() {
   overflow: hidden;
   border-radius: 22px 22px 0 0;
   background: #fff;
+  animation: sheet-up var(--dur-slow) var(--ease-out) backwards;
+}
+/* Each step's content fades up as it replaces the last. */
+.receipt-content > :not(.receipt-working) {
+  animation: rise var(--dur-base) var(--ease-out) backwards;
+}
+.receipt-scan {
+  position: relative;
+  width: 150px;
+  height: 200px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px -12px rgb(14 90 82 / 45%);
+}
+.receipt-scan img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.receipt-scan-line {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  background: linear-gradient(180deg, transparent, rgb(47 179 163 / 45%) 85%, #2fb3a3);
+  animation: scan 1.6s var(--ease-out) infinite alternate;
+}
+@keyframes scan {
+  from {
+    transform: translateY(-40px);
+  }
+  to {
+    transform: translateY(200px);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
 }
 .receipt-head {
   display: flex;
@@ -371,15 +440,46 @@ function closeModal() {
   padding: 40px 10px;
 }
 .receipt-done span {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 64px;
+  height: 64px;
   margin: auto;
-  border-radius: 14px;
-  background: var(--accent-tint);
-  color: var(--accent);
-  font-size: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  animation: pop 520ms var(--ease-spring) backwards;
+}
+/* A ring that ripples out once from the tick. */
+.receipt-done span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  animation: ring 700ms 150ms ease-out both;
+}
+.receipt-done path {
+  stroke-dasharray: 24;
+  animation: draw 360ms 200ms var(--ease-out) backwards;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes ring {
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
 }
 .receipt-done h3 {
   margin: 18px 0 5px;

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { completedHabits } from './support/financialHabits'
 
 const user = {
   id: 'user-item6',
@@ -32,6 +33,7 @@ test('receipt review confirmation adds the generated transaction to the feed', a
     if (path === '/auth/refresh') {
       return route.fulfill(refreshActive ? ok(authResponse()) : authError())
     }
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') {
       return route.fulfill(ok({
@@ -120,6 +122,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
       return route.fulfill(ok(authResponse()))
     }
     if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse()) : authError())
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
@@ -212,6 +215,7 @@ test('statement import selection imports only supported debit rows', async ({ pa
       return route.fulfill(ok(authResponse()))
     }
     if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse()) : authError())
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
@@ -254,9 +258,6 @@ test('statement import selection imports only supported debit rows', async ({ pa
 })
 
 async function login(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('duit:onboardingCompleted', 'true')
-  })
   await page.goto('/login')
   await page.fill('input[type="email"]', user.email)
   await page.fill('input[type="password"]', 'item6-password')

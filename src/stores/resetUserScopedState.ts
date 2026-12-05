@@ -1,6 +1,7 @@
 import { useAnomalyStore } from '@/stores/anomaly'
 import { useBillStore } from '@/stores/bill'
 import { useGmailStore } from '@/stores/gmail'
+import { useHabitsStore } from '@/stores/habits'
 import { useInsightStore } from '@/stores/insight'
 import { useReceiptStore } from '@/stores/receipt'
 import { useStatementStore } from '@/stores/statement'
@@ -60,6 +61,7 @@ export function resetUserScopedFrontendState(reason: UserScopedResetReason): voi
   useGmailStore().reset()
   useInsightStore().reset()
   useAnomalyStore().reset()
+  useHabitsStore().reset()
   useBillStore().resetAuthenticatedState()
 
   for (const resetter of cacheResetters) {
