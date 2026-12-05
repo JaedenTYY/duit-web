@@ -640,7 +640,7 @@ const router = useRouter()
 
 @media (max-width: 860px) {
   .landing-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 48px;
     padding: 40px 20px 60px;
   }
