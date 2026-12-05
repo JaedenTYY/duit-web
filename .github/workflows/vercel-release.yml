@@ -1,0 +1,87 @@
+name: Duit Vercel release
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Verify offline, deploy a protected Preview, or Preview then request production approval
+        type: choice
+        options: [verify, preview, publish]
+        default: verify
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duit-vercel-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'JaedenTYY/duit-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      bundle_sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read reviewed release pins
+        id: release
+        run: |
+          jq -er '"frontend=\(.frontend)\nnode=\(.node)"' .github/vercel/release.json >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.release.outputs.frontend }}
+          path: release-source
+          persist-credentials: false
+      - name: Verify exact CI runs and OpenAPI provenance
+        run: |
+          python3 .github/vercel/test_release.py
+          python3 .github/vercel/release.py gate release-source
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ steps.release.outputs.node }}
+          package-manager-cache: false
+      - name: Reproduce the approved static build
+        working-directory: release-source
+        env:
+          VITE_API_BASE_URL: https://api.duit-now.my
+        run: |
+          test "$(node --version)" = "v$(jq -er .node ../.github/vercel/release.json)"
+          test "$(npm --version)" = "$(jq -er .npm ../.github/vercel/release.json)"
+          test "$VITE_API_BASE_URL" = "$(jq -er .apiOrigin ../.github/vercel/release.json)"
+          npm ci
+          npm run verify:api-contract
+          npm run build
+      - name: Audit the locked native upload client
+        run: npm audit --prefix .github/vercel/uploader --package-lock-only --audit-level=high
+      - name: Verify all 44 approved files and prepare the 43-file Vercel package
+        id: package
+        run: |
+          python3 .github/vercel/release.py package release-source/dist "$RUNNER_TEMP/prebuilt"
+          tar -C "$RUNNER_TEMP/prebuilt" -cf "$RUNNER_TEMP/duit-vercel.tar" .vercel/output
+          echo "sha256=$(sha256sum "$RUNNER_TEMP/duit-vercel.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: duit-vercel-prebuilt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/duit-vercel.tar
+          if-no-files-found: error
+          retention-days: 14
+
+  preview:
+    needs: [prepare]
+    if: inputs.mode != 'verify'
+    uses: ./.github/workflows/vercel-target.yml
+    with:
+      target: preview
+      bundle_sha256: ${{ needs.prepare.outputs.bundle_sha256 }}
+
+  production:
+    needs: [prepare, preview]
+    if: inputs.mode == 'publish'
+    uses: ./.github/workflows/vercel-target.yml
+    with:
+      target: production
+      bundle_sha256: ${{ needs.prepare.outputs.bundle_sha256 }}
