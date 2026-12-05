@@ -74,6 +74,9 @@
     "js-beautify": {
       "editorconfig": "3.0.2",
       "glob": "13.0.6"
+    },
+    "@capacitor/cli": {
+      "tar": "8.1.3"
     }
   }
 }
