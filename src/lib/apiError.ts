@@ -15,9 +15,12 @@ export function extractApiFailure(error: unknown): ApiFailureDetails {
   const errorBody = isRecord(response?.data) && isRecord(response.data.error)
     ? response.data.error
     : null
+  const transportCode = isRecord(error) ? error.code : null
   const message = typeof errorBody?.message === 'string' && errorBody.message.trim()
     ? errorBody.message
-    : 'An unexpected error occurred'
+    : transportCode === 'ECONNABORTED' || transportCode === 'ETIMEDOUT' || transportCode === 'ERR_NETWORK'
+      ? 'Duit could not reach the server. Try again shortly.'
+      : 'An unexpected error occurred'
   const bodyRequestId = validRequestId(errorBody?.requestId)
   const headerRequestId = validRequestId(readHeader(response?.headers, 'x-request-id'))
   const fields = isRecord(errorBody?.fields)
