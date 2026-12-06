@@ -1,0 +1,26 @@
+{
+  "frontend": "7f121086e0a24d9bf63555dff333cbd5233f9db6",
+  "backend": "4901a297d3089472de0b28e46b1bcf3b04409824",
+  "openapiSha256": "1bf679f3c8cfaeb795eed9b7325afce02b6636cd77ebbe57e6c810f4b6b91d10",
+  "manifestSha256": "ed1f245fd573029085b37d83ec3f4ddd4ff3976a0d1b75da5690544feb30c06b",
+  "overlaySha256": "5524c180124162b85b2dc255b1cd7fd610caa2f654604373d554021d57383f07",
+  "apiOrigin": "https://api.duit-now.my",
+  "publicOrigin": "https://app.duit-now.my",
+  "node": "22.23.5",
+  "npm": "10.9.9",
+  "cli": "68.6.0",
+  "runs": {
+    "duit-web": {
+      "47652673282": "ci",
+      "47652673328": "codeql",
+      "47652673312": "supply-chain"
+    },
+    "duit-api": {
+      "47512544758": "ci",
+      "47512544803": "codeql",
+      "47512544779": "supply-chain",
+      "47512544776": "backup-restore-drill"
+    }
+  },
+  "distFiles": 47
+}
