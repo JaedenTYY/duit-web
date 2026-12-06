@@ -36,6 +36,8 @@ jobs:
         run: npm run lint
       - name: Type check
         run: npm run type-check
+      - name: Verify generated pixel avatars
+        run: python3 scripts/pixel-avatars.py --check
       - name: Run component tests
         run: npm run test
       - name: Verify generated API client

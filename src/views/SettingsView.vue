@@ -3,8 +3,11 @@ import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLogoutMutation } from '@/composables/useAuthMutations'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { useAvatarStore } from '@/stores/avatar'
 
 const authStore = useAuthStore()
+const avatarStore = useAvatarStore()
 const logoutMutation = useLogoutMutation()
 
 const user = computed(() => authStore.user)
@@ -26,10 +29,25 @@ async function handleLogout() {
 
     <!-- User Profile Header -->
     <section class="you-person" aria-label="Your profile">
-      <span class="you-avatar" aria-hidden="true">{{ userInitial }}</span>
+      <PixelAvatar
+        v-if="avatarStore.choice"
+        :kind="avatarStore.choice.kind"
+        :bg="avatarStore.choice.bg"
+      />
+      <span
+        v-else
+        class="you-avatar"
+        aria-hidden="true"
+      >{{ userInitial }}</span>
       <div class="you-person-details">
         <h2>{{ user?.fullName || 'Duit user' }}</h2>
         <p>{{ user?.email || 'No email available' }}</p>
+        <RouterLink
+          to="/settings/avatar"
+          class="you-change-avatar"
+        >
+          {{ avatarStore.choice ? 'Change avatar' : 'Pick an avatar' }}
+        </RouterLink>
       </div>
     </section>
 
@@ -170,6 +188,15 @@ async function handleLogout() {
   margin: 3px 0 0;
   color: #57534c;
   font-size: 13px;
+}
+
+.you-change-avatar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .you-grid {

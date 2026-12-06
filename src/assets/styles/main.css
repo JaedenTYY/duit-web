@@ -291,10 +291,16 @@ h1 {
 }
 
 .sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-top: auto;
   padding: 16px 12px 0;
   font-size: 13px;
   color: var(--muted);
+}
+
+.sidebar-user > span:last-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

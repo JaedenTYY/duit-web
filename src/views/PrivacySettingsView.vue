@@ -10,6 +10,8 @@ import {
   downloadPersonalData,
 } from '@/lib/privacyTransport'
 import { completeAccountDeletion } from '@/lib/sessionCoordinator'
+import { useAuthStore } from '@/stores/auth'
+import { useAvatarStore } from '@/stores/avatar'
 import { useGmailStore } from '@/stores/gmail'
 
 interface VisibleFailure {
@@ -17,6 +19,8 @@ interface VisibleFailure {
   requestId: string | null
 }
 
+const authStore = useAuthStore()
+const avatarStore = useAvatarStore()
 const gmailStore = useGmailStore()
 const exportPassword = ref('')
 const exportPending = ref(false)
@@ -93,7 +97,8 @@ async function handleGmailDisconnect(): Promise<void> {
 }
 
 async function handleAccountDeletion(): Promise<void> {
-  if (!deletionReady.value) return
+  const userId = authStore.user?.id
+  if (!deletionReady.value || !userId) return
   deletionPending.value = true
   deletionFailure.value = null
   try {
@@ -101,7 +106,8 @@ async function handleAccountDeletion(): Promise<void> {
     deletionPassword.value = ''
     deletionPhrase.value = ''
     deletionAcknowledged.value = false
-    completeAccountDeletion()
+    avatarStore.removeForDeletedAccount(userId)
+    if (authStore.user?.id === userId) completeAccountDeletion()
   } catch (error: unknown) {
     const failure = extractApiFailure(error)
     deletionFailure.value = {
@@ -272,6 +278,8 @@ async function handleAccountDeletion(): Promise<void> {
       <p class="mt-2 text-sm font-semibold leading-6 text-rose-900/80">
         This permanently deletes your account and user-owned Duit records and revokes indexed browser sessions.
         It does not promise immediate removal from backups or third-party provider systems.
+        Duit removes your device-local avatar from this browser after deletion when browser storage is accessible.
+        Avatar preferences do not sync, so account deletion cannot remove them from other devices.
       </p>
 
       <ApiErrorAlert

@@ -7,10 +7,13 @@ import AppIcon, { type AppIconName } from '@/components/shared/AppIcon.vue'
 import AddActionSheet from '@/components/shared/AddActionSheet.vue'
 import ReceiptUploadModal from '@/components/receipt/ReceiptUploadModal.vue'
 import OnboardingWalkthrough from '@/components/shared/OnboardingWalkthrough.vue'
+import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { useAvatarStore } from '@/stores/avatar'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const avatarStore = useAvatarStore()
 const billStore = useBillStore()
 const showAddSheet = ref(false)
 const showCaptureModal = ref(false)
@@ -95,7 +98,13 @@ function openSplit() {
       </nav>
 
       <div class="sidebar-user">
-        {{ auth.user?.fullName || 'Your account' }}
+        <PixelAvatar
+          v-if="avatarStore.choice"
+          :kind="avatarStore.choice.kind"
+          :bg="avatarStore.choice.bg"
+          :size="32"
+        />
+        <span>{{ auth.user?.fullName || 'Your account' }}</span>
       </div>
     </aside>
 
