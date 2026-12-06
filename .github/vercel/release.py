@@ -225,7 +225,7 @@ def main():
     require(digest(manifest_bytes) == release['manifestSha256'], 'Approved static manifest changed')
     require(digest((HERE / 'output-config.json').read_bytes()) == release['overlaySha256'], 'Approved routing overlay changed')
     manifest = json.loads(manifest_bytes)
-    require(len(manifest) == 44 and AZURE_CONFIG in manifest, 'Unexpected original file manifest')
+    require(len(manifest) == release['distFiles'] and AZURE_CONFIG in manifest, 'Unexpected original file manifest')
     public = {name: sha for name, sha in manifest.items() if name != AZURE_CONFIG}
     mode, *args = sys.argv[1:]
     if mode == 'gate':

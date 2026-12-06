@@ -57,7 +57,7 @@ jobs:
           npm run build
       - name: Audit the locked native upload client
         run: npm audit --prefix .github/vercel/uploader --package-lock-only --audit-level=high
-      - name: Verify all 44 approved files and prepare the 43-file Vercel package
+      - name: Verify the approved file manifest and prepare the Vercel package
         id: package
         run: |
           python3 .github/vercel/release.py package release-source/dist "$RUNNER_TEMP/prebuilt"
