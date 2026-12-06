@@ -98,6 +98,11 @@ const router = createRouter({
       component: () => import('../views/SettingsView.vue')
     },
     {
+      path: '/settings/avatar',
+      name: 'avatar-settings',
+      component: () => import('../views/AvatarSettingsView.vue')
+    },
+    {
       path: '/settings/privacy',
       name: 'privacy-settings',
       component: () => import('../views/PrivacySettingsView.vue')

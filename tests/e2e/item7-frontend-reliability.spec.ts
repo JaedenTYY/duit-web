@@ -169,11 +169,11 @@ test('owner bill with long content has no horizontal page overflow at audited mo
   }
 })
 
-test('login redirect query accepts only safe internal targets', async ({ browser }) => {
-  await expectLoginRedirect(browser, '/settings/privacy', /\/settings\/privacy$/)
-  await expectLoginRedirect(browser, 'https://evil.example', /\/dashboard$/)
-  await expectLoginRedirect(browser, '//evil.example', /\/dashboard$/)
-  await expectLoginRedirect(browser, '/login?redirect=/settings/privacy', /\/dashboard$/)
+test('login redirect query accepts only safe internal targets', async ({ browser, baseURL }) => {
+  await expectLoginRedirect(browser, baseURL, '/settings/privacy', /\/settings\/privacy$/)
+  await expectLoginRedirect(browser, baseURL, 'https://evil.example', /\/dashboard$/)
+  await expectLoginRedirect(browser, baseURL, '//evil.example', /\/dashboard$/)
+  await expectLoginRedirect(browser, baseURL, '/login?redirect=/settings/privacy', /\/dashboard$/)
 })
 
 async function startAtLogin(page: Page) {
@@ -197,8 +197,8 @@ async function spaNavigate(page: Page, path: string) {
   await expect(page).toHaveURL(new RegExp(`${path.replace('/', '\\/')}(?:$|[?#])`))
 }
 
-async function expectLoginRedirect(browser: Browser, redirect: string, expectedUrl: RegExp) {
-  const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' })
+async function expectLoginRedirect(browser: Browser, baseURL: string | undefined, redirect: string, expectedUrl: RegExp) {
+  const context = await browser.newContext({ baseURL })
   const page = await context.newPage()
   await page.route('**/api/**', async (route) => {
     const path = apiPath(route.request().url())

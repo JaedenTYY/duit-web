@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   downloadPersonalData: vi.fn(),
   deleteAccount: vi.fn(),
   completeAccountDeletion: vi.fn(),
+  removeForDeletedAccount: vi.fn(),
+  auth: { user: { id: 'owner' } },
   gmailInitialise: vi.fn(),
   gmailDisconnect: vi.fn(),
   cooldownStart: vi.fn(),
@@ -28,6 +30,8 @@ vi.mock('@/composables/useRetryAfterCooldown', () => ({
     clear: vi.fn(),
   }),
 }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
+vi.mock('@/stores/avatar', () => ({ useAvatarStore: () => ({ removeForDeletedAccount: mocks.removeForDeletedAccount }) }))
 vi.mock('@/stores/gmail', () => ({
   useGmailStore: () => ({
     status: { connected: true },
@@ -42,6 +46,7 @@ vi.mock('@/stores/gmail', () => ({
 describe('PrivacySettingsView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.auth.user = { id: 'owner' }
     mocks.downloadPersonalData.mockResolvedValue('duit-personal-data.zip')
     mocks.deleteAccount.mockResolvedValue(undefined)
     mocks.gmailDisconnect.mockResolvedValue(true)
@@ -82,7 +87,24 @@ describe('PrivacySettingsView', () => {
 
     expect(mocks.deleteAccount).toHaveBeenCalledWith('current-password', 'DELETE MY ACCOUNT')
     expect(mocks.completeAccountDeletion).toHaveBeenCalledTimes(1)
+    expect(mocks.removeForDeletedAccount).toHaveBeenCalledExactlyOnceWith('owner')
     expect(password.element.value).toBe('')
+  })
+
+  it('clears the deleted owner preference without signing out a newer account', async () => {
+    let confirmDeletion!: () => void
+    mocks.deleteAccount.mockReturnValue(new Promise<void>((resolve) => { confirmDeletion = resolve }))
+    const wrapper = mount(PrivacySettingsView)
+    await wrapper.get('[data-testid="delete-account-password"]').setValue('current-password')
+    await wrapper.get('[data-testid="delete-account-phrase"]').setValue('DELETE MY ACCOUNT')
+    await wrapper.get('[data-testid="delete-account-acknowledgement"]').setValue(true)
+    await wrapper.findAll('form')[1]!.trigger('submit')
+    expect(mocks.removeForDeletedAccount).not.toHaveBeenCalled()
+    mocks.auth.user = { id: 'new-owner' }
+    confirmDeletion()
+    await flushPromises()
+    expect(mocks.removeForDeletedAccount).toHaveBeenCalledExactlyOnceWith('owner')
+    expect(mocks.completeAccountDeletion).not.toHaveBeenCalled()
   })
 
   it('requires explicit confirmation before deleting Gmail extraction records', async () => {
