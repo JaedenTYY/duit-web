@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import type { AuthResponse } from '@/api/generated/model'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -10,7 +11,8 @@ type AnonymousReason = 'logout' | 'revoked' | 'deleted'
 type Lifecycle = string | null
 type RefreshOperation = { tabId: string; lifecycle: Lifecycle; operationId: string }
 type SessionMessage =
-  | (RefreshOperation & { type: 'refresh-intent' | 'refresh-start' | 'refresh-failed' })
+  | (RefreshOperation & { type: 'refresh-intent' | 'refresh-start' })
+  | (RefreshOperation & { type: 'refresh-failed'; unavailable?: boolean })
   | (RefreshOperation & { type: 'refresh-result'; session: AuthResponse })
   | { type: 'login'; tabId: string; lifecycle: string; session: AuthResponse }
   | { type: 'anonymous'; tabId: string; lifecycle: string; reason: AnonymousReason }
@@ -41,6 +43,14 @@ class ObsoleteRefresh extends Error {
   constructor() {
     super('Session changed while refresh was in progress')
   }
+}
+
+class AuthServiceUnavailable extends Error {}
+
+function isAuthServiceUnavailable(error: unknown): boolean {
+  return error instanceof AuthServiceUnavailable || (
+    isAxiosError(error) && (!error.response || error.response.status >= 500)
+  )
 }
 
 channel?.addEventListener('message', (event: MessageEvent<SessionMessage>) => {
@@ -83,7 +93,9 @@ channel?.addEventListener('message', (event: MessageEvent<SessionMessage>) => {
         pending.finish(error instanceof Error ? error : new Error('Invalid remote session'))
       }
     } else if (message.type === 'refresh-failed') {
-      pending.finish(new Error('Refresh session is unavailable'))
+      pending.finish(message.unavailable === true
+        ? new AuthServiceUnavailable()
+        : new Error('Refresh session is unavailable'))
       if (!refreshPromise) {
         clearCsrfToken()
         finishAnonymous('revoked')
@@ -122,8 +134,11 @@ export function initializeSession(): Promise<void> {
   store.beginBootstrap()
   bootstrapPromise = refreshSessionSingleFlight()
     .then(() => undefined)
-    .catch(() => {
+    .catch((error: unknown) => {
       if (store.bootstrapStatus === 'loading') store.finishAnonymous('invalid')
+      if (store.bootstrapStatus === 'anonymous' && isAuthServiceUnavailable(error)) {
+        store.bootstrapStatus = 'unavailable'
+      }
     })
   return bootstrapPromise
 }
@@ -330,7 +345,7 @@ async function performRefresh(operation: RefreshOperation): Promise<AuthResponse
   } catch (error) {
     assertCurrentRefresh(operation)
     // Report failure to peers waiting for this operation without replacing the shared login marker.
-    post({ ...operation, type: 'refresh-failed' })
+    post({ ...operation, type: 'refresh-failed', unavailable: isAuthServiceUnavailable(error) })
     throw error
   } finally {
     if (networkRefresh === operation) networkRefresh = null
@@ -387,7 +402,7 @@ function waitForRemoteRefresh(operation: RefreshOperation): Promise<AuthResponse
     },
   }
   const timeout = setTimeout(
-    () => pending.finish(new Error('Cross-tab refresh leader timed out')),
+    () => pending.finish(new AuthServiceUnavailable('Cross-tab refresh leader timed out')),
     REMOTE_REFRESH_TIMEOUT_MS,
   )
   remoteRefresh = pending

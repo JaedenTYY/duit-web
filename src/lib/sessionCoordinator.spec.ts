@@ -78,6 +78,26 @@ describe('session refresh coordination', () => {
     expect(useAuthStore().bootstrapStatus).toBe('authenticated')
   })
 
+  it.each([
+    ['unavailable', true],
+    ['anonymous', false],
+  ])('reports %s when the peer bootstrap refresh fails', async (status, unavailable) => {
+    const coordinator = await import('./sessionCoordinator')
+    const { useAuthStore } = await import('@/stores/auth')
+
+    remoteStart('refresh-peer')
+    const bootstrap = coordinator.initializeSession()
+    FakeBroadcastChannel.emitExternal({
+      type: 'refresh-failed', tabId: 'refresh-peer', lifecycle: null,
+      operationId: 'refresh-peer', unavailable,
+    })
+
+    await bootstrap
+    expect(useAuthStore().bootstrapStatus).toBe(status)
+    expect(useAuthStore().token).toBeNull()
+    expect(transportMock.refreshAccessToken).not.toHaveBeenCalled()
+  })
+
   it('uses one in-flight refresh promise per tab', async () => {
     let resolveRefresh!: (session: AuthResponse) => void
     transportMock.refreshAccessToken.mockReturnValue(

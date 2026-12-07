@@ -8,7 +8,7 @@ export const SESSION_EXPIRY_SAFETY_SKEW_MS = 5_000
 export const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 export type SessionClearReason = 'manual' | 'expired' | 'invalid' | 'revoked' | 'deleted'
-export type SessionBootstrapStatus = 'unknown' | 'loading' | 'authenticated' | 'anonymous'
+export type SessionBootstrapStatus = 'unknown' | 'loading' | 'authenticated' | 'anonymous' | 'unavailable'
 
 type RefreshHandler = () => Promise<void>
 
