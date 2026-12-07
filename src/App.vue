@@ -43,6 +43,10 @@ const navItems = computed<NavItem[]>(() => [
 const active = (path: string) =>
   route.path === path || route.path.startsWith(`${path}/`)
 
+function retryConnection() {
+  window.location.reload()
+}
+
 function openScan() {
   showAddSheet.value = false
   showCaptureModal.value = true
@@ -60,6 +64,20 @@ function openSplit() {
 </script>
 
 <template>
+  <div
+    v-if="auth.bootstrapStatus === 'unavailable'"
+    role="alert"
+    class="flex flex-wrap items-center justify-center gap-2 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+  >
+    <span>Duit’s service is temporarily unavailable.</span>
+    <button
+      type="button"
+      class="font-semibold underline"
+      @click="retryConnection"
+    >
+      Retry
+    </button>
+  </div>
   <div class="duit-app" :class="{ 'duit-app--with-nav': !hideNav }">
     <a v-if="!hideNav" href="#main-content" class="skip-link"
       >Skip to content</a

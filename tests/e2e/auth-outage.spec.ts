@@ -10,14 +10,23 @@ for (const endpoint of ['csrf', 'refresh']) {
     await page.route('**/api/auth/refresh', route => route.fulfill(anonymousResponse))
     let release!: () => void
     const stalled = new Promise<void>(resolve => { release = resolve })
-    await page.route(`**/api/auth/${endpoint}`, async () => { await stalled })
+    await page.route(`**/api/auth/${endpoint}`, async () => { await stalled }, { times: 1 })
 
     try {
       const request = page.waitForRequest(`**/api/auth/${endpoint}`)
       await page.goto('/', { waitUntil: 'domcontentloaded' })
       await request
+      const opening = page.getByText('Opening Duit…')
+      const notice = page.getByRole('alert').filter({ hasText: 'Duit’s service is temporarily unavailable.' })
+      await expect(opening).toBeVisible()
       await expect(page.getByRole('heading', { name: /See where your money goes/ }))
         .toBeVisible({ timeout: 8_000 })
+      await expect(notice).toBeVisible()
+      const retryRequest = page.waitForRequest(`**/api/auth/${endpoint}`)
+      await notice.getByRole('button', { name: 'Retry' }).click()
+      await retryRequest
+      await expect(page.getByRole('heading', { name: /See where your money goes/ })).toBeVisible()
+      await expect(notice).toHaveCount(0)
     } finally {
       release()
     }
@@ -30,7 +39,9 @@ test('sign-in times out with a retryable message and recovers', async ({ page })
   let release!: () => void
   const stalled = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/auth/login', async () => { await stalled }, { times: 1 })
-  await page.route('**/api/transactions**', route => route.fulfill({ json: { data: [] } }))
+  await page.route('**/api/transactions**', route => route.fulfill({
+    json: { data: { transactions: [], nextCursor: null, nextCursorId: null, hasMore: false } },
+  }))
   await page.route('**/api/financial-habits', route => route.fulfill({ json: { data: completedHabits } }))
   await page.goto('/login')
   await page.locator('input[type=email]').fill('outage@example.test')
