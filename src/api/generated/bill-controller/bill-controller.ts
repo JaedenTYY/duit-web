@@ -359,3 +359,65 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getSetPaymentQrProfileMutationOptions(options), queryClient);
     }
+    /**
+ * @summary Replace an expired guest link or return the existing active link
+ */
+export const renewGuestLink = (
+    id: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/${id}/renew-guest-link`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getRenewGuestLinkMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewGuestLink>>, TError,{id: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof renewGuestLink>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['renewGuestLink'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renewGuestLink>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  renewGuestLink(id,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenewGuestLinkMutationResult = NonNullable<Awaited<ReturnType<typeof renewGuestLink>>>
+
+    export type RenewGuestLinkMutationError = ApiError
+
+    /**
+ * @summary Replace an expired guest link or return the existing active link
+ */
+export const useRenewGuestLink = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewGuestLink>>, TError,{id: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof renewGuestLink>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRenewGuestLinkMutationOptions(options), queryClient);
+    }

@@ -30,6 +30,7 @@ const displayName = ref('')
 const qrImageUrl = ref('')
 const qrPayload = ref('')
 const isDefault = ref(false)
+const now = ref(Date.now())
 let refreshTimer: number | undefined
 
 const billId = computed(() => String(route.params.id))
@@ -39,19 +40,18 @@ const currentBill = computed(() =>
 const selectedProfile = computed(
   () => currentBill.value?.paymentQrProfile ?? null
 )
-const isTerminalBill = computed(() => {
-  const status = currentBill.value?.status.toLowerCase()
-  return Boolean(
-    ownerTerminalState.value || status === 'closed' || status === 'expired'
-  )
+const isClosed = computed(() => currentBill.value?.status.toLowerCase() === 'closed')
+const isExpired = computed(() => {
+  const current = currentBill.value
+  return current?.status.toLowerCase() === 'expired' ||
+    (current !== null && Date.parse(current.expiresAt) <= now.value)
 })
 const terminalMessage = computed(() => {
   if (ownerTerminalState.value) return ownerTerminalState.value.message
-  const status = currentBill.value?.status.toLowerCase()
-  if (status === 'closed')
+  if (isClosed.value)
     return 'This bill split is closed. Settlement controls are disabled.'
-  if (status === 'expired')
-    return 'This bill split has expired. Review is available, but split updates are disabled.'
+  if (isExpired.value)
+    return 'This guest link has expired. You can still record external payments.'
   return null
 })
 const hasReconciliation = computed(() => {
@@ -70,10 +70,11 @@ async function loadBill(id: string) {
 
 watch(billId, loadBill, { immediate: true })
 
-onMounted(async () => {
-  await billStore.fetchPaymentProfiles()
+onMounted(() => {
+  void billStore.fetchPaymentProfiles()
   refreshTimer = window.setInterval(() => {
-    if (currentBill.value?.id && !isTerminalBill.value) {
+    now.value = Date.now()
+    if (currentBill.value?.id && !isClosed.value && !isExpired.value) {
       billStore.fetchParticipants(currentBill.value.id).catch(() => undefined)
     }
   }, 7000)
@@ -86,7 +87,7 @@ onUnmounted(() => {
 })
 
 async function togglePaid(participantId: string, nextPaid: boolean) {
-  if (!currentBill.value || isTerminalBill.value) return
+  if (!currentBill.value || isClosed.value) return
   await billStore.markPaid(currentBill.value.id, participantId, nextPaid)
 }
 
@@ -106,7 +107,7 @@ async function savePaymentProfile() {
 }
 
 async function applyPaymentProfile() {
-  if (!currentBill.value || isTerminalBill.value) return
+  if (!currentBill.value || isClosed.value) return
   await billStore.setBillPaymentProfile(
     currentBill.value.id,
     selectedProfileId.value || null
@@ -163,7 +164,7 @@ async function applyPaymentProfile() {
               <h2 class="section-title">People</h2>
               <button
                 type="button"
-                :disabled="isTerminalBill"
+                :disabled="isClosed"
                 @click="billStore.fetchParticipants(currentBill.id)"
               >
                 Refresh
@@ -180,7 +181,7 @@ async function applyPaymentProfile() {
                 :key="participant.id"
                 :participant="participant"
                 :currency="currentBill.currency"
-                :saving="saving || isTerminalBill"
+                :saving="saving || isClosed"
                 @toggle-paid="togglePaid"
               />
             </div>
@@ -198,7 +199,15 @@ async function applyPaymentProfile() {
           </section>
         </div>
         <div>
-          <QRShareCard :share-url="shareUrl" />
+          <QRShareCard v-if="!isClosed && !isExpired" :share-url="shareUrl" />
+          <button
+            v-if="isExpired && !isClosed"
+            type="button"
+            :disabled="saving"
+            @click="billStore.renewGuestLink(currentBill.id)"
+          >
+            Renew guest link
+          </button>
           <section class="owner-section owner-allocation">
             <h2 class="section-title tone-saffron">Allocation</h2>
             <dl>
@@ -255,7 +264,7 @@ async function applyPaymentProfile() {
                 </option></select
               ><button
                 type="button"
-                :disabled="saving || isTerminalBill"
+                :disabled="saving || isClosed"
                 @click="applyPaymentProfile"
               >
                 Apply
