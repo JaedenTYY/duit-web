@@ -138,6 +138,7 @@ export * from './saveFinancialHabitsRequestSplitFrequency.ts';
 export * from './saveFinancialHabitsRequestTopSpendArea.ts';
 export * from './searchParams.ts';
 export * from './selectBillItemsRequest.ts';
+export * from './serverSentEventString.ts';
 export * from './spendingTrend.ts';
 export * from './spendingTrendDirection.ts';
 export * from './statementImportResponse.ts';

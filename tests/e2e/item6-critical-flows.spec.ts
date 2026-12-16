@@ -264,6 +264,43 @@ test('expired guest links leave owner settlement available and closed bills disa
   await expect(page.getByRole('button', { name: 'Mark unpaid' })).toBeDisabled()
 })
 
+test('owner event stream authenticates and refreshes from the server snapshot', async ({ page }) => {
+  let authenticated = false
+  let subscribed = false
+  let authorization: string | undefined
+
+  await page.route('**/api/**', async (route) => {
+    const request = route.request()
+    const path = apiPath(request.url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/login') {
+      authenticated = true
+      return route.fulfill(ok(authResponse()))
+    }
+    if (path === '/auth/refresh') return route.fulfill(authenticated ? ok(authResponse()) : authError())
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
+    if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
+    if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/bills/bill-1') return route.fulfill(ok(ownerBill({ joined: subscribed })))
+    if (path === '/bills/bill-1/events') {
+      authorization = request.headers().authorization
+      subscribed = true
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: 'event:bill-updated\ndata:refresh\n\n',
+      })
+    }
+    return route.fulfill(ok([]))
+  })
+
+  await login(page)
+  await page.goto('/split-bill/bill-1')
+  await expect(page.getByText('Alex')).toBeVisible({ timeout: 2_000 })
+  expect(authorization).toMatch(/^Bearer /)
+})
+
 test('statement import selection imports only supported debit rows', async ({ page }) => {
   let refreshActive = false
   let confirmPayload: Record<string, unknown> | null = null

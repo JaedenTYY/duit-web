@@ -3,6 +3,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useBillStore } from '@/stores/bill'
+import { useAuthStore } from '@/stores/auth'
+import { observeOwnerBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import EmptyState from '@/components/bill/EmptyState.vue'
@@ -15,6 +17,7 @@ import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
 const billStore = useBillStore()
+const authStore = useAuthStore()
 const {
   bill,
   paymentProfiles,
@@ -70,20 +73,24 @@ async function loadBill(id: string) {
 
 watch(billId, loadBill, { immediate: true })
 
+watch(
+  [() => currentBill.value?.id, () => authStore.token],
+  ([id, token], _previous, onCleanup) => {
+    if (!id || !token) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    void observeOwnerBill(id, token, controller.signal, () => billStore.refreshOwnerSnapshot(id))
+  },
+  { immediate: true }
+)
+
 onMounted(() => {
   void billStore.fetchPaymentProfiles()
-  refreshTimer = window.setInterval(() => {
-    now.value = Date.now()
-    if (currentBill.value?.id && !isClosed.value && !isExpired.value) {
-      billStore.fetchParticipants(currentBill.value.id).catch(() => undefined)
-    }
-  }, 7000)
+  refreshTimer = window.setInterval(() => { now.value = Date.now() }, 1_000)
 })
 
 onUnmounted(() => {
-  if (refreshTimer) {
-    window.clearInterval(refreshTimer)
-  }
+  if (refreshTimer) window.clearInterval(refreshTimer)
 })
 
 async function togglePaid(participantId: string, nextPaid: boolean) {
@@ -165,7 +172,7 @@ async function applyPaymentProfile() {
               <button
                 type="button"
                 :disabled="isClosed"
-                @click="billStore.fetchParticipants(currentBill.id)"
+                @click="billStore.refreshOwnerSnapshot(currentBill.id)"
               >
                 Refresh
               </button>
