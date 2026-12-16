@@ -5,6 +5,7 @@ import {
   getBill as getBillContract,
   getParticipants as getParticipantsContract,
   markPaid as markPaidContract,
+  renewGuestLink as renewGuestLinkContract,
   setPaymentQrProfile as setPaymentQrProfileContract,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
@@ -133,6 +134,26 @@ export const useBillStore = defineStore('bill', () => {
       if (latestVersion !== undefined) {
         bill.value.allocationVersion = latestVersion
       }
+    }
+  }
+
+  async function renewGuestLink(billId: string): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    const generation = ownerBillFetchGeneration
+    saving.value = true
+    error.value = null
+    try {
+      const response = await renewGuestLinkContract(billId)
+      if (isCurrentOwnerMutation(scope, billId, generation)) {
+        bill.value = response.data
+        ownerTerminalState.value = null
+      }
+    } catch (requestError: unknown) {
+      if (isCurrentOwnerMutation(scope, billId, generation)) {
+        error.value = extractError(requestError, 'Failed to renew the guest link')
+      }
+    } finally {
+      if (isCurrentOwnerBill(scope, billId)) saving.value = false
     }
   }
 
@@ -557,6 +578,7 @@ export const useBillStore = defineStore('bill', () => {
     createFromReceipt,
     fetchBill,
     fetchParticipants,
+    renewGuestLink,
     markPaid,
     setBillPaymentProfile,
     fetchPaymentProfiles,

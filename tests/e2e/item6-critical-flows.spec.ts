@@ -200,6 +200,59 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
 })
 }
 
+test('expired guest links leave owner settlement available and closed bills disable it', async ({ page }) => {
+  let authenticated = false
+  let closed = false
+  let renewed = false
+  let paid = false
+
+  await page.route('**/api/**', async (route) => {
+    const path = apiPath(route.request().url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/login') {
+      authenticated = true
+      return route.fulfill(ok(authResponse()))
+    }
+    if (path === '/auth/refresh') return route.fulfill(authenticated ? ok(authResponse()) : authError())
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
+    if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
+    if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/bills/bill-1') return route.fulfill(ok({
+      ...ownerBill({ joined: true, selected: true, paid }),
+      // The server can retain "active" after the deadline.
+      status: closed ? 'closed' : 'active',
+      expiresAt: renewed ? '2099-08-01T00:00:00Z' : '2020-01-01T00:00:00Z',
+    }))
+    if (path === '/bills/bill-1/renew-guest-link') {
+      renewed = true
+      return route.fulfill(ok({
+        ...ownerBill({ joined: true, selected: true, paid }),
+        shareToken: 'replacement-link',
+      }))
+    }
+    if (path === '/bills/bill-1/mark-paid') {
+      paid = true
+      return route.fulfill(ok(participant({ selected: true, paid })))
+    }
+    return route.fulfill(ok([]))
+  })
+
+  await login(page)
+  await page.goto('/split-bill/bill-1')
+  await expect(page.getByText('This guest link has expired.', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mark paid' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Mark paid' }).click()
+  await expect(page.getByRole('button', { name: 'Mark unpaid' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Renew guest link' }).click()
+  await expect(page.getByRole('button', { name: 'Renew guest link' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Mark unpaid' })).toBeEnabled()
+
+  closed = true
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Mark unpaid' })).toBeDisabled()
+})
+
 test('statement import selection imports only supported debit rows', async ({ page }) => {
   let refreshActive = false
   let confirmPayload: Record<string, unknown> | null = null
