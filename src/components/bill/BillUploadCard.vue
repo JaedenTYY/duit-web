@@ -69,7 +69,7 @@ function submit() {
       type="submit"
       :disabled="!selectedFile || uploading || !!validationError"
     >
-      {{ uploading ? 'Reading receipt…' : 'Create split' }}
+      {{ uploading ? 'Reading receipt…' : 'Review receipt' }}
     </button>
   </form>
 </template>
