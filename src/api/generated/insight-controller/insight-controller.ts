@@ -22,13 +22,19 @@ import type {
 } from '@tanstack/vue-query';
 
 import {
+  toValue,
   unref
+} from 'vue';
+import type {
+  MaybeRefOrGetter
 } from 'vue';
 
 import type {
   ApiError,
   ApiResponseInsight,
-  ApiResponseListInsight
+  ApiResponseInsightScheduleStatus,
+  ApiResponseListInsight,
+  InsightSchedulePreference
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -214,3 +220,131 @@ export function useLatest<TData = Awaited<ReturnType<typeof latest>>, TError = A
 
   return query;
 }
+
+
+
+
+
+
+export const getSchedule = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return orvalMutator<ApiResponseInsightScheduleStatus>(
+      {url: `/insights/schedule`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGetScheduleQueryKey = () => {
+    return [
+    'insights','schedule'
+    ] as const;
+    }
+
+
+export const getGetScheduleQueryOptions = <TData = Awaited<ReturnType<typeof getSchedule>>, TError = ApiError>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetScheduleQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSchedule>>> = ({ signal }) => getSchedule(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>
+}
+
+export type GetScheduleQueryResult = NonNullable<Awaited<ReturnType<typeof getSchedule>>>
+export type GetScheduleQueryError = ApiError
+
+
+
+export function useGetSchedule<TData = Awaited<ReturnType<typeof getSchedule>>, TError = ApiError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSchedule>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetScheduleQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+export const saveSchedule = (
+    insightSchedulePreference: MaybeRefOrGetter<InsightSchedulePreference>,
+ signal?: AbortSignal
+) => {
+      insightSchedulePreference = toValue(insightSchedulePreference);
+
+      return orvalMutator<ApiResponseInsightScheduleStatus>(
+      {url: `/insights/schedule`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: insightSchedulePreference, signal
+    },
+      );
+    }
+
+
+
+
+export const getSaveScheduleMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSchedule>>, TError,{data: InsightSchedulePreference}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof saveSchedule>>, TError,{data: InsightSchedulePreference}, TContext> => {
+
+const mutationKey = ['saveSchedule'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveSchedule>>, {data: InsightSchedulePreference}> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveSchedule(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof saveSchedule>>>
+    export type SaveScheduleMutationBody = InsightSchedulePreference
+    export type SaveScheduleMutationError = ApiError
+
+    export const useSaveSchedule = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveSchedule>>, TError,{data: InsightSchedulePreference}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof saveSchedule>>,
+        TError,
+        {data: InsightSchedulePreference},
+        TContext
+      > => {
+      return useMutation(getSaveScheduleMutationOptions(options), queryClient);
+    }

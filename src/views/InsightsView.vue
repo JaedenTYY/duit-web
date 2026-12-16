@@ -11,6 +11,7 @@ import AnomalyDashboard from '@/components/anomaly/AnomalyDashboard.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import WeeklyReviewReveal from '@/components/insights/WeeklyReviewReveal.vue'
+import WeeklyInsightScheduleForm from '@/components/insights/WeeklyInsightScheduleForm.vue'
 
 const store = useTransactionStore()
 const insightStore = useInsightStore()
@@ -89,6 +90,8 @@ watch(() => route.hash, focusAlerts)
               }}
             </button>
           </div>
+
+          <WeeklyInsightScheduleForm />
 
           <WeeklyReviewReveal
             v-if="insightStore.generating || freshInsight"
