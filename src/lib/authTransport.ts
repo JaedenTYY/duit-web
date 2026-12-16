@@ -12,6 +12,8 @@ const transport = axios.create({
   baseURL: CONFIG.API_BASE_URL,
   withCredentials: true,
   timeout: AUTH_REQUEST_TIMEOUT_MS,
+  // Fetch enforces the deadline while WebKit is waiting for response headers.
+  adapter: ['fetch', 'xhr'],
   headers: {
     Accept: 'application/json',
   },
