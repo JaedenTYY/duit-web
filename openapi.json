@@ -773,6 +773,14 @@
           "shareToken" : {
             "type" : "string"
           },
+          "sourceReceiptId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "sourceTransactionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
           "status" : {
             "type" : "string"
           },
@@ -1928,6 +1936,67 @@
           }
         },
         "required" : [ "requestId", "timestamp" ],
+        "type" : "object"
+      },
+      "ReviewedBillItem" : {
+        "properties" : {
+          "name" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "quantity" : {
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "quantity", "unitPrice" ],
+        "type" : "object"
+      },
+      "ReviewedBillRequest" : {
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "extractionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "items" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewedBillItem"
+            },
+            "maxItems" : 200,
+            "minItems" : 1,
+            "type" : "array"
+          },
+          "merchantName" : {
+            "maxLength" : 255,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "serviceCharge" : {
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          },
+          "subtotal" : {
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          },
+          "tax" : {
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          },
+          "total" : {
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "currency", "extractionId", "items", "serviceCharge", "subtotal", "tax", "total" ],
         "type" : "object"
       },
       "SaveFinancialHabitsRequest" : {
@@ -3881,6 +3950,261 @@
           }
         },
         "summary" : "Create a split bill from a receipt image",
+        "tags" : [ "bill-controller" ]
+      }
+    },
+    "/bills/from-reviewed-receipt" : {
+      "post" : {
+        "operationId" : "createFromReviewedReceipt",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewedBillRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBillResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "bill-controller" ]
+      }
+    },
+    "/bills/from-transaction/{transactionId}" : {
+      "post" : {
+        "operationId" : "createFromTransaction",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "transactionId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBillResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
         "tags" : [ "bill-controller" ]
       }
     },

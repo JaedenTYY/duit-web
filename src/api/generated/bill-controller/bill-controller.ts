@@ -37,7 +37,8 @@ import type {
   ApiResponseListBillParticipantResponse,
   BillPaymentQrProfileRequest,
   MarkPaidRequest,
-  ReceiptImageUploadRequest
+  ReceiptImageUploadRequest,
+  ReviewedBillRequest
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -110,6 +111,120 @@ export const useCreateFromReceipt = <TError = ApiError,
         TContext
       > => {
       return useMutation(getCreateFromReceiptMutationOptions(options), queryClient);
+    }
+    export const createFromReviewedReceipt = (
+    reviewedBillRequest: MaybeRefOrGetter<ReviewedBillRequest>,
+ signal?: AbortSignal
+) => {
+      reviewedBillRequest = toValue(reviewedBillRequest);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/from-reviewed-receipt`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewedBillRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateFromReviewedReceiptMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromReviewedReceipt>>, TError,{data: ReviewedBillRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createFromReviewedReceipt>>, TError,{data: ReviewedBillRequest}, TContext> => {
+
+const mutationKey = ['createFromReviewedReceipt'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFromReviewedReceipt>>, {data: ReviewedBillRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createFromReviewedReceipt(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFromReviewedReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof createFromReviewedReceipt>>>
+    export type CreateFromReviewedReceiptMutationBody = ReviewedBillRequest
+    export type CreateFromReviewedReceiptMutationError = ApiError
+
+    export const useCreateFromReviewedReceipt = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromReviewedReceipt>>, TError,{data: ReviewedBillRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createFromReviewedReceipt>>,
+        TError,
+        {data: ReviewedBillRequest},
+        TContext
+      > => {
+      return useMutation(getCreateFromReviewedReceiptMutationOptions(options), queryClient);
+    }
+    export const createFromTransaction = (
+    transactionId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      transactionId = toValue(transactionId);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/from-transaction/${transactionId}`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateFromTransactionMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromTransaction>>, TError,{transactionId: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createFromTransaction>>, TError,{transactionId: string}, TContext> => {
+
+const mutationKey = ['createFromTransaction'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFromTransaction>>, {transactionId: string}> = (props) => {
+          const {transactionId} = props ?? {};
+
+          return  createFromTransaction(transactionId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFromTransactionMutationResult = NonNullable<Awaited<ReturnType<typeof createFromTransaction>>>
+
+    export type CreateFromTransactionMutationError = ApiError
+
+    export const useCreateFromTransaction = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromTransaction>>, TError,{transactionId: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createFromTransaction>>,
+        TError,
+        {transactionId: string},
+        TContext
+      > => {
+      return useMutation(getCreateFromTransactionMutationOptions(options), queryClient);
     }
     export const getBill = (
     id: MaybeRefOrGetter<string>,

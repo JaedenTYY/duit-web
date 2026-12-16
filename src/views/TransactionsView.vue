@@ -366,6 +366,13 @@ async function handleReceiptClose() {
           >
             Edit transaction
           </button>
+          <RouterLink
+            class="btn b1 detail-primary"
+            :to="{ name: 'split-bill', query: { transaction: selectedTransaction.id } }"
+            @click="selectedTransaction = null"
+          >
+            Split this transaction
+          </RouterLink>
           <button
             type="button"
             class="detail-delete"

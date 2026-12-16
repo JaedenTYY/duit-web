@@ -21,6 +21,8 @@ export interface BillResponse {
   paymentQrProfile?: PaymentQrProfileResponse;
   serviceCharge: string;
   shareToken: string;
+  sourceReceiptId?: string;
+  sourceTransactionId?: string;
   status: string;
   subtotal: string;
   taxAmount: string;
