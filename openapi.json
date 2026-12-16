@@ -955,6 +955,9 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "fxRate" : {
+            "type" : "string"
+          },
           "rememberMerchantCategory" : {
             "type" : "boolean"
           }
@@ -1023,6 +1026,9 @@
         "properties" : {
           "categoryId" : {
             "format" : "uuid",
+            "type" : "string"
+          },
+          "fxRate" : {
             "type" : "string"
           },
           "rememberMerchantCategory" : {

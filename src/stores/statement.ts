@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { StatementImportResult, StatementUpload } from '@/types'
+import type { ConfirmStatementRow } from '@/api/generated/model'
 import {
   _delete as deleteStatementUpload,
   confirm as confirmStatementUpload,
@@ -17,10 +18,7 @@ import {
   throwIfUserScopeStale,
 } from '@/stores/resetUserScopedState'
 
-interface ConfirmRow {
-  rowId: string
-  categoryId?: string
-}
+type ConfirmRow = Omit<ConfirmStatementRow, 'rememberMerchantCategory'>
 
 export const useStatementStore = defineStore('statement', () => {
   const upload = ref<StatementUpload | null>(null)

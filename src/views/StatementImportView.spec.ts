@@ -79,6 +79,20 @@ describe('StatementImportView', () => {
     expect(wrapper.text()).toContain('Credit — visible for review, not importable')
   })
 
+  it('allows a foreign debit only after its historical rate is entered', async () => {
+    const rows = statementStore.upload!.rows as Array<{ currency: string }>
+    rows[0].currency = 'THB'
+    const wrapper = mount(StatementImportView, {
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
+    })
+    const debit = wrapper.get('tbody input[type="checkbox"]')
+    expect((debit.element as HTMLInputElement).disabled).toBe(true)
+    await wrapper.get('tbody input[inputmode="decimal"]').setValue('0.1245')
+    await debit.setValue(true)
+    await wrapper.findAll('button').find(button => button.text() === 'Import 1 rows')!.trigger('click')
+    expect(statementStore.confirmRows).toHaveBeenCalledWith([{rowId: 'debit-1', categoryId: undefined, fxRate: '0.1245'}])
+  })
+
   it('shows validation errors for wrong statement file type and oversized PDFs', async () => {
     statementStore.upload = null
     const wrapper = mount(StatementImportView, {

@@ -8,10 +8,12 @@ import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import type { EmailExtraction } from '@/types'
 import { formatCurrency } from '@/utils/currency'
+import { validateFxRateInput } from '@/utils/financialDecimal'
 
 const store = useGmailStore()
 const transactionStore = useTransactionStore()
 const categoryOverrides = reactive<Record<string, string>>({})
+const exchangeRates = reactive<Record<string, string>>({})
 
 onMounted(async () => {
   await Promise.all([store.initialise(), transactionStore.fetchCategories()])
@@ -32,7 +34,9 @@ async function sync() {
 }
 
 async function confirmExtraction(extraction: EmailExtraction) {
-  const confirmed = await store.confirm(extraction.id, categoryOverrides[extraction.id] || undefined)
+  const rate = extraction.currency === 'MYR' ? undefined : exchangeRates[extraction.id]
+  if (extraction.currency !== 'MYR' && validateFxRateInput(rate ?? '')) return
+  const confirmed = await store.confirm(extraction.id, categoryOverrides[extraction.id] || undefined, rate)
   if (confirmed) {
     await transactionStore.reconcileAfterFinancialMutation({ refreshTransactions: true })
   }
@@ -229,6 +233,15 @@ async function confirmExtraction(extraction: EmailExtraction) {
               </select>
             </label>
 
+            <label v-if="extraction.currency !== 'MYR'" class="grid mt-4 gap-1 text-sm">
+              Historical FX rate (MYR per {{ extraction.currency }})
+              <input
+                v-model.trim="exchangeRates[extraction.id]"
+                inputmode="decimal"
+                class="rounded-xl border border-slate-200 px-3 py-2"
+              />
+            </label>
+
             <div class="mt-5 flex gap-3">
               <button
                 type="button"
@@ -241,7 +254,8 @@ async function confirmExtraction(extraction: EmailExtraction) {
               <button
                 type="button"
                 class="min-h-11 flex-1 rounded-2xl bg-blue-600 px-4 py-3 font-black text-white disabled:opacity-50"
-                :disabled="store.actionIds.has(extraction.id)"
+                :disabled="store.actionIds.has(extraction.id) ||
+                  (extraction.currency !== 'MYR' && !!validateFxRateInput(exchangeRates[extraction.id] ?? ''))"
                 @click="confirmExtraction(extraction)"
               >
                 Confirm

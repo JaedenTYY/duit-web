@@ -113,7 +113,7 @@ export const useGmailStore = defineStore('gmail', () => {
     extractions.value = response.data
   }
 
-  async function confirm(extractionId: string, categoryId?: string): Promise<boolean> {
+  async function confirm(extractionId: string, categoryId?: string, fxRate?: string): Promise<boolean> {
     if (actionIds.value.has(extractionId)) return false
     const scope = captureUserScopeEpoch()
     actionIds.value.add(extractionId)
@@ -122,6 +122,7 @@ export const useGmailStore = defineStore('gmail', () => {
       await confirmEmailExtraction(extractionId, {
         categoryId,
         rememberMerchantCategory: false,
+        ...(fxRate === undefined ? {} : { fxRate }),
       })
       if (!isCurrentUserScope(scope)) return false
       extractions.value = extractions.value.filter((item) => item.id !== extractionId)
