@@ -173,9 +173,8 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   await page.getByLabel('Name', { exact: true }).first().fill('Corrected dish')
   await page.getByLabel('Total', { exact: true }).fill('53.40')
   await page.getByRole('button', { name: 'Create split' }).click()
-  expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
-
   await expect(page).toHaveURL(/\/split-bill\/bill-1/)
+  expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
   await expect(page.getByText('Dinner Table')).toBeVisible()
   await expect(page.getByText('No guests yet')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -191,7 +190,9 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   expect(joinIdempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
 
   await page.getByRole('button', { name: /Nasi lemak/ }).click()
+  const selection = page.waitForResponse(response => response.url().endsWith('/items') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Confirm my share' }).click()
+  expect((await selection).ok()).toBe(true)
   await expect(page.locator('.split-total-main')).toContainText('Your share')
   expect(selectPayload).toMatchObject({
     participantToken: 'participant-token-1',
