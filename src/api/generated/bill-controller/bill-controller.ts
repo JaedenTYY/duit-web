@@ -38,7 +38,8 @@ import type {
   BillPaymentQrProfileRequest,
   MarkPaidRequest,
   ReceiptImageUploadRequest,
-  ReviewedBillRequest
+  ReviewedBillRequest,
+  ServerSentEventString
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -277,6 +278,76 @@ export function useGetBill<TData = Awaited<ReturnType<typeof getBill>>, TError =
  ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetBillQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Subscribe to owner-only bill snapshot invalidation events
+ */
+export const billEvents = (
+    id: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return orvalMutator<ServerSentEventString[]>(
+      {url: `/bills/${id}/events`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getBillEventsQueryKey = (id: MaybeRefOrGetter<string>,) => {
+    return [
+    'bills',id,'events'
+    ] as const;
+    }
+
+
+export const getBillEventsQueryOptions = <TData = Awaited<ReturnType<typeof billEvents>>, TError = ApiError>(id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof billEvents>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getBillEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof billEvents>>> = ({ signal }) => billEvents(id, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(id) !== null && toValue(id) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof billEvents>>, TError, TData>
+}
+
+export type BillEventsQueryResult = NonNullable<Awaited<ReturnType<typeof billEvents>>>
+export type BillEventsQueryError = ApiError
+
+
+/**
+ * @summary Subscribe to owner-only bill snapshot invalidation events
+ */
+
+export function useBillEvents<TData = Awaited<ReturnType<typeof billEvents>>, TError = ApiError>(
+ id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof billEvents>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBillEventsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
