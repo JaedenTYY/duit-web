@@ -128,6 +128,8 @@ export * from './registerRequest.ts';
 export * from './resolveAnomalyRequest.ts';
 export * from './resolveAnomalyRequestStatus.ts';
 export * from './responseMeta.ts';
+export * from './reviewedBillItem.ts';
+export * from './reviewedBillRequest.ts';
 export * from './saveFinancialHabitsRequest.ts';
 export * from './saveFinancialHabitsRequestIncomeCycle.ts';
 export * from './saveFinancialHabitsRequestPaymentMethod.ts';

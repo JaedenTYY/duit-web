@@ -1,6 +1,6 @@
 {
-  "backendCommit": "ececd084dc4825ac3374cfd4a8d5f57184192eae",
-  "openApiSha256": "b48b680943cfac0871a7524878c11a6f7ac03acd228208d5d5964c173511d329",
+  "backendCommit": "0588982e87f83db32f0ec71c2a18d58d072a2724",
+  "openApiSha256": "b1ea961bb5374e96e4fc0a17c169ea914e17e96d2d5ab253a0213651f17a53f4",
   "generator": "orval",
   "generatorVersion": "8.23.0"
 }

@@ -108,6 +108,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   let selected = false
   let paid = false
   let joinIdempotencyKey: string | undefined
+  let reviewPayload: Record<string, unknown> | null = null
   let selectPayload: Record<string, unknown> | null = null
   let paidPayload: Record<string, unknown> | null = null
 
@@ -126,7 +127,11 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
-    if (path === '/bills/from-receipt') return route.fulfill(ok(ownerBill()))
+    if (path === '/receipt/upload') return route.fulfill(ok(receiptExtraction()))
+    if (path === '/bills/from-reviewed-receipt') {
+      reviewPayload = JSON.parse(request.postData() ?? '{}')
+      return route.fulfill(ok(ownerBill()))
+    }
     if (path === '/bills/bill-1') return route.fulfill(ok(ownerBill({ joined, selected, paid })))
     if (path === '/bills/bill-1/participants') return route.fulfill(ok(joined ? [participant({ selected, paid })] : []))
     if (path === '/bills/bill-1/mark-paid') {
@@ -162,7 +167,13 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     mimeType: 'image/jpeg',
     buffer: Buffer.from('bill receipt image bytes'),
   })
+  await page.getByRole('button', { name: 'Review receipt' }).click()
+  await expect(page.getByRole('heading', { name: 'Review receipt items' })).toBeVisible()
+  expect(reviewPayload).toBeNull()
+  await page.getByLabel('Name', { exact: true }).first().fill('Corrected dish')
+  await page.getByLabel('Total', { exact: true }).fill('53.40')
   await page.getByRole('button', { name: 'Create split' }).click()
+  expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
 
   await expect(page).toHaveURL(/\/split-bill\/bill-1/)
   await expect(page.getByText('Dinner Table')).toBeVisible()
