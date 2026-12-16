@@ -3,6 +3,9 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useBillStore } from '@/stores/bill'
+import { useAuthStore } from '@/stores/auth'
+import { CONFIG } from '@/config'
+import { refreshSessionSingleFlight } from '@/lib/sessionCoordinator'
 import { formatCurrency } from '@/utils/currency'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import EmptyState from '@/components/bill/EmptyState.vue'
@@ -15,6 +18,7 @@ import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
 const billStore = useBillStore()
+const authStore = useAuthStore()
 const {
   bill,
   paymentProfiles,
@@ -70,20 +74,72 @@ async function loadBill(id: string) {
 
 watch(billId, loadBill, { immediate: true })
 
+watch(
+  [() => currentBill.value?.id, () => authStore.token],
+  ([id, token], _previous, onCleanup) => {
+    if (!id || !token) return
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+    void observeOwnerBill(id, token, controller.signal)
+  },
+  { immediate: true }
+)
+
+async function observeOwnerBill(id: string, token: string, signal: AbortSignal) {
+  while (!signal.aborted) {
+    const connection = new AbortController()
+    const abortConnection = () => connection.abort()
+    signal.addEventListener('abort', abortConnection, { once: true })
+    const deadline = window.setTimeout(abortConnection, 30_000)
+    try {
+      const response = await fetch(`${CONFIG.API_BASE_URL}/bills/${encodeURIComponent(id)}/events`, {
+        headers: { Accept: 'text/event-stream', Authorization: `Bearer ${token}` },
+        credentials: 'include',
+        signal: connection.signal,
+      })
+      if (response.status === 401) {
+        await refreshSessionSingleFlight().catch(() => undefined)
+        return
+      }
+      if (response.status === 403 || response.status === 404) return
+      if (!response.ok || !response.body ||
+          !response.headers.get('content-type')?.startsWith('text/event-stream')) {
+        throw new Error('Bill updates unavailable')
+      }
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let pending = ''
+      try {
+        while (!signal.aborted) {
+          const { done, value } = await reader.read()
+          if (done) break
+          const frames = (pending + decoder.decode(value, { stream: true })).split(/\r?\n\r?\n/)
+          pending = frames.pop() ?? ''
+          if (pending.length > 4_096) throw new Error('Bill update frame exceeded the size limit')
+          if (frames.some(frame => /(?:^|\n)event: ?bill-updated(?:\r?\n|$)/.test(frame))) {
+            await billStore.refreshOwnerSnapshot(id).catch(() => undefined)
+          }
+        }
+      } finally {
+        await reader.cancel().catch(() => undefined)
+      }
+    } catch {
+      if (!signal.aborted) await billStore.refreshOwnerSnapshot(id).catch(() => undefined)
+    } finally {
+      window.clearTimeout(deadline)
+      signal.removeEventListener('abort', abortConnection)
+    }
+    if (!signal.aborted) await new Promise(resolve => window.setTimeout(resolve, 1_000))
+  }
+}
+
 onMounted(() => {
   void billStore.fetchPaymentProfiles()
-  refreshTimer = window.setInterval(() => {
-    now.value = Date.now()
-    if (currentBill.value?.id && !isClosed.value && !isExpired.value) {
-      billStore.fetchParticipants(currentBill.value.id).catch(() => undefined)
-    }
-  }, 7000)
+  refreshTimer = window.setInterval(() => { now.value = Date.now() }, 1_000)
 })
 
 onUnmounted(() => {
-  if (refreshTimer) {
-    window.clearInterval(refreshTimer)
-  }
+  if (refreshTimer) window.clearInterval(refreshTimer)
 })
 
 async function togglePaid(participantId: string, nextPaid: boolean) {
@@ -165,7 +221,7 @@ async function applyPaymentProfile() {
               <button
                 type="button"
                 :disabled="isClosed"
-                @click="billStore.fetchParticipants(currentBill.id)"
+                @click="billStore.refreshOwnerSnapshot(currentBill.id)"
               >
                 Refresh
               </button>

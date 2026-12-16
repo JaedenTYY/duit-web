@@ -125,6 +125,18 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
+  async function refreshOwnerSnapshot(id: string): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    const response = await getBillContract(id)
+    const current = bill.value
+    if (!isCurrentUserScope(scope) || current?.id !== id) return
+    const next = response.data
+    if (next.allocationVersion < current.allocationVersion) return
+    if (next.allocationVersion === current.allocationVersion &&
+        Date.parse(next.expiresAt) < Date.parse(current.expiresAt)) return
+    bill.value = next
+  }
+
   async function fetchParticipants(id: string): Promise<void> {
     const scope = captureUserScopeEpoch()
     const response = await getParticipantsContract(id)
@@ -577,6 +589,7 @@ export const useBillStore = defineStore('bill', () => {
     shareUrl,
     createFromReceipt,
     fetchBill,
+    refreshOwnerSnapshot,
     fetchParticipants,
     renewGuestLink,
     markPaid,
