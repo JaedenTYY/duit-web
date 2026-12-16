@@ -8,5 +8,6 @@
 
 export interface ConfirmEmailExtractionRequest {
   categoryId?: string;
+  fxRate?: string;
   rememberMerchantCategory: boolean;
 }

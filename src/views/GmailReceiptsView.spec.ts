@@ -44,6 +44,7 @@ vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => transactionS
 describe('GmailReceiptsView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    gmailStore.extractions[0].currency = "MYR"
     gmailStore.confirm.mockResolvedValue(true)
   })
 
@@ -59,8 +60,21 @@ describe('GmailReceiptsView', () => {
     expect(confirmButton).toBeTruthy()
     await confirmButton!.trigger('click')
 
-    expect(gmailStore.confirm).toHaveBeenCalledWith('email-1', undefined)
+    expect(gmailStore.confirm).toHaveBeenCalledWith('email-1', undefined, undefined)
     expect(transactionStore.reconcileAfterFinancialMutation).toHaveBeenCalledWith({ refreshTransactions: true })
+  })
+
+  it('requires and submits an explicit historical rate for a foreign receipt', async () => {
+    gmailStore.extractions[0].currency = 'SGD'
+    const wrapper = mount(GmailReceiptsView, {
+      global: { stubs: { PageHeader: true, ErrorBanner: true, EmptyState: true } },
+    })
+    await flushPromises()
+    const button = wrapper.findAll('button').find(candidate => candidate.text() === 'Confirm')!
+    expect((button.element as HTMLButtonElement).disabled).toBe(true)
+    await wrapper.get('input[inputmode="decimal"]').setValue('3.2104')
+    await button.trigger('click')
+    expect(gmailStore.confirm).toHaveBeenCalledWith('email-1', undefined, '3.2104')
   })
 
   it('does not refresh financial caches when confirmation fails', async () => {

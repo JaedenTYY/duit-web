@@ -8,6 +8,7 @@
 
 export interface ConfirmStatementRow {
   categoryId?: string;
+  fxRate?: string;
   rememberMerchantCategory: boolean;
   rowId: string;
 }
