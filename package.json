@@ -64,8 +64,8 @@
     "tailwindcss": "^3.4.0",
     "typescript": "^5.9.3",
     "unplugin-icons": "^23.0.1",
-    "vite": "^8.1.6",
-    "vitest": "^4.1.11",
+    "vite": "^8.1.7",
+    "vitest": "^4.1.12",
     "vue-tsc": "^3.3.8"
   },
   "overrides": {
@@ -73,7 +73,7 @@
     "js-yaml": "4.3.2",
     "js-beautify": {
       "editorconfig": "3.0.2",
-      "glob": "13.0.6"
+      "glob": "13.0.7"
     },
     "@capacitor/cli": {
       "tar": "8.1.3"
