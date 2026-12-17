@@ -50,36 +50,175 @@ async function save() {
 </script>
 
 <template>
-  <details class="schedule" @toggle="load">
-    <summary>Schedule a weekly review</summary>
-    <p v-if="error" role="alert">{{ error }}</p>
-    <form v-if="loaded" @submit.prevent="save">
-      <p>Scheduled reviews cover the previous completed week in your time zone.</p>
-      <p v-if="!available" role="status">Automatic generation is unavailable in this environment.</p>
-      <label><input v-model="enabled" type="checkbox" /> Generate reviews automatically</label>
-      <label>Time zone <input v-model.trim="timeZone" required maxlength="100" autocomplete="off" /></label>
-      <button type="button" @click="timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone">
-        Use device time zone
-      </button>
-      <button type="submit" :disabled="saving">Save schedule</button>
-      <p v-if="message" role="status">{{ message }}</p>
+  <details
+    class="schedule"
+    @toggle="load"
+  >
+    <summary>
+      Schedule a weekly review
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+      ><path d="M4 6l4 4 4-4" /></svg>
+    </summary>
+    <p
+      v-if="error"
+      class="schedule-error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <form
+      v-if="loaded"
+      @submit.prevent="save"
+    >
+      <p>Duit can write a review of each finished week, Monday to Sunday, in your time zone.</p>
+      <p
+        v-if="!available"
+        class="schedule-note"
+        role="status"
+      >
+        Automatic reviews are turned off right now. Duit will keep your choice for later.
+      </p>
+      <label class="schedule-check">
+        <input
+          v-model="enabled"
+          type="checkbox"
+        >
+        Write my review automatically
+      </label>
+      <label class="schedule-field">
+        Time zone
+        <input
+          v-model.trim="timeZone"
+          required
+          maxlength="100"
+          autocomplete="off"
+        >
+      </label>
+      <div class="schedule-actions">
+        <button
+          type="submit"
+          class="btn b1"
+          :disabled="saving"
+        >
+          {{ saving ? 'Saving…' : 'Save schedule' }}
+        </button>
+        <button
+          type="button"
+          class="btn b3"
+          @click="timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone"
+        >
+          Use device time zone
+        </button>
+      </div>
+      <p
+        v-if="message"
+        role="status"
+      >
+        {{ message }}
+      </p>
     </form>
   </details>
 </template>
 
 <style scoped>
 .schedule {
-  margin-block: 12px;
-  padding: 12px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  margin-top: var(--space-4);
+  padding: 0 var(--space-4);
+  border-radius: 16px;
+  background: var(--panel);
+  font-size: 14px;
+  line-height: 20px;
 }
-.schedule form,
-.schedule form label {
-  display: grid;
-  gap: 8px;
+.schedule summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.schedule summary::-webkit-details-marker {
+  display: none;
+}
+.schedule summary:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--accent);
+}
+.schedule summary svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate var(--dur-fast) ease;
+}
+.schedule[open] summary svg {
+  rotate: 180deg;
+}
+.schedule p {
+  margin: 0;
+  color: var(--muted);
 }
 .schedule form {
-  padding-top: 12px;
+  display: grid;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+.schedule .schedule-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--saffron-tint);
+  color: var(--ink);
+}
+.schedule .schedule-error {
+  padding-bottom: var(--space-4);
+  color: #b3261e;
+}
+.schedule-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.schedule-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.schedule-field {
+  display: grid;
+  gap: var(--space-2);
+  font-weight: 600;
+}
+.schedule-field input {
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 15px;
+  font-weight: 400;
+}
+.schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.schedule-actions .btn {
+  white-space: nowrap;
+}
+.schedule-actions .b1 {
+  width: auto;
+  height: 44px;
+  padding: 0 20px;
 }
 </style>
