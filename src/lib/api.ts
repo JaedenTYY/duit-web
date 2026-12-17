@@ -36,6 +36,7 @@ api.interceptors.request.use(
     config.withCredentials = true
     if (config.url === '/auth/login' || config.url === '/auth/register' || config.url === '/financial-habits') {
       config.timeout ||= AUTH_REQUEST_TIMEOUT_MS
+      config.adapter = ['fetch', 'xhr']
     }
     const duitConfig = config as DuitRequestConfig
     const token = useAuthStore().token

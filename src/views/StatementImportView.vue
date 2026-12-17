@@ -5,13 +5,14 @@ import { useTransactionStore } from '@/stores/transaction'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import type { StatementRow } from '@/types'
-import { addDecimalStrings } from '@/utils/financialDecimal'
+import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 import { formatCurrency } from '@/utils/currency'
 
 const store = useStatementStore()
 const transactionStore = useTransactionStore()
 const selectedIds = ref<Set<string>>(new Set())
 const categoryOverrides = reactive<Record<string, string>>({})
+const exchangeRates = reactive<Record<string, string>>({})
 const fileInput = ref<HTMLInputElement | null>(null)
 const fileValidationError = ref('')
 const MAX_STATEMENT_BYTES = 10 * 1024 * 1024
@@ -34,19 +35,19 @@ watch(
 const pendingRows = computed(
   () => store.upload?.rows.filter((row) => row.status === 'pending') ?? []
 )
+const selectedRows = computed(() =>
+  pendingRows.value.filter(row => selectedIds.value.has(row.id) && isImportableExpense(row))
+)
+const foreignCount = computed(() => selectedRows.value.filter(row => row.currency !== 'MYR').length)
 const selectedTotal = computed(() =>
-  addDecimalStrings(
-    pendingRows.value
-      .filter((row) => selectedIds.value.has(row.id))
-      .map((row) => row.amount)
-  )
+  addDecimalStrings(selectedRows.value.filter(row => row.currency === 'MYR').map(row => row.amount))
 )
 
 function isImportableExpense(row: StatementRow) {
   return (
     row.status === 'pending' &&
     row.direction === 'debit' &&
-    row.currency === 'MYR'
+    (row.currency === 'MYR' || !validateFxRateInput(exchangeRates[row.id] ?? ''))
   )
 }
 
@@ -78,12 +79,11 @@ function toggle(row: StatementRow) {
 }
 
 async function confirmImport() {
-  const rows = pendingRows.value
-    .filter((row) => selectedIds.value.has(row.id) && isImportableExpense(row))
-    .map((row) => ({
-      rowId: row.id,
-      categoryId: categoryOverrides[row.id] || undefined,
-    }))
+  const rows = selectedRows.value.map((row) => ({
+    rowId: row.id,
+    categoryId: categoryOverrides[row.id] || undefined,
+    ...(row.currency === 'MYR' ? {} : { fxRate: exchangeRates[row.id] }),
+  }))
   try {
     await store.confirmRows(rows)
     await transactionStore.reconcileAfterFinancialMutation({
@@ -196,7 +196,7 @@ function money(row: StatementRow) {
           </p>
           <p class="text-sm text-slate-500">
             {{ store.upload.rows.length }} parsed rows ·
-            {{ selectedIds.size }} selected
+            {{ selectedRows.length }} selected
           </p>
         </div>
         <button
@@ -236,7 +236,7 @@ function money(row: StatementRow) {
                 <input
                   type="checkbox"
                   class="h-5 w-5 rounded border-slate-300"
-                  :checked="selectedIds.has(row.id)"
+                  :checked="selectedIds.has(row.id) && isImportableExpense(row)"
                   :disabled="!isImportableExpense(row)"
                   @change="toggle(row)"
                 />
@@ -257,12 +257,14 @@ function money(row: StatementRow) {
                 >
                   Credit — visible for review, not importable
                 </p>
-                <p
-                  v-else-if="row.currency !== 'MYR'"
-                  class="mt-1 text-xs font-bold text-amber-700"
-                >
-                  Foreign-currency statement import is not supported
-                </p>
+                <label v-else-if="row.currency !== 'MYR' && row.status === 'pending'" class="mt-1 grid gap-1 text-xs">
+                  Historical FX rate (MYR per {{ row.currency }})
+                  <input
+                    v-model.trim="exchangeRates[row.id]"
+                    inputmode="decimal"
+                    class="rounded-lg border border-slate-200 px-2 py-1"
+                  />
+                </label>
               </td>
               <td class="p-4">
                 <select
@@ -317,7 +319,7 @@ function money(row: StatementRow) {
             <input
               type="checkbox"
               class="mt-1 h-5 w-5 rounded border-slate-300"
-              :checked="selectedIds.has(row.id)"
+              :checked="selectedIds.has(row.id) && isImportableExpense(row)"
               :disabled="!isImportableExpense(row)"
               @change="toggle(row)"
             />
@@ -349,12 +351,14 @@ function money(row: StatementRow) {
               >
                 Credit — visible for review, not importable
               </p>
-              <p
-                v-else-if="row.currency !== 'MYR'"
-                class="mt-1 text-xs font-bold text-amber-700"
-              >
-                Foreign-currency statement import is not supported
-              </p>
+              <label v-else-if="row.currency !== 'MYR' && row.status === 'pending'" class="mt-1 grid gap-1 text-xs">
+                  Historical FX rate (MYR per {{ row.currency }})
+                  <input
+                    v-model.trim="exchangeRates[row.id]"
+                    inputmode="decimal"
+                    class="rounded-lg border border-slate-200 px-2 py-1"
+                  />
+                </label>
               <select
                 v-model="categoryOverrides[row.id]"
                 class="mt-4 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
@@ -385,19 +389,20 @@ function money(row: StatementRow) {
         class="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] mt-8 flex flex-col gap-3 rounded-[2rem] border border-slate-200 bg-white/95 p-5 shadow-xl backdrop-blur sm:flex-row sm:items-center sm:justify-between min-[861px]:bottom-4"
       >
         <div>
-          <p class="text-sm text-slate-500">Selected debit total</p>
+          <p class="text-sm text-slate-500">Selected MYR debit total</p>
           <p class="text-xl font-bold text-slate-900">
             {{ formatCurrency(selectedTotal, 'MYR') }}
           </p>
+          <p v-if="foreignCount">{{ foreignCount }} foreign-currency rows selected</p>
         </div>
         <button
           type="button"
           class="min-h-11 rounded-2xl bg-blue-600 px-6 py-3 font-black text-white disabled:cursor-not-allowed disabled:opacity-50"
-          :disabled="selectedIds.size === 0 || store.confirming"
+          :disabled="selectedRows.length === 0 || store.confirming"
           @click="confirmImport"
         >
           {{
-            store.confirming ? 'Importing…' : `Import ${selectedIds.size} rows`
+            store.confirming ? 'Importing…' : `Import ${selectedRows.length} rows`
           }}
         </button>
       </div>

@@ -147,6 +147,14 @@ async function forgetPreference(merchantId: string) {
   }
 }
 
+const originalRateDate = ref(props.transaction ? occurredAt.value.slice(0, 10) : null)
+
+function clearRateOnDateChange() {
+  if (!originalRateDate.value || !showFxRate.value || !occurredAt.value) return
+  const nextDate = occurredAt.value.slice(0, 10)
+  if (nextDate !== originalRateDate.value) fxRate.value = ''
+}
+
 async function handleSubmit() {
   const amountError = validateAmountInput(amount.value)
   const rateError = showFxRate.value ? validateFxRateInput(fxRate.value) : null
@@ -207,6 +215,7 @@ function applyCurrentTransaction(current: Transaction) {
   categoryId.value = current.categoryId ?? ''
   description.value = current.description ?? ''
   occurredAt.value = instantToLocalDateTimeInput(current.occurredAt)
+  originalRateDate.value = occurredAt.value.slice(0, 10)
   expectedVersion.value = current.version
   rememberMerchantCategory.value = false
 }
@@ -350,6 +359,7 @@ function requestClose() {
             ><input
               id="transaction-date"
               v-model="occurredAt"
+              @change="clearRateOnDateChange"
               type="datetime-local"
               required
             />

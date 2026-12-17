@@ -37,7 +37,9 @@ import type {
   ApiResponseListBillParticipantResponse,
   BillPaymentQrProfileRequest,
   MarkPaidRequest,
-  ReceiptImageUploadRequest
+  ReceiptImageUploadRequest,
+  ReviewedBillRequest,
+  ServerSentEventString
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -111,6 +113,120 @@ export const useCreateFromReceipt = <TError = ApiError,
       > => {
       return useMutation(getCreateFromReceiptMutationOptions(options), queryClient);
     }
+    export const createFromReviewedReceipt = (
+    reviewedBillRequest: MaybeRefOrGetter<ReviewedBillRequest>,
+ signal?: AbortSignal
+) => {
+      reviewedBillRequest = toValue(reviewedBillRequest);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/from-reviewed-receipt`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: reviewedBillRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateFromReviewedReceiptMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromReviewedReceipt>>, TError,{data: ReviewedBillRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createFromReviewedReceipt>>, TError,{data: ReviewedBillRequest}, TContext> => {
+
+const mutationKey = ['createFromReviewedReceipt'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFromReviewedReceipt>>, {data: ReviewedBillRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createFromReviewedReceipt(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFromReviewedReceiptMutationResult = NonNullable<Awaited<ReturnType<typeof createFromReviewedReceipt>>>
+    export type CreateFromReviewedReceiptMutationBody = ReviewedBillRequest
+    export type CreateFromReviewedReceiptMutationError = ApiError
+
+    export const useCreateFromReviewedReceipt = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromReviewedReceipt>>, TError,{data: ReviewedBillRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createFromReviewedReceipt>>,
+        TError,
+        {data: ReviewedBillRequest},
+        TContext
+      > => {
+      return useMutation(getCreateFromReviewedReceiptMutationOptions(options), queryClient);
+    }
+    export const createFromTransaction = (
+    transactionId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      transactionId = toValue(transactionId);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/from-transaction/${transactionId}`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getCreateFromTransactionMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromTransaction>>, TError,{transactionId: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof createFromTransaction>>, TError,{transactionId: string}, TContext> => {
+
+const mutationKey = ['createFromTransaction'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFromTransaction>>, {transactionId: string}> = (props) => {
+          const {transactionId} = props ?? {};
+
+          return  createFromTransaction(transactionId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFromTransactionMutationResult = NonNullable<Awaited<ReturnType<typeof createFromTransaction>>>
+
+    export type CreateFromTransactionMutationError = ApiError
+
+    export const useCreateFromTransaction = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFromTransaction>>, TError,{transactionId: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof createFromTransaction>>,
+        TError,
+        {transactionId: string},
+        TContext
+      > => {
+      return useMutation(getCreateFromTransactionMutationOptions(options), queryClient);
+    }
     export const getBill = (
     id: MaybeRefOrGetter<string>,
  signal?: AbortSignal
@@ -162,6 +278,76 @@ export function useGetBill<TData = Awaited<ReturnType<typeof getBill>>, TError =
  ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetBillQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Subscribe to owner-only bill snapshot invalidation events
+ */
+export const billEvents = (
+    id: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return orvalMutator<ServerSentEventString[]>(
+      {url: `/bills/${id}/events`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getBillEventsQueryKey = (id: MaybeRefOrGetter<string>,) => {
+    return [
+    'bills',id,'events'
+    ] as const;
+    }
+
+
+export const getBillEventsQueryOptions = <TData = Awaited<ReturnType<typeof billEvents>>, TError = ApiError>(id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof billEvents>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getBillEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof billEvents>>> = ({ signal }) => billEvents(id, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(id) !== null && toValue(id) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof billEvents>>, TError, TData>
+}
+
+export type BillEventsQueryResult = NonNullable<Awaited<ReturnType<typeof billEvents>>>
+export type BillEventsQueryError = ApiError
+
+
+/**
+ * @summary Subscribe to owner-only bill snapshot invalidation events
+ */
+
+export function useBillEvents<TData = Awaited<ReturnType<typeof billEvents>>, TError = ApiError>(
+ id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof billEvents>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getBillEventsQueryOptions(id,options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -358,4 +544,66 @@ const {mutation: mutationOptions} = options ?
         TContext
       > => {
       return useMutation(getSetPaymentQrProfileMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Replace an expired guest link or return the existing active link
+ */
+export const renewGuestLink = (
+    id: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/${id}/renew-guest-link`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getRenewGuestLinkMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewGuestLink>>, TError,{id: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof renewGuestLink>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['renewGuestLink'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof renewGuestLink>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  renewGuestLink(id,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RenewGuestLinkMutationResult = NonNullable<Awaited<ReturnType<typeof renewGuestLink>>>
+
+    export type RenewGuestLinkMutationError = ApiError
+
+    /**
+ * @summary Replace an expired guest link or return the existing active link
+ */
+export const useRenewGuestLink = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof renewGuestLink>>, TError,{id: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof renewGuestLink>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRenewGuestLinkMutationOptions(options), queryClient);
     }
