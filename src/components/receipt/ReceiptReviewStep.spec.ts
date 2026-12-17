@@ -87,6 +87,14 @@ describe('ReceiptReviewStep', () => {
     })
   })
 
+  it('offers a retry when no categories are available', async () => {
+    const wrapper = mount(ReceiptReviewStep, { props: { extraction, categories: [] } })
+    await wrapper.get('[role="alert"] button').trigger('click')
+    expect(wrapper.emitted('retry-categories')).toHaveLength(1)
+    await wrapper.setProps({ categories })
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  })
+
   it('preserves exact receipt money and Instant in the confirmation payload', async () => {
     const wrapper = mount(ReceiptReviewStep, { props: { extraction, categories } })
     await wrapper.findAll('select')[1].setValue('food')

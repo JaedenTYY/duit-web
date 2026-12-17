@@ -31,6 +31,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'confirm', payload: ConfirmExtractionPayload): void
   (e: 'back'): void
+  (e: 'retry-categories'): void
 }>()
 
 const { categoriseMerchant, forgetMerchantCategoryPreference } =
@@ -306,6 +307,20 @@ function formatReviewField(field: string) {
             {{ cat.name }}
           </option>
         </select>
+        <p
+          v-if="categories.length === 0"
+          role="alert"
+          class="mt-2 text-sm text-red-700"
+        >
+          Categories didn't load.
+          <button
+            type="button"
+            class="min-h-11 px-1 font-semibold underline"
+            @click="emit('retry-categories')"
+          >
+            Try again
+          </button>
+        </p>
 
         <CategorySuggestion
           v-if="categorisation"

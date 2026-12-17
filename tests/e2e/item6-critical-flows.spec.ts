@@ -9,7 +9,9 @@ const user = {
   createdAt: '2026-08-01T00:00:00Z',
 }
 
-test('receipt review confirmation adds the generated transaction to the feed', async ({ page }) => {
+// /dashboard does not load categories itself, so it proves the receipt dialog does.
+for (const startPage of ['/transactions', '/dashboard']) {
+test(`receipt review confirmation from ${startPage} adds the generated transaction to the feed`, async ({ page, browserName }) => {
   let refreshActive = false
   let receiptConfirmed = false
   let confirmPayload: Record<string, unknown> | null = null
@@ -70,8 +72,7 @@ test('receipt review confirmation adds the generated transaction to the feed', a
   })
 
   await login(page)
-  await page.goto('/transactions')
-  await expect(page.getByText('No activity yet')).toBeVisible()
+  await page.goto(startPage)
 
   await page.getByRole('button', { name: 'Add spending' }).filter({ visible: true }).click()
   await page.getByRole('button', { name: /Scan a receipt/ }).click()
@@ -85,7 +86,17 @@ test('receipt review confirmation adds the generated transaction to the feed', a
 
   await expect(page.getByRole('heading', { name: 'Review receipt details' })).toBeVisible()
   await expect(page.getByPlaceholder('e.g. Kopitiam')).toHaveValue('Receipt Cafe')
-  await page.locator('form select').nth(1).selectOption('food')
+  const category = page.locator('form select').nth(1)
+  if (browserName === 'chromium') {
+    // Escape closes the open list, not the dialog holding the scanned receipt.
+    await category.click()
+    await expect(category.getByRole('option', { name: 'Transport' })).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Escape')
+    await expect(category.getByRole('option', { name: 'Transport' })).toBeHidden()
+    await expect(page.getByRole('heading', { name: 'Review receipt details' })).toBeVisible()
+  }
+  await category.selectOption('food')
   await page.getByRole('button', { name: 'Confirm & Save' }).click()
 
   await expect(page.getByText('Saved to Activity')).toBeVisible()
@@ -99,6 +110,7 @@ test('receipt review confirmation adds the generated transaction to the feed', a
     rememberMerchantCategory: false,
   })
 })
+}
 
 for (const width of [360, 390, 1280, 1440, 1920]) {
 test(`bill owner and guest split lifecycle uses guest idempotency and external settlement state at ${width}px`, async ({ page }, testInfo) => {
@@ -357,6 +369,13 @@ test('statement import selection imports only supported debit rows', async ({ pa
   expect(confirmPayload).toEqual({
     rows: [{ rowId: 'row-debit', categoryId: 'food', rememberMerchantCategory: false }],
   })
+})
+
+test('form fields stay light when the device uses dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/login')
+  await expect(page.locator('#auth-email')).toBeVisible()
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light')
 })
 
 async function login(page: Page) {
