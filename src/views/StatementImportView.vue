@@ -352,7 +352,7 @@ const importLabel = computed(() => {
 .statement-done {
   margin-bottom: var(--space-4);
   padding: 16px 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #e4f1e8;
   color: #24593a;
   font-size: 14px;
@@ -484,13 +484,13 @@ const importLabel = computed(() => {
   gap: var(--space-4);
   margin-top: var(--space-4);
   padding: 12px 12px 12px 20px;
-  border-radius: 26px;
+  border-radius: var(--radius-card);
 }
 .statement-bar .btn {
   width: auto;
   height: 48px;
   padding: 0 20px;
-  border-radius: 16px;
+  border-radius: var(--radius-btn);
 }
 .statement-total {
   font-size: 19px;

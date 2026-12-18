@@ -239,7 +239,7 @@ fieldset {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   background: var(--panel);
   color: var(--ink);
   font-size: 14px;
@@ -266,7 +266,7 @@ fieldset {
   display: grid;
   gap: 4px;
   padding: 12px 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   color: var(--caption);
   font-size: 11px;
@@ -294,7 +294,7 @@ fieldset {
 }
 .filter-wheel-frame {
   position: relative;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 /* The middle band the chosen row settles into; clicks pass through to the wheel. */
@@ -306,7 +306,7 @@ fieldset {
   left: 8px;
   height: 44px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   pointer-events: none;
 }
@@ -362,7 +362,7 @@ fieldset {
   height: 52px;
   padding: 0 24px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   background: var(--panel);
   color: var(--ink);
   font-size: 15px;

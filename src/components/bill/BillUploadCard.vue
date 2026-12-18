@@ -78,7 +78,7 @@ function submit() {
 <style scoped>
 .bill-upload {
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .bill-upload h2 {

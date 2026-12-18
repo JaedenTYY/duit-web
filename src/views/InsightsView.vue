@@ -257,7 +257,7 @@ watch(() => route.hash, focusAlerts)
 
 .insight-start {
   padding: var(--space-5);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -277,7 +277,7 @@ watch(() => route.hash, focusAlerts)
 
 .insight-list {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: 0 16px;
   border: 1px solid #e4e0d7;
 }
@@ -347,7 +347,7 @@ watch(() => route.hash, focusAlerts)
   gap: 4px;
   margin-bottom: 20px;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: #ffffff;
   border: 1px solid #e4e0d7;
 }

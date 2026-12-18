@@ -120,7 +120,7 @@ onUnmounted(() => {
 <style scoped>
 .receipt-drop {
   border: 1px dashed #a59f93;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--paper);
 }
 .receipt-drop.dragging {
@@ -223,7 +223,7 @@ onUnmounted(() => {
   width: 100%;
   min-height: 50px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   color: #fff;
   font-size: 14px;

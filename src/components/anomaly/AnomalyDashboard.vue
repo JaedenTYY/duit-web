@@ -167,7 +167,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
   min-height: 42px;
   padding: 0 11px;
   border: 1px solid var(--rule);
-  border-radius: 9px;
+  border-radius: var(--radius-btn);
   background: #fff;
   color: var(--accent);
   font-size: 12px;

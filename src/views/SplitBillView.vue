@@ -175,7 +175,7 @@ async function submitSplit() {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .review-split > :not(label),
@@ -232,7 +232,7 @@ async function submitSplit() {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background-color: var(--panel);
   font-size: 15px;
   font-weight: 400;
@@ -255,7 +255,7 @@ async function submitSplit() {
   display: grid;
   gap: 14px;
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 

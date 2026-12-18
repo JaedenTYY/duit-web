@@ -55,7 +55,7 @@ function handleUploadSuccess() {
 }
 .import-group {
   padding: 0 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .import-row {

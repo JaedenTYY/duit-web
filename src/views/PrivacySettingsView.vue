@@ -345,7 +345,7 @@ legend {
   gap: 12px;
   padding: 14px 16px;
   border: 1px solid var(--rule-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   cursor: pointer;
 }
 .privacy-option.on {

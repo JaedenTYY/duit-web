@@ -88,7 +88,7 @@ function wordDelay(i: number) {
   margin-bottom: var(--space-4);
   padding: 22px 20px;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   box-shadow:
     0 1px 2px rgb(28 27 25 / 4%),

@@ -98,6 +98,11 @@ const router = createRouter({
       component: () => import('../views/SplitGroupsView.vue')
     },
     {
+      path: '/friends/new',
+      name: 'new-group',
+      component: () => import('../views/NewGroupView.vue')
+    },
+    {
       path: '/split-groups',
       redirect: '/friends'
     },

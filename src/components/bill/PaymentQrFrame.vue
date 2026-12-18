@@ -34,7 +34,7 @@ defineProps<{
   margin: 0 auto;
   padding: 0 0 18px;
   overflow: hidden;
-  border-radius: 28px;
+  border-radius: var(--radius-card);
   background: #ffffff;
   box-shadow: 0 1px 2px rgb(28 27 25 / 6%), 0 10px 30px rgb(14 90 82 / 12%);
   text-align: center;

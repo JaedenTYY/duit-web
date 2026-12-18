@@ -188,7 +188,7 @@ for (const scenario of ['logout', 'revocation', 'deletion', 'refocus'] as const)
     const requestsBefore = mock.refreshesSinceLogin()
     if (scenario === 'logout' || scenario === 'refocus') {
       await page.bringToFront()
-      await page.getByRole('button', { name: /Sign out/ }).click()
+      await page.getByRole('button', { name: /Sign out/i }).click()
       await expect.poll(mock.revocations).toBe(1)
     } else {
       await page.evaluate(async (reason) => {

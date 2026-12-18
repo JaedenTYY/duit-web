@@ -144,6 +144,7 @@ function toggleOpen() {
       :eyebrow="isOwner ? 'Group' : 'You were invited'"
       :title="group?.name ?? 'Group'"
       :description="group ? meta : undefined"
+      :back="isOwner ? { name: 'split-groups' } : undefined"
     >
       <template v-if="isOwner && isOpen && group" #actions>
         <button type="button" class="btn b1 group-add" @click="addReceipt">Add receipt</button>
@@ -259,6 +260,8 @@ function toggleOpen() {
 }
 main {
   display: grid;
+  /* minmax(0, 1fr): the one-line invite link must not widen the page past a phone screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 .group-layout {
@@ -273,6 +276,7 @@ main {
 }
 .group-column {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
 }
@@ -280,7 +284,7 @@ main {
   display: grid;
   gap: 12px;
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .group-card h2 {
@@ -296,7 +300,7 @@ main {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: #ffffff;
   color: var(--ink);
   font-size: 15px;
@@ -348,7 +352,7 @@ main {
   margin-left: 6px;
   padding: 4px 8px;
   border: 1px solid var(--rule-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-field);
   background: #ffffff;
 }
 .group-warning {

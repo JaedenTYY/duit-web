@@ -74,7 +74,7 @@ test('avatar picks survive navigation and reload, isolate users and delete only 
   await page.getByRole('link', { name: 'Change avatar' }).click()
   await expect(page.getByRole('radio', { name: 'Mei', exact: true })).toBeChecked()
   await page.getByRole('link', { name: 'Back to You' }).click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: /Sign out/i }).click()
   await expect(page.locator('[data-avatar=mei]')).toHaveCount(0)
 
   await login(page, 'bob')
@@ -84,7 +84,7 @@ test('avatar picks survive navigation and reload, isolate users and delete only 
   await page.getByRole('link', { name: 'Pick an avatar' }).click()
   await select(page, 'Kai')
   await page.getByRole('button', { name: 'Save avatar' }).click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await page.getByRole('button', { name: /Sign out/i }).click()
 
   await login(page, 'alice')
   await expect(page.locator('.sidebar-user [data-avatar=mei]')).toBeAttached()

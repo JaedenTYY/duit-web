@@ -99,7 +99,7 @@ watch(() => props.shareUrl, renderQr)
 <style scoped>
 .share-card {
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .share-card h2 {

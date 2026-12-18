@@ -441,7 +441,7 @@ test('browser session restores by refresh without persistent access-token storag
   expect(refreshCalls - refreshesBeforeReload).toBe(2);
 
   await page.goto('/settings');
-  await page.getByRole('button', { name: /Sign out/ }).click();
+  await page.getByRole('button', { name: /Sign out/i }).click();
   await page.waitForURL(/\/login|\/$/);
   await page.reload();
   await expect(page).not.toHaveURL(/\/dashboard/);

@@ -1,6 +1,14 @@
 import UIKit
 import Capacitor
 
+/// Lets a swipe from the left edge go back a page, as it does in Safari.
+class BridgeViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        webView?.allowsBackForwardNavigationGestures = true
+    }
+}
+
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
 

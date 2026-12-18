@@ -48,12 +48,22 @@ const spentDisplay = computed(() => {
 })
 
 const recent = computed(() => transactions.transactions.slice(0, 5))
-// Shown to new users until they have a handful of records.
+// First-steps checklist: opening a task ticks it, and once every task is ticked the card is gone for good.
+// shortcut: ticks live in this browser only, move them to the preferences API if they must follow the user across devices.
+const stepsKey = `duit.firstSteps.v1:${auth.user?.id ?? 'anon'}`
+const doneSteps = ref<string[]>(JSON.parse(localStorage.getItem(stepsKey) ?? '[]'))
+function tickStep(to: string) {
+  if (doneSteps.value.includes(to)) return
+  doneSteps.value = [...doneSteps.value, to]
+  localStorage.setItem(stepsKey, JSON.stringify(doneSteps.value))
+}
 const plan = computed(() =>
   habits.habits && transactions.transactions.length < 5
     ? recommendedActions(habits.habits)
     : []
 )
+const planDone = computed(() => plan.value.filter((action) => doneSteps.value.includes(action.to)).length)
+const showPlan = computed(() => plan.value.length > 0 && planDone.value < plan.value.length)
 const pendingAnomalies = computed(() =>
   anomalies.anomalies.filter((alert) => alert.status === 'pending')
 )
@@ -210,21 +220,32 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
     <div class="home-grid">
       <div class="home-column">
-        <section v-if="plan.length" class="home-plan" aria-labelledby="home-plan-title">
-          <p class="home-plan-eyebrow">Picked for you</p>
-          <h2 id="home-plan-title">Your First Steps with Duit</h2>
-          <ol>
-            <li v-for="(action, i) in plan" :key="action.to">
-              <RouterLink :to="action.to" class="home-plan-step">
-                <span class="home-plan-num num">{{ i + 1 }}</span>
+        <section v-if="showPlan" class="home-plan" aria-labelledby="home-plan-title">
+          <p class="home-plan-eyebrow">Picked For You</p>
+          <div class="home-plan-head">
+            <h2 id="home-plan-title">Get Started with Duit</h2>
+            <span class="home-plan-count num">{{ planDone }} of {{ plan.length }} done</span>
+          </div>
+          <ul>
+            <li v-for="action in plan" :key="action.to">
+              <RouterLink
+                :to="action.to"
+                class="home-plan-step"
+                :class="{ done: doneSteps.includes(action.to) }"
+                @click="tickStep(action.to)"
+              >
+                <span class="home-plan-check" aria-hidden="true">
+                  <AppIcon v-if="doneSteps.includes(action.to)" name="check" />
+                </span>
                 <span class="rt">
                   <b>{{ action.title }}</b>
                   <span>{{ action.detail }}</span>
                 </span>
+                <span class="sr-only">{{ doneSteps.includes(action.to) ? 'Done' : 'To do' }}</span>
                 <span class="home-plan-go" aria-hidden="true">→</span>
               </RouterLink>
             </li>
-          </ol>
+          </ul>
         </section>
 
         <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
@@ -252,13 +273,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </template>
         </section>
 
-        <nav class="home-quick" aria-label="Quick add">
+        <nav class="home-quick" data-tour="quick" aria-label="Quick add">
           <RouterLink to="/transactions?add=1" class="home-quick-card">
             <span class="home-quick-icon"><AppIcon name="plus" /></span>
             <b>Add expense</b>
             <span class="home-caption">Type it in yourself</span>
           </RouterLink>
-          <RouterLink to="/friends?new=1" class="home-quick-card">
+          <RouterLink :to="{ name: 'new-group' }" class="home-quick-card">
             <span class="home-quick-icon home-quick-icon--group"><AppIcon name="users" /></span>
             <b>New group</b>
             <span class="home-caption">For a trip or day out</span>
@@ -402,7 +423,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             <RouterLink to="/inbox" class="row">
               <span class="av home-tool-icon"><AppIcon name="receipt" /></span>
               <span class="rt">
-                <b>Import spending</b>
+                <b>Import Spending</b>
                 <span>Receipts, bank statements, and Gmail</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
@@ -410,7 +431,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             <RouterLink to="/split-bill" class="row">
               <span class="av home-tool-icon"><AppIcon name="users" /></span>
               <span class="rt">
-                <b>Split a bill</b>
+                <b>Split a Bill</b>
                 <span>Share a receipt and track payments</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
@@ -471,14 +492,15 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
 }
 
 .home-wordmark {
   display: inline-flex;
   margin-bottom: 10px;
-  font-size: 24px;
-  line-height: 24px;
+  /* Same on-screen size as the 28px logo on the landing and sign-in pages, which are not zoomed. */
+  font-size: calc(28px / var(--app-zoom, 1));
+  line-height: 1;
 }
 
 .home-profile {
@@ -506,7 +528,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   justify-items: start;
   gap: 2px;
   padding: 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   color: var(--ink);
   text-decoration: none;
@@ -577,7 +599,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 .home-spend {
   gap: 6px;
   padding: 18px 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -665,7 +687,7 @@ a.row:hover .rt b {
   gap: 8px;
   min-height: 56px;
   padding: 0 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   color: #2e7048;
   font-size: 14px;
@@ -679,7 +701,7 @@ a.row:hover .rt b {
 
 .home-week,
 .home-empty-card {
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -750,7 +772,7 @@ a.row:hover .rt b {
   gap: 6px;
   padding: 22px 20px 14px;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%);
   color: #fff;
 }
@@ -780,7 +802,21 @@ a.row:hover .rt b {
   line-height: 26px;
 }
 
-.home-plan ol {
+.home-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-plan-count {
+  flex: none;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-plan ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin: 8px 0 0;
@@ -817,16 +853,32 @@ a.row:hover .rt b {
   color: rgb(255 255 255 / 0.72);
 }
 
-.home-plan-num {
+.home-plan-check {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid rgb(255 255 255 / 0.45);
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.14);
-  font-size: 14px;
-  font-weight: 700;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.home-plan-step.done .home-plan-check {
+  border-color: var(--saffron);
+  background: var(--saffron);
+  color: var(--accent-deep);
+}
+
+.home-plan-check :deep(svg) {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.home-plan-step.done .rt b {
+  color: rgb(255 255 255 / 0.6);
+  text-decoration: line-through;
 }
 
 .home-plan-go {
@@ -877,7 +929,7 @@ a.row:hover .rt b {
     min-width: 0;
     height: 44px;
     padding: 0 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-field);
     background: var(--sunken);
     color: var(--muted);
   }

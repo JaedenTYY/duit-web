@@ -384,7 +384,7 @@ async function handleReceiptClose() {
   gap: 6px;
   margin-bottom: 16px;
   padding: 24px;
-  border-radius: 28px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -429,7 +429,7 @@ async function handleReceiptClose() {
   min-height: 48px;
   padding: 0 16px 0 44px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-field);
   background: var(--panel);
   color: var(--ink);
   font-size: 15px;
@@ -472,7 +472,7 @@ async function handleReceiptClose() {
 
 .activity-group-rows {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: 0 16px;
 }
 
@@ -481,7 +481,7 @@ async function handleReceiptClose() {
   min-height: 52px;
   margin-top: 24px;
   border: 1px solid #d6d1c6;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: #ffffff;
   color: #0e5a52;
   font-size: 14px;

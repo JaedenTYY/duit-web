@@ -27,7 +27,7 @@ defineProps<{
 <style scoped>
 .payment-qr {
   padding: 18px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .payment-qr h2 {

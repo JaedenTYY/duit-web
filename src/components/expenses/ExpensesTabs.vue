@@ -22,17 +22,16 @@ const onInsights = computed(() => route.path.startsWith('/insights'))
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  max-width: 420px;
   margin-bottom: 20px;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: calc(var(--radius-btn) + 4px);
   background: var(--panel);
 }
 .expenses-tabs a {
   display: grid;
   place-items: center;
   height: 44px;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   color: var(--muted);
   font-size: 15px;
   font-weight: 600;

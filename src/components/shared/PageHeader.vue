@@ -1,14 +1,21 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
 defineProps<{
   eyebrow?: string
   title: string
   description?: string
+  /** Where the Back button goes; no button when left out. */
+  back?: RouteLocationRaw
 }>()
 </script>
 
 <template>
   <header class="page-heading">
     <div>
+      <RouterLink v-if="back" :to="back" class="round-btn page-back" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      </RouterLink>
       <p v-if="eyebrow" class="page-eyebrow">{{ eyebrow }}</p>
       <h1>{{ title }}</h1>
       <p v-if="description" class="page-description">{{ description }}</p>
@@ -32,6 +39,9 @@ defineProps<{
   line-height: 40px;
   font-weight: 700;
   letter-spacing: -0.03em;
+}
+.page-back {
+  margin-bottom: var(--space-3);
 }
 .page-eyebrow {
   margin: 0 0 var(--space-1);

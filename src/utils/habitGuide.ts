@@ -132,15 +132,16 @@ export function tourCopy(habits: FinancialHabitsResponse | null) {
     spend: habits?.incomeCycle === 'IRREGULAR'
       ? 'Your running total for the month. With income that varies, this is the number to glance at before big spends.'
       : 'Your running total for the month, broken down by category as you record spending.',
-    add: capture ? `Tap here to add spending. Based on how you pay, a good first step is: ${capture.title}.`
-      : 'Tap here to add spending or scan a receipt.',
+    quick: capture ? `Add an expense or start a group for a trip. Based on how you pay, a good first step is: ${capture.title}.`
+      : 'Add an expense in seconds, or start a group for a trip or day out. The + button below scans a receipt.',
     review: habits?.primaryGoal === 'CATCH_UNUSUAL'
       ? 'This is where unusual charges show up first. You said this matters most, so it’s at the top.'
       : 'Unusual charges and bills waiting on friends show up here, so nothing slips past you.',
     week: `Every week Duit summarises what changed, with a closer look at ${area}.`,
+    expenses: 'Every expense in one list. Filter by category, amount or source, and open Insights for the AI review.',
     split: habits?.splitFrequency === 'WEEKLY'
-      ? 'You split every week, so this will be a regular stop: share a receipt link and friends claim their items, no account needed.'
-      : 'Whenever you share a bill, start here. Friends claim their items without creating an account.',
-    you: 'Retake these questions or replay this tour anytime from here.',
+      ? 'You split every week, so this will be a regular stop: groups, quick splits and invite links. Friends need no account.'
+      : 'Groups, quick splits and invite links live here. Friends claim their items without creating an account.',
+    you: 'Add your payment QR so friends can pay you back, pick your currency, and replay this walkthrough anytime.',
   }
 }

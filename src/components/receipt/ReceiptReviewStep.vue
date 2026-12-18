@@ -403,7 +403,7 @@ function formatReviewField(field: string) {
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid #d2cec5;
-  border-radius: 9px;
+  border-radius: var(--radius-field);
   background: white;
   color: var(--ink);
   font-size: 14px;
@@ -414,13 +414,13 @@ function formatReviewField(field: string) {
   outline-offset: 2px;
 }
 form button[type='submit'] {
-  border-radius: 9px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   box-shadow: none;
   font-weight: 600;
 }
 form button[type='button'] {
-  border-radius: 9px;
+  border-radius: var(--radius-btn);
   box-shadow: none;
   font-weight: 600;
 }

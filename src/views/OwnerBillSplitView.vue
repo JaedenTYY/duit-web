@@ -300,7 +300,7 @@ async function applyPaymentProfile() {
 }
 .owner-summary {
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
   color: var(--ink);
 }
@@ -359,13 +359,13 @@ async function applyPaymentProfile() {
 }
 .owner-list {
   padding: 0 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .owner-payment {
   margin-top: var(--space-4);
   padding: 0 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .owner-payment[open] {
@@ -397,7 +397,7 @@ async function applyPaymentProfile() {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background-color: #fff;
   font-size: 14px;
 }
@@ -410,7 +410,7 @@ async function applyPaymentProfile() {
   min-height: 48px;
   padding: 0 20px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   color: #fff;
   font-size: 15px;

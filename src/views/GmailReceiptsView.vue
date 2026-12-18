@@ -260,7 +260,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
 }
 .gmail-card {
   padding: var(--space-5);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .gmail-connection {
@@ -373,7 +373,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
   height: 48px;
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background-color: var(--panel);
   color: var(--ink);
   font-size: 15px;

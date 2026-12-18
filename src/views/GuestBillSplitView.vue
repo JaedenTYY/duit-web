@@ -319,7 +319,7 @@ async function saveSelection() {
 
 .guest-join-card {
   padding: 28px 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #ffffff;
   display: flex;
   flex-direction: column;
@@ -344,7 +344,7 @@ async function saveSelection() {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid #d6d1c6;
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: #ffffff;
   color: #1c1b19;
   font-size: 15px;
@@ -379,7 +379,7 @@ async function saveSelection() {
 
 .guest-items-group {
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   padding: 0 16px;
 }
 

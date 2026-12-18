@@ -1,24 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { createSplitGroup, listSplitGroups } from '@/api/generated/split-group-controller/split-group-controller'
+import { listSplitGroups } from '@/api/generated/split-group-controller/split-group-controller'
 import type { SplitGroupSummaryResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
-import { useAuthStore } from '@/stores/auth'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import PaymentQrFrame from '@/components/bill/PaymentQrFrame.vue'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 
-const router = useRouter()
-const auth = useAuthStore()
 const groups = ref<SplitGroupSummaryResponse[]>([])
-const name = ref('')
-const saving = ref(false)
 const error = ref<string | null>(null)
-// Home's New group card opens the form straight away.
-const creating = ref(useRoute().query.new === '1')
 const showQr = ref(false)
 const inviteNote = ref('')
 const paymentQr = useMyPaymentQr()
@@ -51,22 +43,6 @@ onMounted(async () => {
     error.value = apiFailureMessage(extractApiFailure(failure), 'Could not load your groups')
   }
 })
-
-async function create() {
-  saving.value = true
-  error.value = null
-  try {
-    const { data } = await createSplitGroup({
-      name: name.value.trim(),
-      ownerDisplayName: auth.user?.fullName?.split(' ')[0],
-    })
-    void router.push({ name: 'split-group', params: { id: data.id } })
-  } catch (failure) {
-    error.value = apiFailureMessage(extractApiFailure(failure), 'Could not create the group')
-  } finally {
-    saving.value = false
-  }
-}
 </script>
 
 <template>
@@ -76,9 +52,9 @@ async function create() {
         <button type="button" class="round-btn" aria-label="Show my payment QR" @click="openQr">
           <AppIcon name="qr" />
         </button>
-        <button type="button" class="pill-btn" @click="creating = true">
+        <RouterLink :to="{ name: 'new-group' }" class="pill-btn">
           <AppIcon name="plus" /> New group
-        </button>
+        </RouterLink>
       </template>
     </PageHeader>
     <ErrorBanner :message="error" />
@@ -86,24 +62,6 @@ async function create() {
     <div class="friends-grid">
       <section aria-labelledby="friends-groups-title">
         <h2 id="friends-groups-title" class="group-label">Groups</h2>
-        <form v-if="creating" class="friends-card friends-create" @submit.prevent="create">
-          <label for="group-name">Group name</label>
-          <div class="group-create-row">
-            <input
-              id="group-name"
-              v-model="name"
-              required
-              maxlength="120"
-              placeholder="e.g. Penang trip"
-              class="group-input"
-            />
-            <button type="submit" class="btn b1" :disabled="saving || !name.trim()">
-              {{ saving ? 'Creating…' : 'Create' }}
-            </button>
-          </div>
-          <button type="button" class="btn b3" @click="creating = false">Cancel</button>
-        </form>
-
         <ul v-if="groups.length" class="friends-card group-list" aria-label="Your groups">
           <li v-for="group in groups" :key="group.id">
             <RouterLink :to="{ name: 'split-group', params: { id: group.id } }" class="group-list-item">
@@ -121,13 +79,13 @@ async function create() {
             </RouterLink>
           </li>
         </ul>
-        <div v-else-if="!creating" class="friends-card friends-empty">
+        <div v-else class="friends-card friends-empty">
           <span class="friends-empty-icon"><AppIcon name="users" /></span>
           <b>No groups yet</b>
           <p>Create a group to track shared expenses.</p>
-          <button type="button" class="pill-btn" @click="creating = true">
+          <RouterLink :to="{ name: 'new-group' }" class="pill-btn">
             <AppIcon name="plus" /> Create a group
-          </button>
+          </RouterLink>
         </div>
       </section>
 
@@ -191,36 +149,8 @@ async function create() {
 }
 .friends-card {
   display: block;
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   background: var(--panel);
-}
-.friends-create {
-  display: grid;
-  gap: 10px;
-  margin-bottom: 12px;
-  padding: 20px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.group-create-row {
-  display: flex;
-  gap: 8px;
-}
-.group-create-row .btn {
-  flex: none;
-  width: auto;
-  padding: 0 20px;
-}
-.group-input {
-  flex: 1;
-  min-width: 0;
-  min-height: 52px;
-  padding: 10px 14px;
-  border: 1px solid var(--rule-strong);
-  border-radius: 12px;
-  background: #ffffff;
-  color: var(--ink);
-  font-size: 15px;
 }
 .group-list {
   margin: 0;

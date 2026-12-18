@@ -154,7 +154,7 @@ async function handleLogout() {
           <div class="grp">
             <label class="row">
               <div class="rt">
-                <b>Default currency</b>
+                <b>Default Currency</b>
                 <span>New expenses start in this currency</span>
               </div>
               <select
@@ -168,7 +168,7 @@ async function handleLogout() {
               </select>
             </label>
             <RouterLink :to="{ path: '/dashboard', query: { tour: '1' } }" class="row">
-              <div class="rt"><b>Replay the tour</b></div>
+              <div class="rt"><b>Replay Walkthrough</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
           </div>
@@ -180,12 +180,12 @@ async function handleLogout() {
           <div class="grp">
             <RouterLink to="/inbox" class="row">
               <span class="av"><AppIcon name="list" /></span>
-              <div class="rt"><b>Import spending</b></div>
+              <div class="rt"><b>Import Spending</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
             <RouterLink to="/statements" class="row">
               <span class="av"><AppIcon name="receipt" /></span>
-              <div class="rt"><b>Bank statements</b></div>
+              <div class="rt"><b>Bank Statements</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
             <RouterLink to="/gmail" class="row">
@@ -200,11 +200,11 @@ async function handleLogout() {
           <h2 id="you-account-title" class="group-label">Account</h2>
           <div class="grp">
             <RouterLink to="/settings/privacy" class="row">
-              <div class="rt"><b>Privacy &amp; data</b></div>
+              <div class="rt"><b>Privacy &amp; Data</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
             <button type="button" class="row you-signout" :disabled="logoutPending" @click="handleLogout">
-              <div class="rt"><b>{{ logoutPending ? 'Signing out…' : 'Sign out' }}</b></div>
+              <div class="rt"><b>{{ logoutPending ? 'Signing Out…' : 'Sign Out' }}</b></div>
             </button>
           </div>
         </section>
@@ -219,7 +219,7 @@ async function handleLogout() {
   align-items: center;
   gap: 16px;
   padding: 20px;
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -283,7 +283,7 @@ async function handleLogout() {
   display: grid;
   gap: 16px;
   padding: 24px 20px;
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -347,7 +347,7 @@ async function handleLogout() {
   width: 100%;
   overflow: hidden;
   border: 1px solid var(--rule);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: #ffffff;
 }
 
@@ -416,7 +416,7 @@ async function handleLogout() {
   min-height: 40px;
   padding: 0 32px 0 12px;
   border: 1px solid var(--rule-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-field);
   background-color: #ffffff;
   color: var(--ink);
   font-size: 14px;

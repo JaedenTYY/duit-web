@@ -449,7 +449,7 @@ function requestClose() {
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid #d2cec5;
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: #fff;
   color: var(--ink);
   font-size: 15px;
@@ -508,7 +508,7 @@ function requestClose() {
   width: 100%;
   min-height: 52px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   color: #fff;
   font-size: 14px;
