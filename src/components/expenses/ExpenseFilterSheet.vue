@@ -34,6 +34,7 @@ const sources = [
 // Source picker: a scroll-snap wheel. The row that settles in the middle band is the choice.
 const ROW = 44
 const wheel = ref<HTMLElement | null>(null)
+const wheelTop = ref(0)
 let settle: ReturnType<typeof setTimeout> | undefined
 
 function centre(value: string, smooth = true) {
@@ -47,6 +48,7 @@ function pickSource(value: string) {
 }
 
 function onWheelScroll() {
+  wheelTop.value = wheel.value?.scrollTop ?? 0
   clearTimeout(settle)
   settle = setTimeout(() => {
     const index = Math.round((wheel.value?.scrollTop ?? 0) / ROW)
@@ -66,7 +68,10 @@ function onWheelKey(event: KeyboardEvent) {
   wheel.value?.querySelectorAll<HTMLElement>('[role="radio"]')[index]?.focus({ preventScroll: true })
 }
 
-onMounted(() => centre(draft.source, false))
+onMounted(() => {
+  centre(draft.source, false)
+  wheelTop.value = wheel.value?.scrollTop ?? 0
+})
 watch(() => draft.source, (value) => centre(value))
 
 function reset() {
@@ -155,11 +160,16 @@ function reset() {
               role="radio"
               :tabindex="draft.source === option.value ? 0 : -1"
               :aria-checked="draft.source === option.value"
-              :class="{ on: draft.source === option.value }"
               @click="pickSource(option.value)"
             >
               {{ option.label }}
             </button>
+          </div>
+          <!-- White copy of the labels, visible only inside the green band, so text turns white exactly where the band covers it. -->
+          <div class="filter-wheel-band" aria-hidden="true">
+            <div :style="{ transform: `translateY(${-wheelTop}px)` }">
+              <span v-for="option in sources" :key="option.value">{{ option.label }}</span>
+            </div>
           </div>
         </div>
       </fieldset>
@@ -287,17 +297,30 @@ fieldset {
   border-radius: 20px;
   background: var(--panel);
 }
-/* The middle band the chosen row settles into. */
-.filter-wheel-frame::before {
-  content: '';
+/* The middle band the chosen row settles into; clicks pass through to the wheel. */
+.filter-wheel-band {
   position: absolute;
+  z-index: 1;
   top: 44px;
   right: 8px;
   left: 8px;
   height: 44px;
+  overflow: hidden;
   border-radius: 999px;
   background: var(--accent);
   pointer-events: none;
+}
+.filter-wheel-band div {
+  margin: 0 -8px;
+  will-change: transform;
+}
+.filter-wheel-band span {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
 }
 .filter-wheel {
   position: relative;
@@ -323,10 +346,6 @@ fieldset {
   font-weight: 600;
   scroll-snap-align: center;
   cursor: pointer;
-  transition: color 0.15s;
-}
-.filter-wheel button.on {
-  color: #ffffff;
 }
 @media (prefers-reduced-motion: reduce) {
   .filter-wheel {
