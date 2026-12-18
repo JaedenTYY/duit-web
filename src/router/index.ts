@@ -93,6 +93,22 @@ const router = createRouter({
       component: () => import('../views/OwnerBillSplitView.vue')
     },
     {
+      path: '/split-groups',
+      name: 'split-groups',
+      component: () => import('../views/SplitGroupsView.vue')
+    },
+    {
+      path: '/split-groups/:id',
+      name: 'split-group',
+      component: () => import('../views/SplitGroupView.vue')
+    },
+    {
+      path: '/guest/groups/:shareToken',
+      name: 'guest-split-group',
+      component: () => import('../views/SplitGroupView.vue'),
+      meta: { hideNav: true }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('../views/SettingsView.vue')

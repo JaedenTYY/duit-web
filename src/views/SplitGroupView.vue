@@ -1,0 +1,342 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  closeSplitGroup,
+  getSplitGroup,
+  reopenSplitGroup,
+  setSplitGroupBillPayer,
+} from '@/api/generated/split-group-controller/split-group-controller'
+import {
+  getGuestSplitGroup,
+  joinSplitGroup,
+} from '@/api/generated/guest-split-group-controller/guest-split-group-controller'
+import type { SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
+import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { formatCurrency } from '@/utils/currency'
+import ErrorBanner from '@/components/bill/ErrorBanner.vue'
+import QRShareCard from '@/components/bill/QRShareCard.vue'
+
+const route = useRoute()
+const router = useRouter()
+const group = ref<SplitGroupResponse | null>(null)
+const error = ref<string | null>(null)
+const busy = ref(false)
+const displayName = ref('')
+
+// The same page serves the owner (/split-groups/:id) and guests (/guest/groups/:shareToken).
+const ownerGroupId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
+const guestShareToken = computed(() =>
+  typeof route.params.shareToken === 'string' ? route.params.shareToken : null,
+)
+const memberKey = (token: string) => `duit_group_member_${token}`
+const memberToken = ref<string | null>(null)
+
+const isOwner = computed(() => ownerGroupId.value !== null)
+const isOpen = computed(() => group.value?.status === 'open')
+const needsJoin = computed(() => !isOwner.value && group.value !== null && !memberToken.value)
+const shareUrl = computed(() =>
+  group.value ? `${window.location.origin}/guest/groups/${group.value.shareToken}` : '',
+)
+const names = computed(
+  () => new Map(group.value?.members.map(member => [member.id, member.displayName]) ?? []),
+)
+const viewer = computed(() => group.value?.members.find(member => member.isViewer) ?? null)
+const ownerMemberId = computed(() => group.value?.members.find(member => member.isOwner)?.id ?? '')
+const hasUnclaimed = computed(() => Number(group.value?.unclaimedTotal ?? '0') > 0)
+
+function count(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+function money(amount: string) {
+  return formatCurrency(amount, group.value?.currency ?? 'MYR')
+}
+
+async function load() {
+  error.value = null
+  try {
+    if (ownerGroupId.value) {
+      group.value = (await getSplitGroup(ownerGroupId.value)).data
+    } else if (guestShareToken.value) {
+      memberToken.value = localStorage.getItem(memberKey(guestShareToken.value))
+      const headers = memberToken.value ? { 'X-Member-Token': memberToken.value } : undefined
+      group.value = (await getGuestSplitGroup(guestShareToken.value, headers)).data
+    }
+  } catch (failure) {
+    error.value = apiFailureMessage(extractApiFailure(failure), 'Could not load this group')
+  }
+}
+
+watch([ownerGroupId, guestShareToken], load, { immediate: true })
+
+async function run(action: () => Promise<{ data: SplitGroupResponse }>, fallback: string) {
+  busy.value = true
+  error.value = null
+  try {
+    group.value = (await action()).data
+  } catch (failure) {
+    error.value = apiFailureMessage(extractApiFailure(failure), fallback)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function join() {
+  const token = guestShareToken.value
+  if (!token) return
+  const operationKey = `duit_group_join_operation_${token}`
+  const idempotencyKey = localStorage.getItem(operationKey) ?? crypto.randomUUID()
+  localStorage.setItem(operationKey, idempotencyKey)
+  busy.value = true
+  error.value = null
+  try {
+    const { data } = await joinSplitGroup(
+      token,
+      { displayName: displayName.value.trim() },
+      { 'Idempotency-Key': idempotencyKey },
+    )
+    localStorage.setItem(memberKey(token), data.memberToken)
+    localStorage.removeItem(operationKey)
+    memberToken.value = data.memberToken
+    group.value = data.group
+  } catch (failure) {
+    error.value = apiFailureMessage(extractApiFailure(failure), 'Could not join this group')
+  } finally {
+    busy.value = false
+  }
+}
+
+/** Opens the existing guest bill page already signed in as this member's participant. */
+function pickItems(bill: SplitGroupBillResponse) {
+  if (!bill.viewerParticipantToken) return
+  localStorage.setItem(`duit_guest_participant_${bill.shareToken}`, bill.viewerParticipantToken)
+  void router.push({ name: 'guest-bill-split', params: { shareToken: bill.shareToken } })
+}
+
+function setPayer(bill: SplitGroupBillResponse, paidByMemberId: string) {
+  const id = ownerGroupId.value
+  if (!id || paidByMemberId === bill.paidByMemberId) return
+  void run(() => setSplitGroupBillPayer(id, bill.billId, { paidByMemberId }), 'Could not change who paid')
+}
+
+function addReceipt() {
+  void router.push({ name: 'split-bill', query: { group: ownerGroupId.value ?? undefined } })
+}
+
+function toggleOpen() {
+  const id = ownerGroupId.value
+  if (!id) return
+  void run(() => (isOpen.value ? closeSplitGroup(id) : reopenSplitGroup(id)), 'Could not update the group')
+}
+</script>
+
+<template>
+  <main :class="isOwner ? 'group-owner' : 'group-guest'">
+    <header class="group-head">
+      <span class="group-kicker">{{ isOwner ? 'Group tab' : 'You were invited to a group tab' }}</span>
+      <h1 class="group-title">{{ group?.name ?? 'Group tab' }}</h1>
+      <p v-if="group" class="group-meta">
+        {{ count(group.members.length, 'person', 'people') }} · {{ count(group.bills.length, 'receipt', 'receipts') }}
+        <template v-if="!isOpen"> · closed</template>
+      </p>
+    </header>
+
+    <ErrorBanner :message="error" />
+
+    <form v-if="needsJoin" class="group-card" @submit.prevent="join">
+      <h2>Which one is you?</h2>
+      <p>Enter your name once. You'll pick your items on every receipt in this group.</p>
+      <label for="group-member-name">Your name</label>
+      <input
+        id="group-member-name"
+        v-model="displayName"
+        required
+        maxlength="120"
+        autocomplete="name"
+        placeholder="e.g. Aina or Mei Ling"
+        class="group-input"
+      />
+      <button type="submit" class="btn b1" :disabled="busy || !displayName.trim() || !isOpen">
+        {{ busy ? 'Joining…' : 'Join group' }}
+      </button>
+    </form>
+
+    <template v-if="group">
+      <section class="group-card" aria-labelledby="settle-title">
+        <h2 id="settle-title">Settle up</h2>
+        <ul v-if="group.transfers.length" class="group-transfers">
+          <li v-for="transfer in group.transfers" :key="`${transfer.fromMemberId}-${transfer.toMemberId}`">
+            <span>
+              <b>{{ names.get(transfer.fromMemberId) }}</b> pays <b>{{ names.get(transfer.toMemberId) }}</b>
+            </span>
+            <b>{{ money(transfer.amount) }}</b>
+          </li>
+        </ul>
+        <p v-else>Everyone is even so far.</p>
+        <p v-if="hasUnclaimed" class="group-warning">
+          {{ money(group.unclaimedTotal) }} isn't claimed by anyone yet, so it isn't counted.
+        </p>
+      </section>
+
+      <section class="group-card" aria-labelledby="receipts-title">
+        <div class="group-row">
+          <h2 id="receipts-title">Receipts</h2>
+          <button v-if="isOwner && isOpen" type="button" class="btn b1" @click="addReceipt">Add receipt</button>
+        </div>
+        <p v-if="!group.bills.length">No receipts yet.</p>
+        <ul class="group-bills">
+          <li v-for="bill in group.bills" :key="bill.billId" class="group-bill">
+            <div class="group-row">
+              <b>{{ bill.merchantName || 'Receipt' }}</b>
+              <b>{{ money(bill.totalAmount) }}</b>
+            </div>
+            <div class="group-row group-bill-meta">
+              <label v-if="isOwner" class="group-payer">
+                Paid by
+                <select
+                  :value="bill.paidByMemberId ?? ownerMemberId"
+                  :disabled="busy || !isOpen"
+                  @change="setPayer(bill, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option v-for="member in group.members" :key="member.id" :value="member.id">
+                    {{ member.displayName }}
+                  </option>
+                </select>
+              </label>
+              <span v-else>Paid by {{ names.get(bill.paidByMemberId ?? '') }}</span>
+              <span>{{ money(bill.claimedTotal) }} claimed</span>
+            </div>
+            <button
+              v-if="bill.viewerParticipantToken && isOpen"
+              type="button"
+              class="btn b2"
+              @click="pickItems(bill)"
+            >
+              Pick my items
+            </button>
+          </li>
+        </ul>
+      </section>
+
+      <section class="group-card" aria-labelledby="people-title">
+        <h2 id="people-title">People</h2>
+        <ul class="group-people">
+          <li v-for="balance in group.balances" :key="balance.memberId" class="group-row">
+            <span>
+              {{ names.get(balance.memberId) }}
+              <small v-if="balance.memberId === viewer?.id">(you)</small>
+            </span>
+            <span>paid {{ money(balance.paid) }} · had {{ money(balance.owed) }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <template v-if="isOwner">
+        <QRShareCard v-if="isOpen" :share-url="shareUrl" />
+        <button type="button" class="btn b3" :disabled="busy" @click="toggleOpen">
+          {{ isOpen ? 'Close group (freezes claims)' : 'Reopen group' }}
+        </button>
+      </template>
+    </template>
+  </main>
+</template>
+
+<style scoped>
+.group-guest {
+  max-width: 620px;
+  margin: auto;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(40px + env(safe-area-inset-bottom, 0px));
+}
+main {
+  display: grid;
+  gap: 16px;
+}
+.group-head {
+  display: grid;
+  gap: 4px;
+}
+.group-kicker,
+.group-meta {
+  color: var(--muted);
+  font-size: 13px;
+}
+.group-title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.group-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.group-card h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+.group-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.group-input {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+}
+.group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.group-row .btn {
+  flex: none;
+  width: auto;
+}
+.group-transfers,
+.group-bills,
+.group-people {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.group-transfers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.group-bill {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.group-bill-meta,
+.group-people span:last-child {
+  color: var(--muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.group-payer select {
+  margin-left: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.group-warning {
+  color: var(--saffron) !important;
+}
+</style>

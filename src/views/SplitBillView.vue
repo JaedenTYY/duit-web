@@ -7,6 +7,7 @@ import {
 } from '@/api/generated/bill-controller/bill-controller'
 import { uploadReceipt as uploadReceiptContract } from '@/api/generated/receipt-controller/receipt-controller'
 import { getTransaction } from '@/api/generated/transaction-controller/transaction-controller'
+import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReviewedBillRequest, TransactionResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { CURRENCY_CATALOGUE, isSupportedCurrency } from '@/utils/financialDecimal'
@@ -24,6 +25,8 @@ const uploading = ref(false)
 const saving = ref(false)
 const error = ref<string | null>(null)
 const transactionId = computed(() => typeof route.query.transaction === 'string' ? route.query.transaction : null)
+// Set when this receipt is being added to a group tab; the owner pays by default and can change it there.
+const groupId = computed(() => typeof route.query.group === 'string' ? route.query.group : null)
 
 watch(transactionId, async (id, _previous, onCleanup) => {
   recorded.value = null
@@ -75,6 +78,11 @@ async function submitSplit() {
     const response = id
       ? await createFromTransaction(id)
       : await createFromReviewedReceipt(currentDraft!)
+    if (groupId.value) {
+      await addSplitGroupBill(groupId.value, { billId: response.data.id })
+      void router.push({ name: 'split-group', params: { id: groupId.value } })
+      return
+    }
     void router.push({ name: 'owner-bill-split', params: { id: response.data.id } })
   } catch (failure) {
     error.value = apiFailureMessage(extractApiFailure(failure), 'Could not create the split')
@@ -87,9 +95,14 @@ async function submitSplit() {
 <template>
   <div>
     <PageHeader
-      title="Split a bill"
-      description="Scan one receipt and friends pick what they had. They don't need the app."
+      :title="groupId ? 'Add a receipt to the group' : 'Split a bill'"
+      :description="groupId
+        ? 'Scan the receipt. Everyone in the group picks what they had.'
+        : 'Scan one receipt and friends pick what they had. They don\'t need the app.'"
     />
+    <RouterLink v-if="!groupId" :to="{ name: 'split-groups' }" class="split-group-link">
+      Splitting a whole day or trip? Start a group tab
+    </RouterLink>
 
     <div class="split-start-grid">
       <section class="split-start-main">
@@ -257,6 +270,13 @@ async function submitSplit() {
   padding: 24px;
   border-radius: 20px;
   background: var(--panel);
+}
+
+.split-group-link {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--accent-deep);
+  font-weight: 600;
 }
 
 .split-how .section-title {
