@@ -18,6 +18,9 @@ import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { useAvatarStore } from '@/stores/avatar'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const transactions = useTransactionStore()
@@ -25,6 +28,9 @@ const bills = useBillStore()
 const anomalies = useAnomalyStore()
 const insights = useInsightStore()
 const habits = useHabitsStore()
+const avatarStore = useAvatarStore()
+const auth = useAuthStore()
+const userInitial = computed(() => (auth.user?.fullName || 'Y').charAt(0).toUpperCase())
 
 const now = new Date()
 const { year, month } = currentReportingYearMonth(now)
@@ -32,11 +38,6 @@ const period = new Intl.DateTimeFormat('en-MY', {
   month: 'long',
   timeZone: REPORTING_TIME_ZONE,
 }).format(now)
-const dayOfMonth = new Intl.DateTimeFormat('en-MY', {
-  day: 'numeric',
-  timeZone: REPORTING_TIME_ZONE,
-}).format(now)
-const totalDaysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
 
 const spentAmount = useCountUp(() => transactions.monthlySummary?.totalSpend)
 const spentDisplay = computed(() => {
@@ -153,10 +154,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   <div class="duit-home-page">
     <header class="home-header">
       <div>
+        <span class="wordmark home-wordmark" aria-hidden="true">du<span class="wordmark-i">ı</span>t</span>
         <h1>{{ period }}</h1>
-        <p class="home-caption">
-          Day {{ dayOfMonth }} of {{ totalDaysInMonth }} · Calendar month
-        </p>
       </div>
 
       <div class="home-header-actions">
@@ -192,6 +191,16 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             />
           </svg>
           <span v-if="pendingAlert" aria-hidden="true" />
+        </RouterLink>
+
+        <RouterLink to="/settings" class="home-profile" aria-label="Profile">
+          <PixelAvatar
+            v-if="avatarStore.choice"
+            :kind="avatarStore.choice.kind"
+            :bg="avatarStore.choice.bg"
+            :size="40"
+          />
+          <span v-else aria-hidden="true">{{ userInitial }}</span>
         </RouterLink>
       </div>
     </header>
@@ -242,6 +251,19 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             />
           </template>
         </section>
+
+        <nav class="home-quick" aria-label="Quick add">
+          <RouterLink to="/transactions?add=1" class="home-quick-card">
+            <span class="home-quick-icon"><AppIcon name="plus" /></span>
+            <b>Add expense</b>
+            <span class="home-caption">Type it in yourself</span>
+          </RouterLink>
+          <RouterLink to="/friends?new=1" class="home-quick-card">
+            <span class="home-quick-icon home-quick-icon--group"><AppIcon name="users" /></span>
+            <b>New group</b>
+            <span class="home-caption">For a trip or day out</span>
+          </RouterLink>
+        </nav>
 
         <section class="home-section" data-tour="review" aria-labelledby="home-review-title">
           <h2 id="home-review-title" class="section-title tone-saffron">
@@ -303,7 +325,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <div class="home-section-heading">
             <h2 id="home-recent-title" class="section-title">Recent</h2>
             <RouterLink to="/transactions" class="home-link"
-              >See all activity</RouterLink
+              >See all</RouterLink
             >
           </div>
           <div v-if="recent.length" class="grp">
@@ -450,6 +472,64 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   width: 44px;
   height: 44px;
   border-radius: 12px;
+}
+
+.home-wordmark {
+  display: inline-flex;
+  margin-bottom: 10px;
+  font-size: 24px;
+  line-height: 24px;
+}
+
+.home-profile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-quick-card {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-quick-card b {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.home-quick-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.home-quick-icon--group {
+  background: #fbeedd;
+  color: var(--saffron-deep);
 }
 
 .home-notifications:hover {
@@ -766,6 +846,11 @@ a.row:hover .rt b {
 }
 
 @media (min-width: 861px) {
+  /* The sidebar already shows the logo on wide screens. */
+  .home-wordmark {
+    display: none;
+  }
+
   .duit-home-page,
   .home-column {
     gap: var(--space-6);

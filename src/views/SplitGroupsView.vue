@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { createSplitGroup, listSplitGroups } from '@/api/generated/split-group-controller/split-group-controller'
 import type { SplitGroupSummaryResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
@@ -17,7 +17,8 @@ const groups = ref<SplitGroupSummaryResponse[]>([])
 const name = ref('')
 const saving = ref(false)
 const error = ref<string | null>(null)
-const creating = ref(false)
+// Home's New group card opens the form straight away.
+const creating = ref(useRoute().query.new === '1')
 const showQr = ref(false)
 const inviteNote = ref('')
 const paymentQr = useMyPaymentQr()
