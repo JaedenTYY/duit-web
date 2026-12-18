@@ -29,22 +29,23 @@ interface NavItem {
 
 const navItems = computed<NavItem[]>(() => [
   { to: '/dashboard', label: 'Home', icon: 'home' },
-  { to: '/transactions', label: 'Activity', icon: 'list' },
+  { to: '/transactions', label: 'Expenses', icon: 'receipt' },
   {
-    to: '/split-bill',
-    label: 'Split',
+    to: '/friends',
+    label: 'Friends',
     icon: 'users',
     badge: billStore.bill ? 1 : undefined,
     tour: 'split',
   },
-  { to: '/settings', label: 'You', icon: 'user', tour: 'you' },
+  { to: '/settings', label: 'Profile', icon: 'user', tour: 'you' },
 ])
 
 const active = (path: string) =>
   route.path === path ||
   route.path.startsWith(`${path}/`) ||
-  // Group tabs live under the Split tab.
-  (path === '/split-bill' && route.path.startsWith('/split-groups'))
+  // Insights sit inside Expenses; bill splits and group tabs sit inside Friends.
+  (path === '/transactions' && route.path.startsWith('/insights')) ||
+  (path === '/friends' && /^\/split-(bill|groups)/.test(route.path))
 
 function retryConnection() {
   window.location.reload()
@@ -135,7 +136,7 @@ function openSplit() {
       <RouterView />
     </main>
 
-    <!-- Mobile Navigation (5 Slots: Home, Activity, Add, Split, You) -->
+    <!-- Mobile Navigation (5 Slots: Home, Expenses, Add, Friends, Profile) -->
     <nav v-if="!hideNav" class="mobile-navigation glass" aria-label="Main navigation">
       <RouterLink
         :to="navItems[0].to"

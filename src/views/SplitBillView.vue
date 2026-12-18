@@ -96,10 +96,8 @@ async function submitSplit() {
 <template>
   <div>
     <PageHeader
+      eyebrow="Friends"
       :title="groupId ? 'Add a Receipt to the Group' : 'Split a Bill'"
-      :description="groupId
-        ? 'Scan the receipt. Everyone in the group picks what they had.'
-        : 'Scan a receipt and friends pick what they had. No app needed.'"
     />
 
     <div class="split-start-grid">
@@ -151,10 +149,10 @@ async function submitSplit() {
         <section v-if="!groupId" class="split-card split-group-card" aria-labelledby="split-group-title">
           <span class="split-card-icon"><AppIcon name="users" /></span>
           <div>
-            <h2 id="split-group-title">Group Tabs</h2>
-            <p>For a trip or day out. Add every receipt to one tab, note who paid, and settle once at the end.</p>
+            <h2 id="split-group-title">Groups</h2>
+            <p>For a trip or day out. Add every receipt to one group, note who paid, and settle once at the end.</p>
           </div>
-          <RouterLink :to="{ name: 'split-groups' }" class="btn b2">Start a group tab</RouterLink>
+          <RouterLink :to="{ name: 'split-groups' }" class="btn b2">Start a group</RouterLink>
         </section>
 
         <section class="split-card" aria-labelledby="split-how-title">

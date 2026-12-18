@@ -72,8 +72,8 @@ async function confirmExtraction(extraction: EmailExtraction) {
 <template>
   <div class="gmail-page">
     <PageHeader
+      eyebrow="Import"
       title="Gmail Receipts"
-      description="Find receipt emails and check each one before it becomes an expense."
     />
 
     <ErrorBanner

@@ -24,9 +24,7 @@ defineProps<{
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-6);
-  padding-bottom: var(--space-5);
-  border-bottom: 1px solid var(--rule);
+  margin-bottom: var(--space-5);
 }
 .page-heading h1 {
   margin: 0;
@@ -36,12 +34,12 @@ defineProps<{
   letter-spacing: -0.03em;
 }
 .page-eyebrow {
-  margin: 0 0 var(--space-2);
-  color: var(--plum);
+  margin: 0 0 var(--space-1);
+  color: var(--saffron-deep);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.12em;
 }
 .page-description {
   margin: var(--space-2) 0 0;
@@ -53,22 +51,14 @@ defineProps<{
 }
 .page-actions {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: 10px;
 }
 @media (max-width: 600px) {
-  .page-heading {
-    flex-direction: column;
-    align-items: stretch;
-    margin-bottom: var(--space-5);
-    padding-bottom: var(--space-4);
-  }
   .page-heading h1 {
-    font-size: 28px;
-    line-height: 34px;
-  }
-  .page-actions {
-    width: 100%;
+    font-size: 30px;
+    line-height: 36px;
   }
 }
 </style>

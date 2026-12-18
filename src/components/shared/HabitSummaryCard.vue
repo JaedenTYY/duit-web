@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/shared/AppIcon.vue'
 withDefaults(defineProps<{
   completion: number
   completedTasks: number
@@ -27,7 +28,7 @@ withDefaults(defineProps<{
         </p>
       </div>
       <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-2xl shadow-inner sm:h-16 sm:w-16 sm:rounded-3xl sm:text-3xl">
-        ✓
+        <span class="block h-6 w-6 text-amber-700 sm:h-8 sm:w-8"><AppIcon name="check" :stroke-width="2.25" /></span>
       </div>
     </div>
 

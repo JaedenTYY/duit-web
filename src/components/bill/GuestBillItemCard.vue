@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BillItem } from '@/types'
 import { formatCurrency, formatQuantity } from '@/utils/currency'
+import AppIcon from '@/components/shared/AppIcon.vue'
 
 defineProps<{
   item: BillItem
@@ -23,7 +24,7 @@ const emit = defineEmits<{
     :aria-pressed="selected"
     @click="emit('toggle', item.id)"
   >
-    <span class="guest-check" aria-hidden="true">{{ selected ? '✓' : '' }}</span
+    <span class="guest-check" aria-hidden="true"><AppIcon v-if="selected" name="check" :stroke-width="2.5" /></span
     ><span class="guest-item-info"
       ><strong>{{ item.name }}</strong
       ><small
@@ -63,9 +64,9 @@ const emit = defineEmits<{
   height: 24px;
   flex: none;
   border: 1.5px solid #8a857b;
+  padding: 3px;
   border-radius: 8px;
   color: #fff;
-  font-size: 14px;
 }
 .guest-item.chosen .guest-check {
   border-color: var(--accent);

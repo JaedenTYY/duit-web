@@ -1,20 +1,59 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLogoutMutation } from '@/composables/useAuthMutations'
+import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
+import { updatePreferences } from '@/api/generated/user-preferences-controller/user-preferences-controller'
+import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { CURRENCY_CATALOGUE } from '@/utils/financialDecimal'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import ErrorBanner from '@/components/shared/ErrorBanner.vue'
+import PaymentQrFrame from '@/components/bill/PaymentQrFrame.vue'
 import { useAvatarStore } from '@/stores/avatar'
 
 const authStore = useAuthStore()
 const avatarStore = useAvatarStore()
 const logoutMutation = useLogoutMutation()
+const paymentQr = useMyPaymentQr()
 
 const user = computed(() => authStore.user)
 const firstName = computed(() => user.value?.fullName?.split(' ')[0] ?? 'User')
 const userInitial = computed(() => firstName.value.charAt(0).toUpperCase())
 const logoutPending = computed(() => logoutMutation.isPending.value)
+
+const providers = ['DuitNow QR', "Touch 'n Go eWallet", 'Bank transfer QR']
+const provider = ref(providers[0]!)
+const currencySaving = ref(false)
+const currencyError = ref<string | null>(null)
+
+onMounted(async () => {
+  await paymentQr.load()
+  if (paymentQr.profile.value) provider.value = paymentQr.profile.value.provider
+})
+
+async function uploadQr(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) await paymentQr.save(file, provider.value, user.value?.fullName || 'Duit user')
+}
+
+async function changeCurrency(event: Event) {
+  const next = (event.target as HTMLSelectElement).value
+  if (!user.value || next === user.value.preferredCurrency) return
+  currencySaving.value = true
+  currencyError.value = null
+  try {
+    const { data } = await updatePreferences({ preferredCurrency: next })
+    user.value.preferredCurrency = data.preferredCurrency
+  } catch (failure) {
+    currencyError.value = apiFailureMessage(extractApiFailure(failure), 'Could not change your currency')
+  } finally {
+    currencySaving.value = false
+  }
+}
 
 async function handleLogout() {
   await logoutMutation.mutateAsync(undefined)
@@ -23,133 +62,131 @@ async function handleLogout() {
 
 <template>
   <div class="you-page">
-    <PageHeader
-      title="You"
-      description="Manage your account and spending tools."
-    />
+    <PageHeader eyebrow="Account" title="Profile" />
 
-    <!-- User Profile Header -->
     <section class="you-person" aria-label="Your profile">
       <PixelAvatar
         v-if="avatarStore.choice"
         :kind="avatarStore.choice.kind"
         :bg="avatarStore.choice.bg"
       />
-      <span
-        v-else
-        class="you-avatar"
-        aria-hidden="true"
-      >{{ userInitial }}</span>
+      <span v-else class="you-avatar" aria-hidden="true">{{ userInitial }}</span>
       <div class="you-person-details">
         <h2>{{ user?.fullName || 'Duit user' }}</h2>
         <p>{{ user?.email || 'No email available' }}</p>
-        <RouterLink
-          to="/settings/avatar"
-          class="you-change-avatar"
-        >
+        <RouterLink to="/settings/avatar" class="you-change-avatar">
           {{ avatarStore.choice ? 'Change avatar' : 'Pick an avatar' }}
         </RouterLink>
       </div>
     </section>
 
     <div class="you-grid">
-      <section class="you-section">
-        <h2 class="section-title">Money Tools</h2>
-        <div class="grp">
-          <RouterLink to="/insights" class="row">
-            <span class="av"><AppIcon name="insights" /></span>
-            <div class="rt">
-              <b>Weekly review & AI insights</b>
-              <span>How your spending changed</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
-          <RouterLink to="/inbox" class="row">
-            <span class="av"><AppIcon name="list" /></span>
-            <div class="rt">
-              <b>Import spending</b>
-              <span>Receipts, statements and Gmail</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
-          <RouterLink to="/statements" class="row">
-            <span class="av"><AppIcon name="receipt" /></span>
-            <div class="rt">
-              <b>Bank statements</b>
-              <span>Add expenses from a PDF</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
-          <RouterLink to="/gmail" class="row">
-            <span class="av"><AppIcon name="mail" /></span>
-            <div class="rt">
-              <b>Gmail eReceipts</b>
-              <span>Find receipts in your email</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
+      <section class="you-section" aria-labelledby="you-qr-title">
+        <h2 id="you-qr-title" class="group-label">Payment QR</h2>
+        <div class="you-card you-qr">
+          <ErrorBanner :message="paymentQr.error.value" />
+          <PaymentQrFrame
+            v-if="paymentQr.profile.value?.qrImageUrl"
+            :image-url="paymentQr.profile.value.qrImageUrl"
+            :name="paymentQr.profile.value.displayName"
+            :provider="paymentQr.profile.value.provider"
+          />
+          <div v-else class="you-qr-empty">
+            <span class="you-qr-icon"><AppIcon name="qr" /></span>
+            <b>Add your payment QR</b>
+            <p>Upload the QR from your bank or eWallet app. Friends scan it to pay you back.</p>
+          </div>
+          <label class="you-qr-provider">
+            <span>Type</span>
+            <select v-model="provider" :disabled="paymentQr.saving.value">
+              <option v-for="option in providers" :key="option">{{ option }}</option>
+            </select>
+          </label>
+          <div class="you-qr-actions">
+            <label class="pill-btn you-qr-upload" :class="{ busy: paymentQr.saving.value }">
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                class="sr-only"
+                :disabled="paymentQr.saving.value"
+                @change="uploadQr"
+              />
+              {{ paymentQr.saving.value ? 'Saving…' : paymentQr.profile.value ? 'Replace QR' : 'Upload QR picture' }}
+            </label>
+            <button
+              v-if="paymentQr.profile.value"
+              type="button"
+              class="btn b3"
+              :disabled="paymentQr.saving.value"
+              @click="paymentQr.remove()"
+            >
+              Remove
+            </button>
+          </div>
         </div>
       </section>
 
-      <section class="you-section">
-        <h2 class="section-title tone-plum">Account & Preferences</h2>
-        <div class="grp">
-          <div class="row" style="cursor: default">
-            <div class="rt">
-              <b>Reporting cycle</b>
-              <span>Totals reset monthly</span>
-            </div>
-            <strong class="you-value"
-              >1st of month</strong
-            >
+      <div class="you-column">
+        <section class="you-section" aria-labelledby="you-pref-title">
+          <h2 id="you-pref-title" class="group-label">Preferences</h2>
+          <div class="grp">
+            <label class="row">
+              <div class="rt">
+                <b>Default currency</b>
+                <span>New expenses start in this currency</span>
+              </div>
+              <select
+                class="you-select"
+                :value="user?.preferredCurrency || 'MYR'"
+                :disabled="currencySaving"
+                aria-label="Default currency"
+                @change="changeCurrency"
+              >
+                <option v-for="(_, code) in CURRENCY_CATALOGUE" :key="code" :value="code">{{ code }}</option>
+              </select>
+            </label>
+            <RouterLink :to="{ path: '/dashboard', query: { tour: '1' } }" class="row">
+              <div class="rt"><b>Replay the tour</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
           </div>
-          <div class="row" style="cursor: default">
-            <div class="rt">
-              <b>Default currency</b>
-              <span>Used for overview figures</span>
-            </div>
-            <strong class="you-value">{{
-              user?.preferredCurrency || 'MYR'
-            }}</strong>
+          <ErrorBanner :message="currencyError" />
+        </section>
+
+        <section class="you-section" aria-labelledby="you-tools-title">
+          <h2 id="you-tools-title" class="group-label">Money Tools</h2>
+          <div class="grp">
+            <RouterLink to="/inbox" class="row">
+              <span class="av"><AppIcon name="list" /></span>
+              <div class="rt"><b>Import spending</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
+            <RouterLink to="/statements" class="row">
+              <span class="av"><AppIcon name="receipt" /></span>
+              <div class="rt"><b>Bank statements</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
+            <RouterLink to="/gmail" class="row">
+              <span class="av"><AppIcon name="mail" /></span>
+              <div class="rt"><b>Gmail eReceipts</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
           </div>
-          <RouterLink to="/welcome" class="row">
-            <div class="rt">
-              <b>Retake money questions</b>
-              <span>Keep suggestions relevant</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
-          <RouterLink :to="{ path: '/dashboard', query: { tour: '1' } }" class="row">
-            <div class="rt">
-              <b>Replay the tour</b>
-              <span>A quick walk through the main screens</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
-          <RouterLink to="/settings/privacy" class="row">
-            <div class="rt">
-              <b>Privacy & data</b>
-              <span>Download or delete your data</span>
-            </div>
-            <span class="you-go" aria-hidden="true">›</span>
-          </RouterLink>
-          <button
-            type="button"
-            class="row"
-            style="color: #a3421a; cursor: pointer"
-            :disabled="logoutPending"
-            @click="handleLogout"
-          >
-            <div class="rt">
-              <b style="color: #a3421a">{{
-                logoutPending ? 'Signing out…' : 'Sign out'
-              }}</b>
-              <span>Leave this session on this device</span>
-            </div>
-            <span class="you-go" style="color: inherit" aria-hidden="true">›</span>
-          </button>
-        </div>
-      </section>
+        </section>
+
+        <section class="you-section" aria-labelledby="you-account-title">
+          <h2 id="you-account-title" class="group-label">Account</h2>
+          <div class="grp">
+            <RouterLink to="/settings/privacy" class="row">
+              <div class="rt"><b>Privacy &amp; data</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
+            <button type="button" class="row you-signout" :disabled="logoutPending" @click="handleLogout">
+              <div class="rt"><b>{{ logoutPending ? 'Signing out…' : 'Sign out' }}</b></div>
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -160,7 +197,7 @@ async function handleLogout() {
   align-items: center;
   gap: 16px;
   padding: 20px;
-  border-radius: 20px;
+  border-radius: 24px;
   background: var(--panel);
 }
 
@@ -171,8 +208,8 @@ async function handleLogout() {
   height: 56px;
   flex: none;
   border-radius: 14px;
-  background: #e2eeea;
-  color: #0e5a52;
+  background: var(--accent-tint);
+  color: var(--accent);
   font-size: 22px;
   font-weight: 600;
 }
@@ -186,12 +223,11 @@ async function handleLogout() {
   margin: 0;
   font-size: 19px;
   font-weight: 600;
-  color: #1c1b19;
 }
 
 .you-person p {
   margin: 3px 0 0;
-  color: #57534c;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -204,17 +240,109 @@ async function handleLogout() {
   font-weight: 700;
 }
 
+.you-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.you-column {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+
+.you-section {
+  min-width: 0;
+}
+
+.you-card {
+  display: grid;
+  gap: 16px;
+  padding: 24px 20px;
+  border-radius: 24px;
+  background: var(--panel);
+}
+
+.you-qr-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.you-qr-empty b {
+  font-size: 17px;
+}
+
+.you-qr-empty p {
+  max-width: 300px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.you-qr-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  padding: 18px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.you-qr-provider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.you-qr-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.you-qr-upload {
+  flex: 1;
+  max-width: 320px;
+}
+
+.you-qr-upload:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.you-qr-upload.busy {
+  opacity: 0.6;
+}
+
+.you-select,
+.you-qr-provider select {
+  min-height: 40px;
+  padding: 0 32px 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
 /* .row span styles the two-line text, so these need the extra class weight. */
 .row .you-go {
   flex: none;
   color: var(--accent);
   font-size: 20px;
-}
-
-.you-value {
-  flex: none;
-  font-size: 14px;
-  font-weight: 600;
 }
 
 .you-section .av {
@@ -223,22 +351,14 @@ async function handleLogout() {
   background: var(--accent-tint);
 }
 
-.you-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
-  margin-top: var(--space-6);
-}
-
-.you-section {
-  min-width: 0;
+.you-signout .rt b {
+  color: #a3421a;
 }
 
 @media (min-width: 1080px) {
   .you-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 32px;
-    margin-top: 32px;
   }
 }
 </style>

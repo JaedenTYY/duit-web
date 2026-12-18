@@ -93,9 +93,13 @@ const router = createRouter({
       component: () => import('../views/OwnerBillSplitView.vue')
     },
     {
-      path: '/split-groups',
+      path: '/friends',
       name: 'split-groups',
       component: () => import('../views/SplitGroupsView.vue')
+    },
+    {
+      path: '/split-groups',
+      redirect: '/friends'
     },
     {
       path: '/split-groups/:id',

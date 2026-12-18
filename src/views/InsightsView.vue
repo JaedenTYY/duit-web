@@ -6,12 +6,14 @@ import { useInsightStore } from '@/stores/insight'
 import { currentReportingYearMonth } from '@/utils/localDateTime'
 import { formatCurrency } from '@/utils/currency'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import ExpensesTabs from '@/components/expenses/ExpensesTabs.vue'
 import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
 import AnomalyDashboard from '@/components/anomaly/AnomalyDashboard.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import WeeklyReviewReveal from '@/components/insights/WeeklyReviewReveal.vue'
 import WeeklyInsightScheduleForm from '@/components/insights/WeeklyInsightScheduleForm.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 
 const store = useTransactionStore()
 const insightStore = useInsightStore()
@@ -19,11 +21,6 @@ const route = useRoute()
 const anomalySection = ref<HTMLElement | null>(null)
 
 const { year, month } = currentReportingYearMonth()
-const period = new Date(Date.UTC(year, month - 1)).toLocaleDateString('en-MY', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
 
 const categories = computed(() => store.monthlySummary?.byCategory || [])
 
@@ -61,10 +58,8 @@ watch(() => route.hash, focusAlerts)
 
 <template>
   <div>
-    <PageHeader
-      title="Insights"
-      :description="`${period} · Changes and patterns worth knowing about.`"
-    />
+    <PageHeader eyebrow="History" title="Expenses" />
+    <ExpensesTabs />
 
     <ErrorBanner :message="store.monthlySummaryError" />
     <ErrorBanner :message="insightStore.error" />
@@ -131,7 +126,8 @@ watch(() => route.hash, focusAlerts)
                   v-if="insight.content.positiveNote"
                   style="color: #2e7048; font-weight: 500"
                 >
-                  ✓ {{ insight.content.positiveNote }}
+                  <span class="insight-check"><AppIcon name="check" :stroke-width="2.25" /></span>
+                  {{ insight.content.positiveNote }}
                 </p>
                 <p v-if="insight.content.recommendation" class="insight-rec">
                   <strong>Worth trying:</strong>
@@ -225,6 +221,13 @@ watch(() => route.hash, focusAlerts)
 </template>
 
 <style scoped>
+.insight-check {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
 .insight-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);

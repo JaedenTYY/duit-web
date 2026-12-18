@@ -124,8 +124,8 @@ async function handleAccountDeletion(): Promise<void> {
 <template>
   <div class="privacy-page">
     <PageHeader
+      eyebrow="Profile"
       title="Your Data and Account"
-      description="Download your data, disconnect Gmail or delete your account."
     />
 
     <section class="card">
@@ -197,7 +197,7 @@ async function handleAccountDeletion(): Promise<void> {
           <input v-model="gmailMode" type="radio" value="delete">
           <span>
             <strong>Delete Gmail receipt records</strong>
-            <span>Deletes the records that came from Gmail. Expenses you already added to Activity stay.</span>
+            <span>Deletes the records that came from Gmail. Expenses you already saved stay.</span>
           </span>
         </label>
         <label v-if="gmailMode === 'delete'" class="privacy-check">

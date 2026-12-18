@@ -586,6 +586,18 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponsePreferencesResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PreferencesResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseReceiptExtractionResponse" : {
         "properties" : {
           "data" : {
@@ -1949,6 +1961,15 @@
         "required" : [ "service", "status", "timestamp" ],
         "type" : "object"
       },
+      "PreferencesResponse" : {
+        "properties" : {
+          "preferredCurrency" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "preferredCurrency" ],
+        "type" : "object"
+      },
       "PrivacyExportRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -2638,6 +2659,16 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "UpdatePreferencesRequest" : {
+        "properties" : {
+          "preferredCurrency" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "preferredCurrency" ],
         "type" : "object"
       },
       "UpdateTransactionRequest" : {
@@ -9147,6 +9178,134 @@
           }
         },
         "tags" : [ "payment-qr-profile-controller" ]
+      }
+    },
+    "/preferences" : {
+      "put" : {
+        "operationId" : "updatePreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdatePreferencesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePreferencesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "user-preferences-controller" ]
       }
     },
     "/privacy/delete-account" : {

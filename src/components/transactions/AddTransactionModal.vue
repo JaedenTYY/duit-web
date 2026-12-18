@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useTransactionStore } from '@/stores/transaction'
+import { useAuthStore } from '@/stores/auth'
 import type { Transaction, CategorisationResult } from '@/types'
 import { logger } from '@/utils/logger'
 import CategorySuggestion from './CategorySuggestion.vue'
@@ -38,8 +39,10 @@ const { categoriseMerchant, forgetMerchantCategoryPreference } =
 
 const isEditing = computed(() => Boolean(props.transaction))
 const amount = ref(props.transaction?.amount ?? '')
-const currency = ref(props.transaction?.currency ?? 'MYR')
-const fxRate = ref(props.transaction?.fxRate ?? '1.000000')
+// New expenses start in the currency chosen on the Profile page.
+const startCurrency = props.transaction?.currency ?? useAuthStore().user?.preferredCurrency ?? 'MYR'
+const currency = ref(startCurrency)
+const fxRate = ref(props.transaction?.fxRate ?? (startCurrency === 'MYR' ? '1.000000' : ''))
 const merchantName = ref(props.transaction?.merchantName ?? '')
 const categoryId = ref(props.transaction?.categoryId ?? '')
 const description = ref(props.transaction?.description ?? '')
@@ -239,7 +242,7 @@ function requestClose() {
       <div class="add-sheet-handle" />
       <header class="transaction-sheet-head">
         <div>
-          <p>{{ isEditing ? 'Activity' : 'New expense' }}</p>
+          <p>{{ isEditing ? 'Expenses' : 'New expense' }}</p>
           <h2 id="transaction-dialog-title">
             {{ isEditing ? 'Edit Transaction' : 'Add an Expense' }}
           </h2>

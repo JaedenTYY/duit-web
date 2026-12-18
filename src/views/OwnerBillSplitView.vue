@@ -126,12 +126,9 @@ async function applyPaymentProfile() {
 <template>
   <div>
     <PageHeader
+      eyebrow="Bill Split"
       :title="currentBill?.merchantName || 'Receipt Split'"
-      :description="
-        currentBill
-          ? formatExpiry(currentBill.expiresAt, new Date(now))
-          : 'Review items, share the link, and track payments.'
-      "
+      :description="currentBill ? formatExpiry(currentBill.expiresAt, new Date(now)) : undefined"
     />
     <ErrorBanner :message="error" /><ErrorBanner
       :message="terminalMessage"

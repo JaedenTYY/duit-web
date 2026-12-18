@@ -173,9 +173,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             ref="searchInput"
             v-model="search"
             type="search"
-            aria-label="Search activity"
+            aria-label="Search expenses"
             aria-keyshortcuts="/"
-            placeholder="Search activity  ( / )"
+            placeholder="Search expenses  ( / )"
           />
         </form>
 

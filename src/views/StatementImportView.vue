@@ -135,8 +135,8 @@ const importLabel = computed(() => {
 <template>
   <div class="statement-page">
     <PageHeader
+      eyebrow="Import"
       title="Bank Statements"
-      description="Upload a PDF statement, then choose which expenses to add."
     />
 
     <ErrorBanner class="mb-6" :message="store.error" />
@@ -164,7 +164,7 @@ const importLabel = computed(() => {
       <section v-if="store.result" class="statement-done" role="status">
         <h2>Import Complete</h2>
         <p>
-          {{ store.result.importedCount }} added to Activity,
+          {{ store.result.importedCount }} added to Expenses,
           {{ store.result.skippedCount }} skipped.
         </p>
       </section>

@@ -141,8 +141,8 @@ function toggleOpen() {
 <template>
   <main :class="isOwner ? 'group-owner' : 'group-guest'">
     <PageHeader
-      :eyebrow="isOwner ? 'Group Tab' : 'You were invited'"
-      :title="group?.name ?? 'Group Tab'"
+      :eyebrow="isOwner ? 'Group' : 'You were invited'"
+      :title="group?.name ?? 'Group'"
       :description="group ? meta : undefined"
     >
       <template v-if="isOwner && isOpen && group" #actions>
