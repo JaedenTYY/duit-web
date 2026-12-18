@@ -169,10 +169,10 @@ test('privacy export, Gmail disconnect, account deletion, and guest access lifec
   expect(JSON.stringify(browserStorage)).not.toContain('memory-only-access-token')
   expect(JSON.stringify(browserStorage)).not.toContain('duit-personal-data.zip')
 
-  await page.getByLabel('Delete attributable Gmail extraction records').check()
-  await page.getByLabel('I understand Gmail extraction records will be permanently deleted.').check()
+  await page.getByLabel('Delete Gmail receipt records').check()
+  await page.getByLabel('I understand these Gmail receipt records will be permanently deleted.').check()
   await page.getByTestId('gmail-disconnect-submit').click()
-  await expect(page.getByText('Gmail was disconnected and attributable Gmail extraction records were deleted.')).toBeVisible()
+  await expect(page.getByText('Gmail is disconnected and its receipt records were deleted.')).toBeVisible()
   expect(disconnectDeleteExtractions).toBe(true)
 
   await page.getByTestId('delete-account-password').fill('delete-password')

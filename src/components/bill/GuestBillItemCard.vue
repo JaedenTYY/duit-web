@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BillItem } from '@/types'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, formatQuantity } from '@/utils/currency'
 
 defineProps<{
   item: BillItem
@@ -27,7 +27,7 @@ const emit = defineEmits<{
     ><span class="guest-item-info"
       ><strong>{{ item.name }}</strong
       ><small
-        >{{ item.quantity }} × {{ formatCurrency(item.unitPrice, currency)
+        >{{ formatQuantity(item.quantity) }} × {{ formatCurrency(item.unitPrice, currency)
         }}<span v-if="item.claimantCount > 0">
           · Shared by {{ item.claimantCount }}</span
         ></small
@@ -44,10 +44,14 @@ const emit = defineEmits<{
   min-height: 68px;
   padding: 12px 0;
   border: 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--sunken);
   background: transparent;
   color: var(--ink);
   text-align: left;
+  cursor: pointer;
+}
+.guest-item:last-child {
+  border-bottom: 0;
 }
 .guest-item:disabled {
   opacity: 0.5;
@@ -55,11 +59,11 @@ const emit = defineEmits<{
 .guest-check {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: none;
-  border: 1.5px solid #aaa69d;
-  border-radius: 6px;
+  border: 1.5px solid #8a857b;
+  border-radius: 8px;
   color: #fff;
   font-size: 14px;
 }
@@ -75,16 +79,16 @@ const emit = defineEmits<{
   gap: 3px;
 }
 .guest-item-info strong {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 .guest-item-info small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .guest-item b {
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }

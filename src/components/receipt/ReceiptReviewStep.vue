@@ -6,7 +6,7 @@ import type {
   CategorisationResult,
 } from '@/types'
 import type { ConfirmExtractionPayload } from '@/stores/receipt'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, formatQuantity } from '@/utils/currency'
 import { logger } from '@/utils/logger'
 import CategorySuggestion from '../transactions/CategorySuggestion.vue'
 import { useMerchantCategorisation } from '@/composables/useMerchantCategorisation'
@@ -218,7 +218,7 @@ function formatReviewField(field: string) {
       class="rounded-[1.75rem] border border-slate-200 bg-slate-50 p-4"
     >
       <div
-        class="mb-3 flex justify-between px-1 text-[10px] font-black uppercase tracking-widest text-slate-400"
+        class="mb-3 flex justify-between px-1 text-xs font-semibold text-slate-500"
       >
         <span>Item</span>
         <span>Total</span>
@@ -234,7 +234,7 @@ function formatReviewField(field: string) {
               {{ item.name }}
             </p>
             <p class="text-xs font-medium text-slate-500">
-              {{ item.qty }} x {{ formatCurrency(item.unitPrice, currency) }}
+              {{ formatQuantity(item.qty) }} × {{ formatCurrency(item.unitPrice, currency) }}
             </p>
           </div>
           <span

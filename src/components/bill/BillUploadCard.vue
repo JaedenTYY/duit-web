@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import {
   RECEIPT_IMAGE_ACCEPT,
   validateReceiptImageFile,
@@ -56,7 +57,7 @@ function submit() {
         :accept="RECEIPT_IMAGE_ACCEPT"
         class="sr-only"
         @change="selectFile"
-      /><span class="bill-upload-icon" aria-hidden="true">↥</span
+      /><span class="bill-upload-icon"><AppIcon name="camera" /></span
       ><strong>{{
         selectedFile ? selectedFile.name : 'Choose receipt image'
       }}</strong
@@ -67,6 +68,7 @@ function submit() {
     </p>
     <button
       type="submit"
+      class="btn b1"
       :disabled="!selectedFile || uploading || !!validationError"
     >
       {{ uploading ? 'Reading receipt…' : 'Review receipt' }}
@@ -76,8 +78,7 @@ function submit() {
 <style scoped>
 .bill-upload {
   padding: 24px;
-  border: 1px solid var(--rule);
-  border-radius: 16px;
+  border-radius: 20px;
   background: #fff;
 }
 .bill-upload h2 {
@@ -95,10 +96,10 @@ function submit() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 200px;
+  min-height: 180px;
   padding: 20px;
-  border: 1px dashed #b6b1a7;
-  border-radius: 12px;
+  border: 1px dashed #a59f93;
+  border-radius: 16px;
   background: var(--paper);
   cursor: pointer;
   text-align: center;
@@ -110,13 +111,13 @@ function submit() {
 .bill-upload-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
   margin-bottom: 14px;
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--accent-tint);
   color: var(--accent);
-  font-size: 27px;
 }
 .bill-drop strong {
   max-width: 100%;
@@ -129,19 +130,8 @@ function submit() {
   color: var(--muted);
   font-size: 12px;
 }
-.bill-upload button {
-  width: 100%;
-  min-height: 52px;
-  margin-top: 20px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-}
-.bill-upload button:disabled {
-  opacity: 0.45;
+.bill-upload .btn {
+  margin-top: 16px;
 }
 .bill-upload-error {
   color: #a34437 !important;

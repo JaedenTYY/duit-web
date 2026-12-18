@@ -6,6 +6,7 @@ import { useBillStore } from '@/stores/bill'
 import { useAuthStore } from '@/stores/auth'
 import { observeOwnerBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
+import { formatExpiry } from '@/utils/localDateTime'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import EmptyState from '@/components/bill/EmptyState.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
@@ -125,11 +126,10 @@ async function applyPaymentProfile() {
 <template>
   <div>
     <PageHeader
-      eyebrow="Your split"
       :title="currentBill?.merchantName || 'Receipt split'"
       :description="
         currentBill
-          ? `Expires ${new Date(currentBill.expiresAt).toLocaleDateString('en-MY')}`
+          ? formatExpiry(currentBill.expiresAt, new Date(now))
           : 'Review items, share the link, and track payments.'
       "
     />
@@ -165,6 +165,14 @@ async function applyPaymentProfile() {
                 }}</span
               >
             </div>
+            <p v-if="currentBill.unallocatedTotal !== '0.0000'" class="owner-unclaimed">
+              {{ formatCurrency(currentBill.unallocatedTotal, currentBill.currency) }} not claimed yet
+            </p>
+            <p v-if="hasReconciliation" class="owner-adjusted">
+              Receipt adjustment:
+              {{ formatCurrency(currentBill.lineAdjustment, currentBill.currency) }} on items and
+              {{ formatCurrency(currentBill.totalAdjustment, currentBill.currency) }} on the total.
+            </p>
           </section>
           <section class="owner-section owner-people">
             <div class="owner-heading">
@@ -210,52 +218,19 @@ async function applyPaymentProfile() {
           <button
             v-if="isExpired && !isClosed"
             type="button"
+            class="btn b1 owner-renew"
             :disabled="saving"
             @click="billStore.renewGuestLink(currentBill.id)"
           >
             Renew guest link
           </button>
-          <section class="owner-section owner-allocation">
-            <h2 class="section-title tone-saffron">Allocation</h2>
-            <dl>
-              <div>
-                <dt>Not yet assigned</dt>
-                <dd>
-                  {{
-                    formatCurrency(
-                      currentBill.unallocatedTotal,
-                      currentBill.currency
-                    )
-                  }}
-                </dd>
-              </div>
-              <div>
-                <dt>Version</dt>
-                <dd>{{ currentBill.allocationVersion }}</dd>
-              </div>
-            </dl>
-            <p v-if="hasReconciliation">
-              Receipt adjustment:
-              {{
-                formatCurrency(currentBill.lineAdjustment, currentBill.currency)
-              }}
-              on items and
-              {{
-                formatCurrency(
-                  currentBill.totalAdjustment,
-                  currentBill.currency
-                )
-              }}
-              on total.
-            </p>
-          </section>
           <details class="owner-payment">
-            <summary>Payment details</summary>
+            <summary class="disclosure">Payment details</summary>
             <p>
               Duit shows payment details you provide. It does not process
               payments.
             </p>
-            <PaymentQrCard :profile="selectedProfile" /><label
+            <PaymentQrCard v-if="selectedProfile" :profile="selectedProfile" /><label
               for="owner-qr-select"
               >Choose saved payment QR</label
             >
@@ -328,9 +303,8 @@ async function applyPaymentProfile() {
 }
 .owner-summary {
   padding: 24px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #fff;
-  border: 1px solid var(--rule);
   color: var(--ink);
 }
 .owner-summary p {
@@ -354,6 +328,18 @@ async function applyPaymentProfile() {
   color: var(--muted);
   font-size: 13px;
 }
+.owner-summary .owner-unclaimed {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--saffron-tint);
+  color: #6f4700;
+  font-weight: 600;
+}
+.owner-summary .owner-adjusted {
+  margin: 12px 0 0;
+}
 .owner-section {
   margin-top: var(--space-6);
 }
@@ -375,39 +361,24 @@ async function applyPaymentProfile() {
   font-weight: 600;
 }
 .owner-list {
-  border-top: 1px solid var(--rule);
-}
-.owner-allocation dl {
-  margin: 0;
-  border-top: 1px solid var(--rule);
-}
-.owner-allocation dl div {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
-  font-size: 13px;
-}
-.owner-allocation dt,
-.owner-allocation p {
-  color: var(--muted);
-}
-.owner-allocation dd {
-  margin: 0;
-  font-weight: 600;
-}
-.owner-allocation p {
-  font-size: 12px;
-  line-height: 18px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: var(--panel);
 }
 .owner-payment {
-  margin-top: 28px;
-  padding: 16px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  margin-top: var(--space-4);
+  padding: 0 20px;
+  border-radius: 20px;
   background: #fff;
 }
+.owner-payment[open] {
+  padding-bottom: 20px;
+}
 .owner-payment summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
   cursor: pointer;
   font-size: 15px;
   font-weight: 600;
@@ -426,11 +397,11 @@ async function applyPaymentProfile() {
 .owner-payment input:not([type='checkbox']),
 .owner-payment select {
   width: 100%;
-  min-height: 46px;
-  padding: 10px;
-  border: 1px solid var(--rule);
-  border-radius: 9px;
-  background: #fff;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background-color: #fff;
   font-size: 14px;
 }
 .owner-payment-action {
@@ -439,14 +410,17 @@ async function applyPaymentProfile() {
 }
 .owner-payment-action button,
 .owner-payment form button {
-  min-height: 46px;
-  padding: 0 16px;
+  min-height: 48px;
+  padding: 0 20px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 12px;
   background: var(--accent);
   color: #fff;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
+}
+.owner-payment button:disabled {
+  opacity: 0.5;
 }
 .owner-payment form h3 {
   margin: 24px 0 0;
@@ -455,8 +429,15 @@ async function applyPaymentProfile() {
 .owner-payment .owner-checkbox {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
   font-weight: 400;
+}
+.owner-checkbox input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
 }
 .owner-payment form button {
   width: 100%;
@@ -474,7 +455,8 @@ async function applyPaymentProfile() {
   .owner-summary {
     order: 0;
   }
-  .owner-grid :deep(.share-card) {
+  .owner-grid :deep(.share-card),
+  .owner-renew {
     order: 1;
     margin-top: 24px;
   }
@@ -484,19 +466,8 @@ async function applyPaymentProfile() {
   .owner-items {
     order: 3;
   }
-  .owner-allocation {
-    order: 4;
-  }
   .owner-payment {
-    order: 5;
-  }
-}
-
-@media (max-width: 600px) {
-  .owner-summary {
-    margin: 0 -20px;
-    border-radius: 0;
-    padding: 24px 20px;
+    order: 4;
   }
 }
 </style>

@@ -76,7 +76,7 @@ describe('StatementImportView', () => {
     const checkboxes = wrapper.findAll('input[type="checkbox"]')
     expect(checkboxes.some(box => !(box.element as HTMLInputElement).disabled)).toBe(true)
     expect(checkboxes.some(box => (box.element as HTMLInputElement).disabled)).toBe(true)
-    expect(wrapper.text()).toContain('Credit — visible for review, not importable')
+    expect(wrapper.text()).toContain('Money in. Only spending can be added.')
   })
 
   it('allows a foreign debit only after its historical rate is entered', async () => {
@@ -89,7 +89,7 @@ describe('StatementImportView', () => {
     expect((debit.element as HTMLInputElement).disabled).toBe(true)
     await wrapper.get('tbody input[inputmode="decimal"]').setValue('0.1245')
     await debit.setValue(true)
-    await wrapper.findAll('button').find(button => button.text() === 'Import 1 rows')!.trigger('click')
+    await wrapper.findAll('button').find(button => button.text() === 'Import 1 expense')!.trigger('click')
     expect(statementStore.confirmRows).toHaveBeenCalledWith([{rowId: 'debit-1', categoryId: undefined, fxRate: '0.1245'}])
   })
 
@@ -129,7 +129,7 @@ describe('StatementImportView', () => {
       global: { stubs: { PageHeader: true, ErrorBanner: true } },
     })
     const importButton = wrapper.findAll('button')
-      .find((button) => button.text().includes('Import 1 rows'))
+      .find((button) => button.text().includes('Import 1 expense'))
 
     expect(importButton).toBeTruthy()
     await importButton!.trigger('click')

@@ -360,12 +360,19 @@ test('statement import selection imports only supported debit rows', async ({ pa
 
   await expect(page.getByRole('table').getByText('Bank Coffee')).toBeVisible()
   await expect(page.getByRole('table').getByText('Salary credit')).toBeVisible()
-  await expect(page.getByRole('table').getByText(/Credit.*visible for review, not importable/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Import 1 rows' })).toBeEnabled()
-  await page.getByRole('button', { name: 'Import 1 rows' }).click()
+  await expect(page.getByRole('table').getByText('Money in. Only spending can be added.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Import 1 expense' })).toBeEnabled()
+
+  const desktop = page.viewportSize()!
+  await page.setViewportSize({ width: 360, height: 800 })
+  await expect(page.locator('.statement-card')).toHaveCount(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  await page.setViewportSize(desktop)
+
+  await page.getByRole('button', { name: 'Import 1 expense' }).click()
 
   await expect(page.getByText('Import complete')).toBeVisible()
-  await expect(page.getByText('1 transactions imported and 1 rows skipped.')).toBeVisible()
+  await expect(page.getByText('1 added to Activity, 1 skipped.')).toBeVisible()
   expect(confirmPayload).toEqual({
     rows: [{ rowId: 'row-debit', categoryId: 'food', rememberMerchantCategory: false }],
   })
@@ -643,7 +650,7 @@ function statementUpload(status: 'pending' | 'confirmed') {
         sourceRowIndex: 1,
         occurredAt: '2026-08-10T01:00:00Z',
         description: 'Salary credit',
-        merchantName: 'Employer',
+        merchantName: 'Perniagaan Elektronik Sejahtera Payroll Sdn Bhd',
         amount: '1000.0000',
         currency: 'MYR',
         direction: 'credit',

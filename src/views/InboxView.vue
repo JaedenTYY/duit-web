@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import ReceiptUploadModal from '@/components/receipt/ReceiptUploadModal.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const showUpload = ref(false)
@@ -18,23 +19,23 @@ function handleUploadSuccess() {
     />
     <section class="import-group">
       <button type="button" class="import-row" @click="showUpload = true">
-        <span class="import-icon" aria-hidden="true">▣</span
+        <span class="import-icon"><AppIcon name="camera" /></span
         ><span
           ><strong>Scan receipt</strong
           ><small>Add an expense from a photo.</small></span
-        ><b>›</b></button
+        ><b aria-hidden="true">›</b></button
       ><RouterLink to="/statements" class="import-row"
-        ><span class="import-icon" aria-hidden="true">≡</span
+        ><span class="import-icon"><AppIcon name="receipt" /></span
         ><span
           ><strong>Import statement</strong
           ><small>Review eligible expenses from a PDF.</small></span
-        ><b>›</b></RouterLink
+        ><b aria-hidden="true">›</b></RouterLink
       ><RouterLink to="/gmail" class="import-row"
-        ><span class="import-icon" aria-hidden="true">✉</span
+        ><span class="import-icon"><AppIcon name="mail" /></span
         ><span
           ><strong>Gmail eReceipts</strong
           ><small>Review receipt emails before adding them.</small></span
-        ><b>›</b></RouterLink
+        ><b aria-hidden="true">›</b></RouterLink
       >
     </section>
     <p class="import-note">
@@ -54,8 +55,8 @@ function handleUploadSuccess() {
 }
 .import-group {
   padding: 0 16px;
-  border-radius: 16px;
-  background: #fff;
+  border-radius: 20px;
+  background: var(--panel);
 }
 .import-row {
   display: flex;
@@ -65,7 +66,7 @@ function handleUploadSuccess() {
   min-height: 72px;
   padding: 12px 0;
   border: 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--sunken);
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -77,13 +78,13 @@ function handleUploadSuccess() {
 .import-icon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
   flex: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--accent-tint);
   color: var(--accent);
-  font-size: 20px;
 }
 .import-row span:nth-child(2) {
   display: flex;
@@ -92,13 +93,13 @@ function handleUploadSuccess() {
   gap: 4px;
 }
 .import-row strong {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
 }
 .import-row small,
 .import-note {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
 }
 .import-row b {

@@ -172,7 +172,7 @@ onUnmounted(() => {
 
       <section
         ref="card"
-        class="tour-card"
+        class="tour-card glass glass-sheet"
         :style="cardStyle"
       >
         <div class="tour-meta">
@@ -256,9 +256,7 @@ onUnmounted(() => {
   gap: 10px;
   padding: 20px;
   border-radius: 20px;
-  background: var(--panel);
   color: var(--ink);
-  box-shadow: 0 20px 50px -12px rgb(0 0 0 / 0.35);
   animation: tour-pop 220ms ease;
 }
 
@@ -284,7 +282,7 @@ onUnmounted(() => {
   height: 6px;
   border-radius: 999px;
   background: var(--rule);
-  transition: width 200ms ease, background-color 200ms ease;
+  transition: background-color 200ms ease;
 }
 
 .tour-dots li.done {
@@ -292,7 +290,6 @@ onUnmounted(() => {
 }
 
 .tour-dots li.on {
-  width: 18px;
   background: var(--accent);
 }
 

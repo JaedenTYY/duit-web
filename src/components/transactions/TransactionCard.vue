@@ -78,22 +78,7 @@ function avatarStyle(categoryName?: string | null) {
       >
     </span>
     <span class="transaction-amount">
-      <span
-        class="rm"
-        style="
-          font-size: 12px;
-          color: #57534c;
-          font-weight: 500;
-          margin-right: 2px;
-        "
-        >{{ transaction.currency }}</span
-      >
-      {{
-        formatCurrency(transaction.amount, transaction.currency)
-          .split(' ')
-          .slice(1)
-          .join(' ')
-      }}
+      {{ formatCurrency(transaction.amount, transaction.currency) }}
     </span>
   </button>
 </template>
@@ -115,8 +100,17 @@ function avatarStyle(categoryName?: string | null) {
   transition: background-color 120ms ease;
 }
 
-.transaction-record:hover {
-  background: rgba(247, 245, 240, 0.6);
+.transaction-record:last-child {
+  border-bottom: 0;
+}
+
+@media (hover: hover) {
+  .transaction-record:hover {
+    background: var(--row-hover);
+    box-shadow:
+      -8px 0 0 var(--row-hover),
+      8px 0 0 var(--row-hover);
+  }
 }
 
 .transaction-avatar {

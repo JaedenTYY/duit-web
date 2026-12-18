@@ -84,7 +84,7 @@ function openSplit() {
     >
 
     <!-- Desktop Sidebar -->
-    <aside v-if="!hideNav" class="desktop-sidebar">
+    <aside v-if="!hideNav" class="desktop-sidebar glass">
       <RouterLink to="/dashboard" class="wordmark" aria-label="Duit home">
         du<span class="wordmark-i" aria-hidden="true">ı</span>t
       </RouterLink>
@@ -133,7 +133,7 @@ function openSplit() {
     </main>
 
     <!-- Mobile Navigation (5 Slots: Home, Activity, Add, Split, You) -->
-    <nav v-if="!hideNav" class="mobile-navigation" aria-label="Main navigation">
+    <nav v-if="!hideNav" class="mobile-navigation glass" aria-label="Main navigation">
       <RouterLink
         :to="navItems[0].to"
         :class="{ selected: active(navItems[0].to) }"

@@ -72,7 +72,7 @@ function save() {
           {{ current.name }}
         </p>
         <p class="avatar-tag">
-          Saved in this browser. Your avatar does not sync across devices.
+          Saved in this browser only.
         </p>
       </div>
     </section>
@@ -139,7 +139,7 @@ function save() {
 
     <button
       type="button"
-      class="btn avatar-save"
+      class="btn b1 avatar-save"
       @click="save"
     >
       Save avatar
@@ -170,9 +170,8 @@ function save() {
 
 .avatar-head h1 {
   margin: 0;
-  font-family: var(--font-display);
   font-size: 28px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -190,15 +189,14 @@ function save() {
   align-items: center;
   gap: 18px;
   padding: 14px;
-  border-radius: 26px;
+  border-radius: 24px;
   background: var(--panel);
 }
 
 .avatar-name {
   margin: 0;
-  font-family: var(--font-display);
   font-size: 26px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
 }
 
@@ -313,12 +311,15 @@ function save() {
 }
 
 .avatar-save {
-  margin-top: 4px;
-  border-radius: 18px;
-  background: var(--ink-deep);
-  color: var(--paper);
-  font-size: 16px;
-  font-weight: 700;
+  position: sticky;
+  z-index: 20;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 10px 24px -10px rgb(14 90 82 / 60%);
+}
+@media (min-width: 861px) {
+  .avatar-save {
+    bottom: 16px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .swatch,

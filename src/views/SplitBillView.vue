@@ -88,7 +88,7 @@ async function submitSplit() {
   <div>
     <PageHeader
       title="Split a bill"
-      description="One receipt. A clear share for everyone without forcing friends to install an app."
+      description="Scan one receipt and friends pick what they had. They don't need the app."
     />
 
     <div class="split-start-grid">
@@ -119,9 +119,9 @@ async function submitSplit() {
             <label>Name <input v-model.trim="item.name" required maxlength="255" /></label>
             <label>Quantity <input v-model.trim="item.quantity" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
             <label>Unit price <input v-model.trim="item.unitPrice" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-            <button type="button" @click="draft.items.splice(index, 1)">Remove item</button>
+            <button type="button" class="btn b3 review-remove" :aria-label="`Remove item ${index + 1}`" @click="draft.items.splice(index, 1)">Remove</button>
           </fieldset>
-          <button v-if="draft.items.length < 200" type="button" @click="draft.items.push({ name: '', quantity: '1', unitPrice: '' })">
+          <button v-if="draft.items.length < 200" type="button" class="btn b2" @click="draft.items.push({ name: '', quantity: '1', unitPrice: '' })">
             Add item
           </button>
           <label>Subtotal <input v-model.trim="draft.subtotal" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
@@ -131,7 +131,7 @@ async function submitSplit() {
           <button type="submit" class="btn b1" :disabled="saving || draft.items.length === 0">
             Create split
           </button>
-          <button type="button" :disabled="saving" @click="draft = null">Choose another receipt</button>
+          <button type="button" class="btn b3 review-other" :disabled="saving" @click="draft = null">Choose another receipt</button>
         </form>
         <BillUploadCard v-else :uploading="uploading" @upload="uploadReceipt" />
       </section>
@@ -169,8 +169,8 @@ async function submitSplit() {
         </ol>
 
         <p class="split-note">
-          Duit calculates everyone's share but does not process payments.
-          Settlement happens directly through your own bank or eWallet.
+          Duit works out everyone's share but doesn't process payments. Friends
+          pay you directly through a bank or eWallet.
         </p>
       </aside>
     </div>
@@ -178,24 +178,72 @@ async function submitSplit() {
 </template>
 
 <style scoped>
-.review-split,
-.review-split fieldset {
+.review-split {
   display: grid;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: 20px;
+  border-radius: 20px;
+  background: var(--panel);
+}
+.review-split > :not(label),
+.review-split > label:first-of-type {
+  grid-column: 1 / -1;
+}
+.review-split h2 {
+  font-size: 18px;
+}
+.review-split p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.review-split fieldset {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.review-split legend {
+  min-height: 44px;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.review-split fieldset label:first-of-type {
+  grid-column: 1 / -1;
+}
+.review-remove {
+  position: absolute;
+  top: -44px;
+  right: 0;
+}
+.review-other {
+  justify-self: center;
 }
 .review-split label {
   display: grid;
-  gap: 4px;
+  align-content: start;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .review-split input,
 .review-split select {
   width: 100%;
-  padding: 8px;
-  border: 1px solid var(--rule);
-  border-radius: 6px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background-color: var(--panel);
+  font-size: 15px;
+  font-weight: 400;
 }
 
 .split-start-grid {
@@ -207,8 +255,7 @@ async function submitSplit() {
 
 .split-how {
   padding: 24px;
-  border: 1px solid var(--rule);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--panel);
 }
 
@@ -258,13 +305,7 @@ async function submitSplit() {
 }
 
 .split-note {
-  margin-top: 28px;
-  padding: 14px 16px;
-  background: #ffffff;
-  border: 1px solid #e4e0d7;
-  border-radius: 12px;
-  font-size: 12px;
-  line-height: 18px;
+  margin-top: var(--space-4);
 }
 
 @media (max-width: 1079px) {

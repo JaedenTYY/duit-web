@@ -25,7 +25,7 @@ useDialogFocusManagement(dialogRef, { onEscape: () => emit('close') })
       />
       <section
         ref="dialogRef"
-        class="add-sheet"
+        class="add-sheet glass glass-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-sheet-title"

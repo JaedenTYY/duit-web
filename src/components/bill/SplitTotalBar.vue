@@ -18,13 +18,13 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <aside class="split-total">
+  <aside class="split-total glass glass-sheet">
     <div class="split-total-main">
       <span>Your share <small>Includes tax and service</small></span
       ><strong>{{ formatCurrency(total, currency) }}</strong>
     </div>
     <details>
-      <summary>See breakdown</summary>
+      <summary class="disclosure">See breakdown</summary>
       <dl>
         <div>
           <dt>Items</dt>
@@ -43,29 +43,26 @@ const emit = defineEmits<{
     <button
       v-if="actionLabel"
       type="button"
+      class="btn b1"
       :disabled="disabled || loading"
       @click="emit('submit')"
     >
       {{ loading ? 'Saving…' : actionLabel }}
     </button>
-    <p>Duit records your share. Pay through your own bank or wallet.</p>
+    <p>Duit doesn't process payments. Pay through your own bank or wallet.</p>
   </aside>
 </template>
 <style scoped>
 .split-total {
   position: fixed;
   z-index: 30;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  max-width: 620px;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  max-width: 596px;
   margin: auto;
-  padding: 15px 20px calc(15px + env(safe-area-inset-bottom));
-  border: 1px solid var(--rule);
-  border-bottom: 0;
-  border-radius: 16px 16px 0 0;
-  background: #fff;
-  box-shadow: 0 -8px 30px rgb(28 27 25 / 8%);
+  padding: 16px;
+  border-radius: 28px;
 }
 .split-total-main {
   display: flex;
@@ -81,7 +78,7 @@ const emit = defineEmits<{
   display: block;
   margin-top: 3px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 .split-total-main strong {
@@ -90,15 +87,18 @@ const emit = defineEmits<{
   font-variant-numeric: tabular-nums;
 }
 .split-total details {
-  margin: 8px 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .split-total summary {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-height: 44px;
   cursor: pointer;
 }
 .split-total dl {
-  margin: 7px 0;
+  margin: 0 0 12px;
 }
 .split-total dl div {
   display: flex;
@@ -109,22 +109,12 @@ const emit = defineEmits<{
   margin: 0;
 }
 .split-total button {
-  width: 100%;
-  min-height: 48px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-}
-.split-total button:disabled {
-  opacity: 0.5;
+  border-radius: 16px;
 }
 .split-total p {
   margin: 7px 0 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 </style>

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useBillStore } from '@/stores/bill'
 import { formatCurrency } from '@/utils/currency'
+import { formatExpiry } from '@/utils/localDateTime'
 import EmptyState from '@/components/bill/EmptyState.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import GuestBillItemCard from '@/components/bill/GuestBillItemCard.vue'
@@ -142,12 +143,7 @@ async function saveSelection() {
                 currentGuestBill.currency
               )
             }}
-            total · Expires
-            {{
-              new Date(currentGuestBill.expiresAt).toLocaleDateString('en-MY', {
-                dateStyle: 'medium',
-              })
-            }}
+            total · {{ formatExpiry(currentGuestBill.expiresAt) }}
           </p>
         </div>
       </header>
@@ -236,18 +232,13 @@ async function saveSelection() {
               "
             />
             <p
-              v-if="unallocatedTotal !== '0.00'"
+              v-if="!/^0(\.0+)?$/.test(unallocatedTotal)"
               style="margin-top: 8px; color: #57534c; font-size: 13px"
             >
-              Unassigned on this bill:
               {{ formatCurrency(unallocatedTotal, currentGuestBill.currency) }}
+              on this bill is not claimed yet
             </p>
           </div>
-
-          <p class="guest-compliance-note">
-            Duit calculates your share but does not process payment. Payment
-            happens directly through your own bank or wallet.
-          </p>
 
           <SplitTotalBar
             :currency="currentGuestBill.currency"
@@ -274,15 +265,14 @@ async function saveSelection() {
 
 <style scoped>
 .guest-page {
-  min-height: 100dvh;
-  background: var(--paper);
+  min-height: 100svh;
   color: var(--ink);
 }
 
 .guest-wrap {
   max-width: 620px;
   margin: auto;
-  padding: 24px 20px 160px;
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(230px + env(safe-area-inset-bottom, 0px));
 }
 
 .guest-nav-bar {
@@ -329,8 +319,7 @@ async function saveSelection() {
 
 .guest-join-card {
   padding: 28px 24px;
-  border: 1px solid #e4e0d7;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #ffffff;
   display: flex;
   flex-direction: column;
@@ -355,11 +344,10 @@ async function saveSelection() {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid #d6d1c6;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #ffffff;
   color: #1c1b19;
   font-size: 15px;
-  outline: none;
   box-sizing: border-box;
 }
 
@@ -391,22 +379,11 @@ async function saveSelection() {
 
 .guest-items-group {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 0 16px;
-  border: 1px solid #e4e0d7;
 }
 
 .guest-payment-box {
   margin-top: 8px;
-}
-
-.guest-compliance-note {
-  margin: 8px 0 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #efece5;
-  color: #57534c;
-  font-size: 12px;
-  line-height: 17px;
 }
 </style>

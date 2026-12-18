@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateOnlyToLocalDateTimeInput, instantToLocalDateTimeInput, localDateTimeInputToInstant } from './localDateTime'
+import { dateOnlyToLocalDateTimeInput, formatExpiry, instantToLocalDateTimeInput, localDateTimeInputToInstant } from './localDateTime'
 
 describe('Malaysia local datetime conversion', () => {
   it('round trips Malaysian midnight across its UTC date boundary', () => {
@@ -20,5 +20,18 @@ describe('Malaysia local datetime conversion', () => {
 
   it('represents a receipt calendar date at local noon without UTC parsing', () => {
     expect(dateOnlyToLocalDateTimeInput('2026-07-25')).toBe('2026-07-25T12:00')
+  })
+})
+
+describe('expiry wording', () => {
+  const now = new Date(2026, 11, 18, 22, 0)
+  it.each([
+    [new Date(2026, 11, 18, 23, 0), 'Expires today · 18 Dec 2026'],
+    [new Date(2026, 11, 19, 1, 0), 'Expires tomorrow · 19 Dec 2026'],
+    [new Date(2026, 11, 21, 1, 0), 'Expires in 3 days · 21 Dec 2026'],
+    [new Date(2027, 5, 1, 1, 0), 'Expires 1 Jun 2027'],
+    [new Date(2026, 11, 18, 21, 0), 'Expired 18 Dec 2026'],
+  ])('describes %s', (expires, wording) => {
+    expect(formatExpiry(expires.toISOString(), now)).toBe(wording)
   })
 })

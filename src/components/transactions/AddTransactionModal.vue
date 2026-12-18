@@ -234,7 +234,7 @@ function requestClose() {
       aria-modal="true"
       aria-labelledby="transaction-dialog-title"
       tabindex="-1"
-      class="transaction-sheet"
+      class="transaction-sheet glass glass-sheet"
     >
       <div class="add-sheet-handle" />
       <header class="transaction-sheet-head">
@@ -388,7 +388,9 @@ function requestClose() {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(28 27 25 / 45%);
+  background: rgb(28 27 25 / 42%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 .transaction-sheet {
   width: 100%;
@@ -396,8 +398,7 @@ function requestClose() {
   max-height: 92dvh;
   overflow: auto;
   padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
-  border-radius: 22px 22px 0 0;
-  background: #fff;
+  border-radius: 28px 28px 0 0;
 }
 .transaction-sheet-head {
   display: flex;
@@ -445,13 +446,10 @@ function requestClose() {
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid #d2cec5;
-  border-radius: 9px;
+  border-radius: 12px;
   background: #fff;
   color: var(--ink);
   font-size: 15px;
-}
-.transaction-fields input::placeholder {
-  color: #8d8880;
 }
 .transaction-amount-grid {
   display: grid;
@@ -501,13 +499,13 @@ function requestClose() {
   margin: 20px -20px -20px;
   padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--rule);
-  background: #fff;
+  background: rgb(255 255 255 / 94%);
 }
 .transaction-save button {
   width: 100%;
-  min-height: 50px;
+  min-height: 52px;
   border: 0;
-  border-radius: 9px;
+  border-radius: 12px;
   background: var(--accent);
   color: #fff;
   font-size: 14px;
@@ -521,7 +519,7 @@ function requestClose() {
     align-items: center;
   }
   .transaction-sheet {
-    border-radius: 16px;
+    border-radius: 24px;
     max-height: 88dvh;
   }
 }
