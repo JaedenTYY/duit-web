@@ -126,6 +126,9 @@ export const useGmailStore = defineStore('gmail', () => {
       })
       if (!isCurrentUserScope(scope)) return false
       extractions.value = extractions.value.filter((item) => item.id !== extractionId)
+      // The expense just saved may match another email still waiting, so take the server's fresh hints.
+      // A failed refresh only leaves those hints out; the confirm itself succeeded.
+      await fetchExtractions().catch(() => undefined)
       return true
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return false

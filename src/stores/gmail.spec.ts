@@ -87,13 +87,25 @@ describe('gmail store generated contract behavior', () => {
     const first = generatedExtraction({ id: 'email-1', status: 'pending' })
     const second = generatedExtraction({ id: 'email-2', status: 'pending' })
     vi.mocked(status).mockResolvedValue({ data: generatedStatus({ connected: true }), meta: meta() })
-    vi.mocked(extractions).mockResolvedValue({ data: [first, second], meta: meta() })
+    const hint = {
+      transactionId: 'txn-1',
+      merchantName: 'Grab',
+      amount: '23.5000',
+      currency: 'MYR',
+      occurredAt: '2026-12-10T12:00:00Z',
+      source: 'gmail',
+    }
+    vi.mocked(extractions)
+      .mockResolvedValueOnce({ data: [first, second], meta: meta() })
+      .mockResolvedValueOnce({ data: [{ ...second, possibleDuplicate: hint }], meta: meta() })
     vi.mocked(confirm1).mockResolvedValue({ data: { ...first, status: 'confirmed' }, meta: meta() })
     vi.mocked(skip).mockResolvedValue({ data: { ...second, status: 'skipped' }, meta: meta() })
     const store = useGmailStore()
     await store.initialise()
 
     await store.confirm(first.id, 'category-1')
+    // Confirming reloads the list, so the other email now shows it may be the same purchase.
+    expect(store.extractions.map((item) => item.possibleDuplicate?.transactionId)).toEqual(['txn-1'])
     await store.skip(second.id)
 
     expect(confirm1).toHaveBeenCalledWith(first.id, {

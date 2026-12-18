@@ -43,6 +43,22 @@ function money(extraction: EmailExtraction) {
   return formatCurrency(extraction.amount, extraction.currency)
 }
 
+const sourceNames: Record<string, string> = {
+  receipt: 'a receipt photo',
+  statement: 'a bank statement',
+  gmail: 'another email',
+  manual: 'added by you',
+  import: 'an import',
+}
+
+function duplicateNote(extraction: EmailExtraction) {
+  const match = extraction.possibleDuplicate
+  if (!match) return ''
+  const name = match.merchantName ? `${match.merchantName}, ` : ''
+  const from = sourceNames[match.source] ?? match.source
+  return `${name}${formatCurrency(match.amount, match.currency)} on ${formatDate(match.occurredAt)}, from ${from}.`
+}
+
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })
 }
@@ -200,6 +216,18 @@ async function confirmExtraction(extraction: EmailExtraction) {
             <p class="gmail-meta">
               From {{ extraction.sender }}
             </p>
+
+            <div
+              v-if="extraction.possibleDuplicate"
+              class="gmail-duplicate"
+              role="note"
+            >
+              <AppIcon name="alert" />
+              <p>
+                <b>You may already have this one.</b>
+                {{ duplicateNote(extraction) }} Skip it if it's the same purchase.
+              </p>
+            </div>
 
             <label class="gmail-field">
               Category
@@ -359,6 +387,28 @@ async function confirmExtraction(extraction: EmailExtraction) {
   margin: 0;
   font-size: 17px;
   font-weight: 600;
+}
+.gmail-duplicate {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--space-4);
+  padding: 12px 14px;
+  border-radius: var(--radius-field);
+  background: var(--saffron-tint);
+  font-size: 14px;
+  line-height: 20px;
+}
+.gmail-duplicate svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.gmail-duplicate p {
+  margin: 0;
+}
+.gmail-duplicate b {
+  display: block;
 }
 .gmail-field {
   display: grid;

@@ -1261,6 +1261,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "possibleDuplicate" : {
+            "$ref" : "#/components/schemas/PossibleDuplicateResponse"
+          },
           "receivedAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -1959,6 +1962,32 @@
           }
         },
         "required" : [ "service", "status", "timestamp" ],
+        "type" : "object"
+      },
+      "PossibleDuplicateResponse" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "merchantName" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "currency", "occurredAt", "source", "transactionId" ],
         "type" : "object"
       },
       "PreferencesResponse" : {

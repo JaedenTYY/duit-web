@@ -27,6 +27,7 @@ export type AppIconName =
   | 'trend'
   | 'transfer'
   | 'tag'
+  | 'alert'
 
 withDefaults(
   defineProps<{
@@ -230,6 +231,10 @@ withDefaults(
     <g v-else-if="name === 'tag'" stroke-linejoin="round">
       <path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8-8-8z" />
       <circle cx="8.5" cy="8.5" r="1" />
+    </g>
+    <g v-else-if="name === 'alert'" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4M12 17h.01" />
     </g>
   </svg>
 </template>

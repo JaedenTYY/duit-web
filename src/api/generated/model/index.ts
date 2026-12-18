@@ -131,6 +131,7 @@ export * from './merchantResponse.ts';
 export * from './monthlySummaryResponse.ts';
 export * from './paymentQrProfileResponse.ts';
 export * from './pingResponse.ts';
+export * from './possibleDuplicateResponse.ts';
 export * from './preferencesResponse.ts';
 export * from './privacyExportRequest.ts';
 export * from './receiptExtractionResponse.ts';
