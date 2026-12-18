@@ -8,6 +8,7 @@ import {
 import type { PaymentQrProfileResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import type { QRCode } from 'jsqr'
+import { captureUserScopeEpoch, isCurrentUserScope, registerUserScopedCacheResetter } from '@/stores/resetUserScopedState'
 
 // The API refuses pictures longer than 200,000 characters; stay well under it.
 const MAX_DATA_URL_LENGTH = 190_000
@@ -65,8 +66,16 @@ export async function qrPictureToDataUrl(file: File): Promise<string> {
   throw new Error('That QR picture is too large. Try a plain screenshot of the QR.')
 }
 
+// The last list loaded, so reopening Profile or Friends shows the QR at once instead of the empty
+// state for a moment while the page fades in. Cleared on sign-out and account switch.
+let lastProfiles: PaymentQrProfileResponse[] | null = null
+registerUserScopedCacheResetter(() => {
+  lastProfiles = null
+})
+
 export function useMyPaymentQr() {
-  const profiles = ref<PaymentQrProfileResponse[]>([])
+  const profiles = ref<PaymentQrProfileResponse[]>(lastProfiles ?? [])
+  const loaded = ref(lastProfiles !== null)
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
@@ -77,12 +86,16 @@ export function useMyPaymentQr() {
 
   async function load() {
     loading.value = true
+    const epoch = captureUserScopeEpoch()
     try {
-      profiles.value = (await listProfiles()).data
+      const data = (await listProfiles()).data
+      if (!isCurrentUserScope(epoch)) return
+      profiles.value = lastProfiles = data
     } catch (failure) {
       error.value = apiFailureMessage(extractApiFailure(failure), 'Could not load your payment QR')
     } finally {
       loading.value = false
+      loaded.value = true
     }
   }
 
@@ -129,5 +142,5 @@ export function useMyPaymentQr() {
     }
   }
 
-  return { profile, loading, saving, error, load, crop, save, remove }
+  return { profile, loaded, loading, saving, error, load, crop, save, remove }
 }

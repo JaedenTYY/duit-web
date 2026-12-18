@@ -243,8 +243,8 @@ function toggleOpen() {
 
         <template v-if="isOwner">
           <QRShareCard v-if="isOpen" :share-url="shareUrl" />
-          <button type="button" class="btn b3 group-toggle" :disabled="busy" @click="toggleOpen">
-            {{ isOpen ? 'Close group (freezes claims)' : 'Reopen group' }}
+          <button type="button" class="btn b2" :disabled="busy" @click="toggleOpen">
+            {{ isOpen ? 'Close Group' : 'Reopen Group' }}
           </button>
         </template>
       </div>
@@ -322,9 +322,6 @@ main {
   justify-self: start;
   height: 40px;
   font-size: 14px;
-}
-.group-toggle {
-  justify-self: center;
 }
 .group-list {
   display: grid;

@@ -119,12 +119,12 @@ async function handleLogout() {
             :name="paymentQr.profile.value.displayName"
             :provider="paymentQr.profile.value.provider"
           />
-          <div v-else class="you-qr-empty">
+          <div v-else-if="paymentQr.loaded.value" class="you-qr-empty">
             <span class="you-qr-icon"><AppIcon name="qr" /></span>
             <b>Add your payment QR</b>
             <p>Upload the QR from your bank or eWallet app. Friends scan it to pay you back.</p>
           </div>
-          <div v-if="!pendingQr" class="you-qr-actions">
+          <div v-if="!pendingQr && paymentQr.loaded.value" class="you-qr-actions">
             <label class="pill-btn you-qr-upload" :class="{ busy: reading || paymentQr.saving.value }">
               <input
                 type="file"

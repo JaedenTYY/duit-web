@@ -1,7 +1,18 @@
+<script lang="ts">
+import type { SplitGroupSummaryResponse } from '@/api/generated/model'
+import { captureUserScopeEpoch, isCurrentUserScope, registerUserScopedCacheResetter } from '@/stores/resetUserScopedState'
+
+// The last list loaded, so coming back to Friends shows the groups at once instead of flashing
+// "No groups yet" while the page fades in. The server list still replaces it on every visit.
+let lastGroups: SplitGroupSummaryResponse[] | null = null
+registerUserScopedCacheResetter(() => {
+  lastGroups = null
+})
+</script>
+
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { listSplitGroups } from '@/api/generated/split-group-controller/split-group-controller'
-import type { SplitGroupSummaryResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -9,7 +20,8 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 import PaymentQrFrame from '@/components/bill/PaymentQrFrame.vue'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 
-const groups = ref<SplitGroupSummaryResponse[]>([])
+const groups = ref<SplitGroupSummaryResponse[]>(lastGroups ?? [])
+const loaded = ref(lastGroups !== null)
 const error = ref<string | null>(null)
 const showQr = ref(false)
 const inviteNote = ref('')
@@ -37,10 +49,15 @@ async function invite() {
 }
 
 onMounted(async () => {
+  const epoch = captureUserScopeEpoch()
   try {
-    groups.value = (await listSplitGroups()).data
+    const data = (await listSplitGroups()).data
+    if (!isCurrentUserScope(epoch)) return
+    groups.value = lastGroups = data
   } catch (failure) {
     error.value = apiFailureMessage(extractApiFailure(failure), 'Could not load your groups')
+  } finally {
+    loaded.value = true
   }
 })
 </script>
@@ -79,7 +96,7 @@ onMounted(async () => {
             </RouterLink>
           </li>
         </ul>
-        <div v-else class="friends-card friends-empty">
+        <div v-else-if="loaded" class="friends-card friends-empty">
           <span class="friends-empty-icon"><AppIcon name="users" /></span>
           <b>No groups yet</b>
           <p>Create a group to track shared expenses.</p>
