@@ -135,7 +135,7 @@ const importLabel = computed(() => {
 <template>
   <div class="statement-page">
     <PageHeader
-      title="Bank statements"
+      title="Bank Statements"
       description="Upload a PDF statement, then choose which expenses to add."
     />
 
@@ -144,7 +144,7 @@ const importLabel = computed(() => {
 
     <section v-if="!store.upload" class="card statement-start">
       <span class="statement-icon"><AppIcon name="receipt" /></span>
-      <h2>Choose a PDF statement</h2>
+      <h2>Choose a PDF Statement</h2>
       <p>Up to 10 MB. Duit reads the transactions, then discards the statement's text.</p>
       <p v-if="fileValidationError" role="alert" class="statement-invalid">{{ fileValidationError }}</p>
       <input
@@ -162,7 +162,7 @@ const importLabel = computed(() => {
 
     <template v-else>
       <section v-if="store.result" class="statement-done" role="status">
-        <h2>Import complete</h2>
+        <h2>Import Complete</h2>
         <p>
           {{ store.result.importedCount }} added to Activity,
           {{ store.result.skippedCount }} skipped.

@@ -126,7 +126,7 @@ async function applyPaymentProfile() {
 <template>
   <div>
     <PageHeader
-      :title="currentBill?.merchantName || 'Receipt split'"
+      :title="currentBill?.merchantName || 'Receipt Split'"
       :description="
         currentBill
           ? formatExpiry(currentBill.expiresAt, new Date(now))
@@ -202,7 +202,7 @@ async function applyPaymentProfile() {
             </div>
           </section>
           <section class="owner-section owner-items">
-            <h2 class="section-title">Receipt items</h2>
+            <h2 class="section-title">Receipt Items</h2>
             <div class="owner-list">
               <BillItemCard
                 v-for="item in currentBill.items"
@@ -253,7 +253,7 @@ async function applyPaymentProfile() {
               </button>
             </div>
             <form @submit.prevent="savePaymentProfile">
-              <h3>Add your payment details</h3>
+              <h3>Add Your Payment Details</h3>
               <label for="owner-qr-name">Display name</label
               ><input
                 id="owner-qr-name"

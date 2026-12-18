@@ -199,7 +199,7 @@ async function finish() {
             ref="heading"
             tabindex="-1"
           >
-            Here’s your Duit plan
+            Here’s Your Duit Plan
           </h1>
           <p class="welcome-sub">
             {{ plan.length ? 'These suggestions are based on your answers.' : 'You can answer these questions later in Settings.' }}

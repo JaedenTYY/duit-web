@@ -72,7 +72,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
 <template>
   <div class="gmail-page">
     <PageHeader
-      title="Gmail receipts"
+      title="Gmail Receipts"
       description="Find receipt emails and check each one before it becomes an expense."
     />
 
@@ -99,7 +99,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           aria-hidden="true"
         ><AppIcon name="mail" /></span>
         <div class="gmail-connection-text">
-          <h2>{{ store.status?.connected ? 'Gmail connected' : 'Connect Gmail' }}</h2>
+          <h2>{{ store.status?.connected ? 'Gmail Connected' : 'Connect Gmail' }}</h2>
           <p
             v-if="store.status?.providerEmail"
             class="gmail-account"
@@ -164,7 +164,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           id="gmail-review-title"
           class="section-title tone-saffron"
         >
-          To review
+          To Review
           <span
             v-if="store.extractions.length"
             class="gmail-count num"

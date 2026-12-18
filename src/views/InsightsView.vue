@@ -74,7 +74,7 @@ watch(() => route.hash, focusAlerts)
       <div>
         <section class="insight-section">
           <div class="insight-heading">
-            <h2 class="section-title tone-plum">Your week in review</h2>
+            <h2 class="section-title tone-plum">Your Week in Review</h2>
             <button
               v-if="insightStore.generating || insightStore.insights.length"
               type="button"
@@ -164,7 +164,7 @@ watch(() => route.hash, focusAlerts)
           tabindex="-1"
           class="insight-section scroll-mt-6"
         >
-          <h2 class="section-title tone-saffron">Unusual for you</h2>
+          <h2 class="section-title tone-saffron">Unusual for You</h2>
           <p class="section-lede">
             Duit alerts you when an amount differs significantly from your usual
             patterns. You always decide what's right.
@@ -176,7 +176,7 @@ watch(() => route.hash, focusAlerts)
       <!-- Right Column: Monthly Category Summary -->
       <div>
         <section class="insight-section">
-          <h2 class="section-title">By category</h2>
+          <h2 class="section-title">By Category</h2>
           <p class="section-lede">
             Where your spending went this month.
           </p>

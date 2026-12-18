@@ -14,7 +14,7 @@ function handleUploadSuccess() {
 <template>
   <div class="import-page">
     <PageHeader
-      title="Import spending"
+      title="Import Spending"
       description="Bring spending into Duit and check the details before saving."
     />
     <section class="import-group">

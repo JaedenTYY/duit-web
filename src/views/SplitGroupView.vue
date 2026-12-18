@@ -16,6 +16,7 @@ import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,6 +34,12 @@ const memberKey = (token: string) => `duit_group_member_${token}`
 const memberToken = ref<string | null>(null)
 
 const isOwner = computed(() => ownerGroupId.value !== null)
+const meta = computed(() => {
+  if (!group.value) return ''
+  const people = count(group.value.members.length, 'person', 'people')
+  const receipts = count(group.value.bills.length, 'receipt', 'receipts')
+  return `${people} · ${receipts}${group.value.status === 'closed' ? ' · Closed' : ''}`
+})
 const isOpen = computed(() => group.value?.status === 'open')
 const needsJoin = computed(() => !isOwner.value && group.value !== null && !memberToken.value)
 const shareUrl = computed(() =>
@@ -133,14 +140,15 @@ function toggleOpen() {
 
 <template>
   <main :class="isOwner ? 'group-owner' : 'group-guest'">
-    <header class="group-head">
-      <span class="group-kicker">{{ isOwner ? 'Group tab' : 'You were invited to a group tab' }}</span>
-      <h1 class="group-title">{{ group?.name ?? 'Group tab' }}</h1>
-      <p v-if="group" class="group-meta">
-        {{ count(group.members.length, 'person', 'people') }} · {{ count(group.bills.length, 'receipt', 'receipts') }}
-        <template v-if="!isOpen"> · closed</template>
-      </p>
-    </header>
+    <PageHeader
+      :eyebrow="isOwner ? 'Group Tab' : 'You were invited'"
+      :title="group?.name ?? 'Group Tab'"
+      :description="group ? meta : undefined"
+    >
+      <template v-if="isOwner && isOpen && group" #actions>
+        <button type="button" class="btn b1 group-add" @click="addReceipt">Add receipt</button>
+      </template>
+    </PageHeader>
 
     <ErrorBanner :message="error" />
 
@@ -162,83 +170,84 @@ function toggleOpen() {
       </button>
     </form>
 
-    <template v-if="group">
-      <section class="group-card" aria-labelledby="settle-title">
-        <h2 id="settle-title">Settle up</h2>
-        <ul v-if="group.transfers.length" class="group-transfers">
-          <li v-for="transfer in group.transfers" :key="`${transfer.fromMemberId}-${transfer.toMemberId}`">
-            <span>
-              <b>{{ names.get(transfer.fromMemberId) }}</b> pays <b>{{ names.get(transfer.toMemberId) }}</b>
-            </span>
-            <b>{{ money(transfer.amount) }}</b>
-          </li>
-        </ul>
-        <p v-else>Everyone is even so far.</p>
-        <p v-if="hasUnclaimed" class="group-warning">
-          {{ money(group.unclaimedTotal) }} isn't claimed by anyone yet, so it isn't counted.
-        </p>
-      </section>
+    <div v-if="group" class="group-layout">
+      <div class="group-column">
+        <section class="group-card" aria-labelledby="settle-title">
+          <h2 id="settle-title" class="section-title">Settle Up</h2>
+          <ul v-if="group.transfers.length" class="group-list">
+            <li v-for="transfer in group.transfers" :key="`${transfer.fromMemberId}-${transfer.toMemberId}`" class="group-row">
+              <span>
+                <b>{{ names.get(transfer.fromMemberId) }}</b> pays <b>{{ names.get(transfer.toMemberId) }}</b>
+              </span>
+              <b class="num">{{ money(transfer.amount) }}</b>
+            </li>
+          </ul>
+          <p v-else>Everyone is even so far.</p>
+          <p v-if="hasUnclaimed" class="group-warning">
+            {{ money(group.unclaimedTotal) }} isn't claimed by anyone yet, so it isn't counted.
+          </p>
+        </section>
 
-      <section class="group-card" aria-labelledby="receipts-title">
-        <div class="group-row">
-          <h2 id="receipts-title">Receipts</h2>
-          <button v-if="isOwner && isOpen" type="button" class="btn b1" @click="addReceipt">Add receipt</button>
-        </div>
-        <p v-if="!group.bills.length">No receipts yet.</p>
-        <ul class="group-bills">
-          <li v-for="bill in group.bills" :key="bill.billId" class="group-bill">
-            <div class="group-row">
-              <b>{{ bill.merchantName || 'Receipt' }}</b>
-              <b>{{ money(bill.totalAmount) }}</b>
-            </div>
-            <div class="group-row group-bill-meta">
-              <label v-if="isOwner" class="group-payer">
-                Paid by
-                <select
-                  :value="bill.paidByMemberId ?? ownerMemberId"
-                  :disabled="busy || !isOpen"
-                  @change="setPayer(bill, ($event.target as HTMLSelectElement).value)"
-                >
-                  <option v-for="member in group.members" :key="member.id" :value="member.id">
-                    {{ member.displayName }}
-                  </option>
-                </select>
-              </label>
-              <span v-else>Paid by {{ names.get(bill.paidByMemberId ?? '') }}</span>
-              <span>{{ money(bill.claimedTotal) }} claimed</span>
-            </div>
-            <button
-              v-if="bill.viewerParticipantToken && isOpen"
-              type="button"
-              class="btn b2"
-              @click="pickItems(bill)"
-            >
-              Pick my items
-            </button>
-          </li>
-        </ul>
-      </section>
+        <section class="group-card" aria-labelledby="receipts-title">
+          <h2 id="receipts-title" class="section-title tone-plum">Receipts</h2>
+          <p v-if="!group.bills.length">No receipts yet.</p>
+          <ul class="group-list">
+            <li v-for="bill in group.bills" :key="bill.billId" class="group-bill">
+              <div class="group-row">
+                <b>{{ bill.merchantName || 'Receipt' }}</b>
+                <b class="num">{{ money(bill.totalAmount) }}</b>
+              </div>
+              <div class="group-row group-sub">
+                <label v-if="isOwner" class="group-payer">
+                  Paid by
+                  <select
+                    :value="bill.paidByMemberId ?? ownerMemberId"
+                    :disabled="busy || !isOpen"
+                    @change="setPayer(bill, ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option v-for="member in group.members" :key="member.id" :value="member.id">
+                      {{ member.displayName }}
+                    </option>
+                  </select>
+                </label>
+                <span v-else>Paid by {{ names.get(bill.paidByMemberId ?? '') }}</span>
+                <span>{{ money(bill.claimedTotal) }} claimed</span>
+              </div>
+              <button
+                v-if="bill.viewerParticipantToken && isOpen"
+                type="button"
+                class="btn b2 group-pick"
+                @click="pickItems(bill)"
+              >
+                Pick my items
+              </button>
+            </li>
+          </ul>
+        </section>
+      </div>
 
-      <section class="group-card" aria-labelledby="people-title">
-        <h2 id="people-title">People</h2>
-        <ul class="group-people">
-          <li v-for="balance in group.balances" :key="balance.memberId" class="group-row">
-            <span>
-              {{ names.get(balance.memberId) }}
-              <small v-if="balance.memberId === viewer?.id">(you)</small>
-            </span>
-            <span>paid {{ money(balance.paid) }} · had {{ money(balance.owed) }}</span>
-          </li>
-        </ul>
-      </section>
+      <div class="group-column">
+        <section class="group-card" aria-labelledby="people-title">
+          <h2 id="people-title" class="section-title tone-saffron">People</h2>
+          <ul class="group-list">
+            <li v-for="balance in group.balances" :key="balance.memberId" class="group-row">
+              <span>
+                {{ names.get(balance.memberId) }}
+                <small v-if="balance.memberId === viewer?.id">(you)</small>
+              </span>
+              <span class="group-sub">paid {{ money(balance.paid) }} · had {{ money(balance.owed) }}</span>
+            </li>
+          </ul>
+        </section>
 
-      <template v-if="isOwner">
-        <QRShareCard v-if="isOpen" :share-url="shareUrl" />
-        <button type="button" class="btn b3" :disabled="busy" @click="toggleOpen">
-          {{ isOpen ? 'Close group (freezes claims)' : 'Reopen group' }}
-        </button>
-      </template>
-    </template>
+        <template v-if="isOwner">
+          <QRShareCard v-if="isOpen" :share-url="shareUrl" />
+          <button type="button" class="btn b3 group-toggle" :disabled="busy" @click="toggleOpen">
+            {{ isOpen ? 'Close group (freezes claims)' : 'Reopen group' }}
+          </button>
+        </template>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -252,31 +261,31 @@ main {
   display: grid;
   gap: 16px;
 }
-.group-head {
+.group-layout {
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  align-items: start;
+  gap: 24px;
 }
-.group-kicker,
-.group-meta {
-  color: var(--muted);
-  font-size: 13px;
+.group-guest .group-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
-.group-title {
-  font-size: 28px;
-  line-height: 34px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+.group-column {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
 }
 .group-card {
   display: grid;
   gap: 12px;
-  padding: 20px 16px;
-  border-radius: 16px;
+  padding: 24px;
+  border-radius: 20px;
   background: var(--panel);
 }
 .group-card h2 {
-  font-size: 18px;
-  font-weight: 600;
+  margin: 0;
+  font-size: 19px;
 }
 .group-card p {
   margin: 0;
@@ -294,37 +303,43 @@ main {
 }
 .group-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
 }
-.group-row .btn {
-  flex: none;
+.group-add,
+.group-pick {
   width: auto;
+  padding: 0 18px;
 }
-.group-transfers,
-.group-bills,
-.group-people {
+.group-pick {
+  justify-self: start;
+  height: 40px;
+  font-size: 14px;
+}
+.group-toggle {
+  justify-self: center;
+}
+.group-list {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   padding: 0;
   margin: 0;
   list-style: none;
 }
-.group-transfers li {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
 .group-bill {
   display: grid;
   gap: 8px;
-  padding: 12px 0;
+  padding-top: 12px;
   border-top: 1px solid var(--rule);
 }
-.group-bill-meta,
-.group-people span:last-child {
+.group-bill:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.group-sub {
   color: var(--muted);
   font-size: 13px;
   flex-wrap: wrap;
@@ -337,6 +352,16 @@ main {
   background: #ffffff;
 }
 .group-warning {
-  color: var(--saffron) !important;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fbf1dc;
+  color: #7a5413 !important;
+  font-size: 13px !important;
+}
+@media (max-width: 899px) {
+  .group-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
 }
 </style>

@@ -134,7 +134,7 @@ async function saveSelection() {
         <div v-if="currentGuestBill" class="guest-bill-intro">
           <span class="guest-kicker">You were invited to split</span>
           <h1 class="guest-title">
-            {{ currentGuestBill.merchantName || 'Shared bill' }}
+            {{ currentGuestBill.merchantName || 'Shared Bill' }}
           </h1>
           <p class="guest-meta">
             {{

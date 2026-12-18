@@ -55,7 +55,7 @@ function save() {
           aria-hidden="true"
         ><path d="M15 6l-6 6 6 6" /></svg>
       </RouterLink>
-      <h1>Your avatar</h1>
+      <h1>Your Avatar</h1>
     </header>
 
     <section

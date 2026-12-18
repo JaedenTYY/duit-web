@@ -54,7 +54,7 @@ async function handleLogout() {
 
     <div class="you-grid">
       <section class="you-section">
-        <h2 class="section-title">Money tools</h2>
+        <h2 class="section-title">Money Tools</h2>
         <div class="grp">
           <RouterLink to="/insights" class="row">
             <span class="av"><AppIcon name="insights" /></span>
@@ -92,7 +92,7 @@ async function handleLogout() {
       </section>
 
       <section class="you-section">
-        <h2 class="section-title tone-plum">Account & preferences</h2>
+        <h2 class="section-title tone-plum">Account & Preferences</h2>
         <div class="grp">
           <div class="row" style="cursor: default">
             <div class="rt">

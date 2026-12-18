@@ -16,6 +16,7 @@ import { formatCurrency } from '@/utils/currency'
 import BillUploadCard from '@/components/bill/BillUploadCard.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -95,20 +96,17 @@ async function submitSplit() {
 <template>
   <div>
     <PageHeader
-      :title="groupId ? 'Add a receipt to the group' : 'Split a bill'"
+      :title="groupId ? 'Add a Receipt to the Group' : 'Split a Bill'"
       :description="groupId
         ? 'Scan the receipt. Everyone in the group picks what they had.'
-        : 'Scan one receipt and friends pick what they had. They don\'t need the app.'"
+        : 'Scan a receipt and friends pick what they had. No app needed.'"
     />
-    <RouterLink v-if="!groupId" :to="{ name: 'split-groups' }" class="split-group-link">
-      Splitting a whole day or trip? Start a group tab
-    </RouterLink>
 
     <div class="split-start-grid">
       <section class="split-start-main">
         <ErrorBanner :message="error" />
         <section v-if="transactionId" class="review-split" aria-labelledby="recorded-title">
-          <h2 id="recorded-title">Split a recorded transaction</h2>
+          <h2 id="recorded-title">Split a Recorded Transaction</h2>
           <template v-if="recorded">
             <p>{{ recorded.merchantName || recorded.description || 'Recorded expense' }}</p>
             <p>{{ formatCurrency(recorded.amount, recorded.currency) }}</p>
@@ -119,7 +117,7 @@ async function submitSplit() {
           </template>
         </section>
         <form v-else-if="draft" class="review-split" @submit.prevent="submitSplit">
-          <h2>Review receipt items</h2>
+          <h2>Review Receipt Items</h2>
           <p>The guest link becomes available after you create the split.</p>
           <label>Merchant name <input v-model.trim="draft.merchantName" maxlength="255" /></label>
           <label>Currency
@@ -149,42 +147,25 @@ async function submitSplit() {
         <BillUploadCard v-else :uploading="uploading" @upload="uploadReceipt" />
       </section>
 
-      <aside class="split-how">
-        <h2 class="section-title tone-plum">How it works</h2>
-        <ol>
-          <li>
-            <span>1</span>
-            <div>
-              <strong>Snap the receipt</strong>
-              <p>
-                We find the items, taxes, service charges, and amounts for you
-                to review.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span>2</span>
-            <div>
-              <strong>Share the guest link</strong>
-              <p>
-                Friends join in their browser without an account and pick their
-                dishes.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span>3</span>
-            <div>
-              <strong>Track settlement</strong>
-              <p>Show your DuitNow QR or bank details and mark who has paid.</p>
-            </div>
-          </li>
-        </ol>
+      <aside class="split-side">
+        <section v-if="!groupId" class="split-card split-group-card" aria-labelledby="split-group-title">
+          <span class="split-card-icon"><AppIcon name="users" /></span>
+          <div>
+            <h2 id="split-group-title">Group Tabs</h2>
+            <p>For a trip or day out. Add every receipt to one tab, note who paid, and settle once at the end.</p>
+          </div>
+          <RouterLink :to="{ name: 'split-groups' }" class="btn b2">Start a group tab</RouterLink>
+        </section>
 
-        <p class="split-note">
-          Duit works out everyone's share but doesn't process payments. Friends
-          pay you directly through a bank or eWallet.
-        </p>
+        <section class="split-card" aria-labelledby="split-how-title">
+          <h2 id="split-how-title" class="section-title tone-plum">How It Works</h2>
+          <ol class="split-steps">
+            <li><span>1</span>Scan the receipt and check the items.</li>
+            <li><span>2</span>Share the link. Friends pick what they had.</li>
+            <li><span>3</span>They pay you back through their own bank or eWallet.</li>
+          </ol>
+          <p class="split-note">Duit works out the shares. It never handles the money.</p>
+        </section>
       </aside>
     </div>
   </div>
@@ -266,66 +247,75 @@ async function submitSplit() {
   margin-top: 24px;
 }
 
-.split-how {
+.split-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.split-card {
+  display: grid;
+  gap: 14px;
   padding: 24px;
   border-radius: 20px;
   background: var(--panel);
 }
 
-.split-group-link {
-  display: inline-block;
-  margin-bottom: 16px;
-  color: var(--accent-deep);
-  font-weight: 600;
-}
-
-.split-how .section-title {
-  margin-bottom: var(--space-5);
-}
-
-.split-how ol {
+.split-card h2 {
   margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: 19px;
 }
 
-.split-how li {
-  display: flex;
-  gap: 14px;
-  padding: 16px 0;
-  border-top: 1px solid #e4e0d7;
-}
-
-.split-how li span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  border-radius: 9px;
-  background: #e2eeea;
-  color: #0e5a52;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.split-how strong {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-  color: #1c1b19;
-}
-
-.split-how li p,
-.split-note {
+.split-card p {
   margin: 4px 0 0;
-  color: #57534c;
+  color: var(--muted);
   font-size: 13px;
   line-height: 20px;
 }
 
+.split-card-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 12px;
+  background: #e2eeea;
+  color: var(--accent-deep);
+}
+
+.split-steps {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.split-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.split-steps span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: #e2eeea;
+  color: var(--accent-deep);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .split-note {
-  margin-top: var(--space-4);
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
 }
 
 @media (max-width: 1079px) {

@@ -203,7 +203,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       <div class="home-column">
         <section v-if="plan.length" class="home-plan" aria-labelledby="home-plan-title">
           <p class="home-plan-eyebrow">Picked for you</p>
-          <h2 id="home-plan-title">Your first steps with Duit</h2>
+          <h2 id="home-plan-title">Your First Steps with Duit</h2>
           <ol>
             <li v-for="(action, i) in plan" :key="action.to">
               <RouterLink :to="action.to" class="home-plan-step">
@@ -219,7 +219,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         </section>
 
         <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
-          <h2 id="home-spend-title" class="home-caption">Spent so far</h2>
+          <h2 id="home-spend-title" class="home-caption">Spent So Far</h2>
 
           <LoadingSkeleton
             v-if="
@@ -245,7 +245,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
         <section class="home-section" data-tour="review" aria-labelledby="home-review-title">
           <h2 id="home-review-title" class="section-title tone-saffron">
-            To review
+            To Review
             <span v-if="toReviewCount" class="home-count tag num">{{
               toReviewCount
             }}</span>
@@ -341,7 +341,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
       <div class="home-column">
         <section class="home-week" data-tour="week" aria-labelledby="home-week-title">
-          <h2 id="home-week-title">Your week in review</h2>
+          <h2 id="home-week-title">Your Week in Review</h2>
           <ErrorBanner :message="insights.error" />
           <LoadingSkeleton
             v-if="insights.loading && !latestInsight"
@@ -375,7 +375,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         </section>
 
         <section class="home-section" aria-labelledby="home-tools-title">
-          <h2 id="home-tools-title" class="section-title">Money tools</h2>
+          <h2 id="home-tools-title" class="section-title">Money Tools</h2>
           <div class="grp">
             <RouterLink to="/inbox" class="row">
               <span class="av home-tool-icon"><AppIcon name="receipt" /></span>

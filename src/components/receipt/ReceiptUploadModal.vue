@@ -153,7 +153,7 @@ function closeModal() {
             <h2 id="receipt-dialog-title">
               {{
                 step === 'upload'
-                  ? 'Scan a receipt'
+                  ? 'Scan a Receipt'
                   : step === 'choose'
                     ? 'What would you like to do?'
                     : step === 'reviewing'

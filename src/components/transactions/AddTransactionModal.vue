@@ -241,7 +241,7 @@ function requestClose() {
         <div>
           <p>{{ isEditing ? 'Activity' : 'New expense' }}</p>
           <h2 id="transaction-dialog-title">
-            {{ isEditing ? 'Edit transaction' : 'Add an expense' }}
+            {{ isEditing ? 'Edit Transaction' : 'Add an Expense' }}
           </h2>
         </div>
         <button

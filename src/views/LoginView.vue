@@ -158,7 +158,7 @@ watch(
 
       <section class="auth-form-panel">
         <div :key="mode" class="auth-form-heading">
-          <h2>{{ isLogin ? 'Welcome back' : 'Start with Duit' }}</h2>
+          <h2>{{ isLogin ? 'Welcome Back' : 'Start with Duit' }}</h2>
           <p>
             {{
               isLogin

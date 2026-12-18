@@ -41,7 +41,10 @@ const navItems = computed<NavItem[]>(() => [
 ])
 
 const active = (path: string) =>
-  route.path === path || route.path.startsWith(`${path}/`)
+  route.path === path ||
+  route.path.startsWith(`${path}/`) ||
+  // Group tabs live under the Split tab.
+  (path === '/split-bill' && route.path.startsWith('/split-groups'))
 
 function retryConnection() {
   window.location.reload()
