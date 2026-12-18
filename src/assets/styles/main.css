@@ -205,7 +205,10 @@ select:disabled {
     rotate: 180deg;
   }
 
+  /* The open list lines up with both edges of its field; long options wrap instead of widening it. */
   ::picker(select) {
+    width: anchor-size(width);
+    min-width: 0;
     max-height: 300px;
     margin-block: 6px;
     padding: 6px;

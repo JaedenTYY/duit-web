@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLogoutMutation } from '@/composables/useAuthMutations'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
@@ -24,20 +24,35 @@ const userInitial = computed(() => firstName.value.charAt(0).toUpperCase())
 const logoutPending = computed(() => logoutMutation.isPending.value)
 
 const providers = ['DuitNow QR', "Touch 'n Go eWallet", 'Bank transfer QR']
-const provider = ref(providers[0]!)
+// The picked picture waits here until the user says what type of QR it is.
+const pendingFile = ref<File | null>(null)
+const pendingPreview = ref('')
 const currencySaving = ref(false)
 const currencyError = ref<string | null>(null)
 
-onMounted(async () => {
-  await paymentQr.load()
-  if (paymentQr.profile.value) provider.value = paymentQr.profile.value.provider
-})
+onMounted(() => paymentQr.load())
+onUnmounted(clearPending)
 
-async function uploadQr(event: Event) {
+function clearPending() {
+  if (pendingPreview.value) URL.revokeObjectURL(pendingPreview.value)
+  pendingFile.value = null
+  pendingPreview.value = ''
+}
+
+function pickQr(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (file) await paymentQr.save(file, provider.value, user.value?.fullName || 'Duit user')
+  if (!file) return
+  clearPending()
+  pendingFile.value = file
+  pendingPreview.value = URL.createObjectURL(file)
+}
+
+async function saveQr(provider: string) {
+  if (!pendingFile.value) return
+  await paymentQr.save(pendingFile.value, provider, user.value?.fullName || 'Duit user')
+  if (!paymentQr.error.value) clearPending()
 }
 
 async function changeCurrency(event: Event) {
@@ -85,8 +100,28 @@ async function handleLogout() {
         <h2 id="you-qr-title" class="group-label">Payment QR</h2>
         <div class="you-card you-qr">
           <ErrorBanner :message="paymentQr.error.value" />
+          <div v-if="pendingFile" class="you-qr-type">
+            <img :src="pendingPreview" alt="The QR picture you picked" />
+            <b id="you-qr-type-title">What type of QR is this?</b>
+            <div class="you-qr-type-list" role="group" aria-labelledby="you-qr-type-title">
+              <button
+                v-for="option in providers"
+                :key="option"
+                type="button"
+                :disabled="paymentQr.saving.value"
+                @click="saveQr(option)"
+              >
+                {{ option }}
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+            <p v-if="paymentQr.saving.value" role="status">Saving…</p>
+            <button type="button" class="btn b3" :disabled="paymentQr.saving.value" @click="clearPending">
+              Cancel
+            </button>
+          </div>
           <PaymentQrFrame
-            v-if="paymentQr.profile.value?.qrImageUrl"
+            v-else-if="paymentQr.profile.value?.qrImageUrl"
             :image-url="paymentQr.profile.value.qrImageUrl"
             :name="paymentQr.profile.value.displayName"
             :provider="paymentQr.profile.value.provider"
@@ -96,20 +131,14 @@ async function handleLogout() {
             <b>Add your payment QR</b>
             <p>Upload the QR from your bank or eWallet app. Friends scan it to pay you back.</p>
           </div>
-          <label class="you-qr-provider">
-            <span>Type</span>
-            <select v-model="provider" :disabled="paymentQr.saving.value">
-              <option v-for="option in providers" :key="option">{{ option }}</option>
-            </select>
-          </label>
-          <div class="you-qr-actions">
+          <div v-if="!pendingFile" class="you-qr-actions">
             <label class="pill-btn you-qr-upload" :class="{ busy: paymentQr.saving.value }">
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 class="sr-only"
                 :disabled="paymentQr.saving.value"
-                @change="uploadQr"
+                @change="pickQr"
               />
               {{ paymentQr.saving.value ? 'Saving…' : paymentQr.profile.value ? 'Replace QR' : 'Upload QR picture' }}
             </label>
@@ -296,13 +325,67 @@ async function handleLogout() {
   color: var(--accent);
 }
 
-.you-qr-provider {
+.you-qr-type {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.you-qr-type img {
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.you-qr-type b {
+  font-size: 17px;
+}
+
+.you-qr-type p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.you-qr-type-list {
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.you-qr-type-list button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 14px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.you-qr-type-list button + button {
+  border-top: 1px solid var(--rule);
+}
+
+.you-qr-type-list button span {
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.you-qr-type-list button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .you-qr-actions {
@@ -326,8 +409,7 @@ async function handleLogout() {
   opacity: 0.6;
 }
 
-.you-select,
-.you-qr-provider select {
+.you-select {
   min-height: 40px;
   padding: 0 32px 0 12px;
   border: 1px solid var(--rule-strong);
