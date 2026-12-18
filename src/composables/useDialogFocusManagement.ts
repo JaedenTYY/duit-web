@@ -32,6 +32,9 @@ export function useDialogFocusManagement(
   }
 
   function handleKeydown(event: KeyboardEvent): void {
+    // Focus is on an option while a styled dropdown is open; Escape and Tab belong to the dropdown.
+    if (event.target instanceof HTMLOptionElement) return
+
     if (event.key === 'Escape') {
       if (options.canClose?.() === false) return
       event.preventDefault()

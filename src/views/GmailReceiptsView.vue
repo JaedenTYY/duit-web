@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, reactive } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useGmailStore } from '@/stores/gmail'
 import { useTransactionStore } from '@/stores/transaction'
-import EmptyState from '@/components/shared/EmptyState.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -12,18 +13,43 @@ import { validateFxRateInput } from '@/utils/financialDecimal'
 
 const store = useGmailStore()
 const transactionStore = useTransactionStore()
+const route = useRoute()
+const router = useRouter()
 const categoryOverrides = reactive<Record<string, string>>({})
 const exchangeRates = reactive<Record<string, string>>({})
+// The API reports a failed Google connection only through this redirect parameter.
+const connectFailed = ref(route.query.connected === 'false')
 
 onMounted(async () => {
+  if (route.query.connected) void router.replace({ query: {} })
   await Promise.all([store.initialise(), transactionStore.fetchCategories()])
   for (const extraction of store.extractions) {
     categoryOverrides[extraction.id] = extraction.suggestedCategoryId ?? ''
   }
 })
 
+const syncSummary = computed(() => {
+  const result = store.lastSync
+  if (!result) return ''
+  const count = (total: number, noun: string) => `${total} ${noun}${total === 1 ? '' : 's'}`
+  return [
+    result.createdCount ? `Found ${count(result.createdCount, 'new receipt')} to review.` : 'No new receipts found.',
+    result.duplicateCount ? `${count(result.duplicateCount, 'email')} already checked.` : '',
+    result.ignoredCount ? `${count(result.ignoredCount, 'email')} skipped, with no receipt details.` : '',
+  ].filter(Boolean).join(' ')
+})
+
 function money(extraction: EmailExtraction) {
   return formatCurrency(extraction.amount, extraction.currency)
+}
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function connect() {
+  connectFailed.value = false
+  void store.connect()
 }
 
 async function sync() {
@@ -44,17 +70,20 @@ async function confirmExtraction(extraction: EmailExtraction) {
 </script>
 
 <template>
-  <div class="pb-32">
+  <div class="gmail-page">
     <PageHeader
-      class="mb-8"
-      eyebrow="eReceipt inbox"
       title="Gmail receipts"
-      description="Connect Gmail with read-only access, sync receipt emails, and review every transaction before import."
+      description="Find receipt emails and check each one before it becomes an expense."
     />
 
     <ErrorBanner
       class="mb-6"
       :message="store.error"
+    />
+    <ErrorBanner
+      v-if="connectFailed && !store.status?.connected"
+      class="mb-6"
+      message="Gmail wasn't connected. Try again, and choose Continue on each Google screen."
     />
 
     <LoadingSkeleton
@@ -64,164 +93,117 @@ async function confirmExtraction(extraction: EmailExtraction) {
     />
 
     <template v-else>
-      <section class="mb-8 rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm md:p-7">
-        <div class="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex items-start gap-4">
-            <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-rose-50 text-rose-700">
-              <svg
-                class="h-7 w-7"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              ><path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              /></svg>
-            </div>
-            <div class="min-w-0">
-              <h2 class="text-xl font-bold text-slate-900">
-                {{ store.status?.connected ? 'Gmail connected' : 'Connect Gmail' }}
-              </h2>
-              <p
-                v-if="store.status?.providerEmail"
-                class="mt-1 truncate text-sm font-semibold text-slate-600"
-              >
-                {{ store.status.providerEmail }}
-              </p>
-              <p class="mt-1 text-sm text-slate-500">
-                {{ store.status?.connected
-                  ? 'Read-only access. Duit cannot send, edit, or delete email.'
-                  : 'Only the Gmail read-only scope will be requested.' }}
-              </p>
-              <span
-                v-if="store.status?.provider === 'disabled'"
-                class="mt-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700"
-              >
-                Gmail unavailable
-              </span>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <button
-              v-if="!store.status?.connected && store.status?.provider !== 'disabled'"
-              type="button"
-              class="min-h-11 rounded-2xl bg-rose-600 px-6 py-3 font-black text-white disabled:opacity-60"
-              :disabled="store.connecting"
-              @click="store.connect"
-            >
-              {{ store.connecting ? 'Connecting…' : 'Connect Gmail' }}
-            </button>
-            <template v-else-if="store.status?.connected">
-              <button
-                type="button"
-                class="min-h-11 rounded-2xl bg-blue-600 px-6 py-3 font-black text-white disabled:opacity-60"
-                :disabled="store.syncing"
-                @click="sync"
-              >
-                {{ store.syncing ? 'Syncing…' : 'Sync eReceipts' }}
-              </button>
-              <button
-                type="button"
-                class="min-h-11 rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-600 hover:border-red-200 hover:text-red-600"
-                :disabled="store.disconnecting"
-                @click="store.disconnect()"
-              >
-                {{ store.disconnecting ? 'Disconnecting…' : 'Disconnect' }}
-              </button>
-            </template>
-          </div>
+      <section class="gmail-card gmail-connection">
+        <span
+          class="av"
+          aria-hidden="true"
+        ><AppIcon name="mail" /></span>
+        <div class="gmail-connection-text">
+          <h2>{{ store.status?.connected ? 'Gmail connected' : 'Connect Gmail' }}</h2>
+          <p
+            v-if="store.status?.providerEmail"
+            class="gmail-account"
+          >
+            {{ store.status.providerEmail }}
+          </p>
+          <p v-if="store.status?.provider === 'disabled'">
+            Gmail isn't available right now.
+          </p>
+          <p v-else>
+            Read-only access. Duit can't change anything.
+          </p>
+        </div>
+        <div
+          v-if="store.status?.connected"
+          class="gmail-actions"
+        >
+          <button
+            type="button"
+            class="btn b1"
+            :disabled="store.syncing"
+            @click="sync"
+          >
+            {{ store.syncing ? 'Checking…' : 'Check for receipts' }}
+          </button>
+          <button
+            type="button"
+            class="btn b3"
+            :disabled="store.disconnecting"
+            @click="store.disconnect()"
+          >
+            {{ store.disconnecting ? 'Disconnecting…' : 'Disconnect' }}
+          </button>
+        </div>
+        <div
+          v-else-if="store.status?.provider !== 'disabled'"
+          class="gmail-actions"
+        >
+          <button
+            type="button"
+            class="btn b1"
+            :disabled="store.connecting"
+            @click="connect"
+          >
+            {{ store.connecting ? 'Connecting…' : 'Connect Gmail' }}
+          </button>
         </div>
       </section>
+
+      <p
+        class="gmail-sync-result"
+        role="status"
+      >
+        {{ syncSummary }}
+      </p>
 
       <section
-        v-if="store.lastSync"
-        class="mb-6 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm font-semibold text-blue-800"
+        v-if="store.status?.connected"
+        aria-labelledby="gmail-review-title"
       >
-        Found {{ store.lastSync.discoveredCount }} messages:
-        {{ store.lastSync.createdCount }} new,
-        {{ store.lastSync.duplicateCount }} already synced,
-        {{ store.lastSync.ignoredCount }} ignored.
-      </section>
-
-      <section v-if="store.status?.connected">
-        <div class="mb-5 flex items-center justify-between">
-          <div>
-            <h2 class="text-2xl font-bold text-slate-900">
-              Pending eReceipts
-            </h2>
-            <p class="text-sm text-slate-500">
-              Nothing imports until you confirm it.
-            </p>
-          </div>
-          <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600">
-            {{ store.extractions.length }}
-          </span>
-        </div>
-
-        <div
-          v-if="store.extractions.length === 0"
+        <h2
+          id="gmail-review-title"
+          class="section-title tone-saffron"
         >
-          <EmptyState
-            title="No pending eReceipts"
-            message="Sync Gmail to look for recent receipt emails. Nothing imports until you confirm it."
-            tone="rose"
-          />
-        </div>
+          To review
+          <span
+            v-if="store.extractions.length"
+            class="gmail-count num"
+          >{{ store.extractions.length }}</span>
+        </h2>
+
+        <p
+          v-if="store.extractions.length === 0"
+          class="gmail-clear"
+        >
+          <AppIcon name="check" />
+          Nothing to review. New receipts appear here after you check Gmail.
+        </p>
 
         <div
           v-else
-          class="grid gap-5 lg:grid-cols-2"
+          class="gmail-list"
         >
           <article
             v-for="extraction in store.extractions"
             :key="extraction.id"
-            class="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+            class="gmail-card"
           >
-            <div class="flex items-start justify-between gap-4">
-              <div class="min-w-0">
-                <p class="truncate text-xs font-semibold text-slate-400">
-                  {{ extraction.sender }}
-                </p>
-                <h3 class="mt-1 truncate text-lg font-black text-slate-900">
-                  {{ extraction.merchantName }}
-                </h3>
-                <p class="mt-1 truncate text-sm text-slate-500">
-                  {{ extraction.subject }}
-                </p>
-              </div>
-              <p class="shrink-0 text-right text-lg font-black tabular-nums text-slate-900">
+            <div class="gmail-receipt-heading">
+              <h3>{{ extraction.merchantName }}</h3>
+              <p class="num">
                 {{ money(extraction) }}
               </p>
             </div>
+            <p class="gmail-meta">
+              {{ formatDate(extraction.occurredAt) }} · {{ extraction.subject }}
+            </p>
+            <p class="gmail-meta">
+              From {{ extraction.sender }}
+            </p>
 
-            <div class="mt-5 grid grid-cols-2 gap-3 text-sm">
-              <div class="rounded-xl bg-slate-50 p-3">
-                <p class="text-xs text-slate-400">
-                  Transaction date
-                </p>
-                <p class="mt-1 font-semibold text-slate-700">
-                  {{ new Date(extraction.occurredAt).toLocaleDateString() }}
-                </p>
-              </div>
-              <div class="rounded-xl bg-slate-50 p-3">
-                <p class="text-xs text-slate-400">
-                  Confidence
-                </p>
-                <p class="mt-1 font-semibold text-slate-700">
-                  {{ extraction.categorisationConfidence ?? 'No match' }}
-                </p>
-              </div>
-            </div>
-
-            <label class="mt-5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+            <label class="gmail-field">
               Category
-              <select
-                v-model="categoryOverrides[extraction.id]"
-                class="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-3 py-3 text-sm font-medium text-slate-700"
-              >
+              <select v-model="categoryOverrides[extraction.id]">
                 <option value="">No category</option>
                 <option
                   v-for="category in transactionStore.categories"
@@ -231,21 +213,24 @@ async function confirmExtraction(extraction: EmailExtraction) {
                   {{ category.name }}
                 </option>
               </select>
+              <small v-if="extraction.suggestedCategoryId">Suggested by Duit. Change it if it's wrong.</small>
             </label>
 
-            <label v-if="extraction.currency !== 'MYR'" class="grid mt-4 gap-1 text-sm">
-              Historical FX rate (MYR per {{ extraction.currency }})
+            <label
+              v-if="extraction.currency !== 'MYR'"
+              class="gmail-field"
+            >
+              Exchange rate on that date (MYR per {{ extraction.currency }})
               <input
                 v-model.trim="exchangeRates[extraction.id]"
                 inputmode="decimal"
-                class="rounded-xl border border-slate-200 px-3 py-2"
-              />
+              >
             </label>
 
-            <div class="mt-5 flex gap-3">
+            <div class="gmail-receipt-actions">
               <button
                 type="button"
-                class="min-h-11 flex-1 rounded-2xl border border-slate-200 px-4 py-3 font-black text-slate-600 disabled:opacity-50"
+                class="btn b2"
                 :disabled="store.actionIds.has(extraction.id)"
                 @click="store.skip(extraction.id)"
               >
@@ -253,12 +238,12 @@ async function confirmExtraction(extraction: EmailExtraction) {
               </button>
               <button
                 type="button"
-                class="min-h-11 flex-1 rounded-2xl bg-blue-600 px-4 py-3 font-black text-white disabled:opacity-50"
+                class="btn b1"
                 :disabled="store.actionIds.has(extraction.id) ||
                   (extraction.currency !== 'MYR' && !!validateFxRateInput(exchangeRates[extraction.id] ?? ''))"
                 @click="confirmExtraction(extraction)"
               >
-                Confirm
+                Confirm &amp; Save
               </button>
             </div>
           </article>
@@ -267,3 +252,162 @@ async function confirmExtraction(extraction: EmailExtraction) {
     </template>
   </div>
 </template>
+
+<style scoped>
+.gmail-page {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.gmail-card {
+  padding: var(--space-5);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.gmail-connection {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.gmail-connection .av {
+  background: var(--accent-tint);
+}
+.gmail-connection .av svg {
+  width: 20px;
+  height: 20px;
+}
+.gmail-connection-text {
+  flex: 1;
+  min-width: 0;
+}
+.gmail-connection-text h2,
+.gmail-receipt-heading h3 {
+  font-size: 17px;
+  line-height: 24px;
+}
+.gmail-connection-text p,
+.gmail-meta {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.gmail-connection-text .gmail-account {
+  color: var(--ink);
+}
+.gmail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.gmail-page .btn {
+  white-space: nowrap;
+}
+.gmail-page .btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.gmail-actions .b1 {
+  width: auto;
+  height: 44px;
+  padding: 0 20px;
+}
+.gmail-sync-result {
+  margin: var(--space-3) 0 var(--space-6);
+  font-size: 14px;
+  line-height: 20px;
+}
+.gmail-count {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--saffron-tint);
+  font-size: 13px;
+  line-height: 22px;
+  letter-spacing: 0;
+}
+.gmail-clear {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.gmail-clear svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.gmail-list {
+  display: grid;
+  gap: var(--space-4);
+}
+.gmail-receipt-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.gmail-receipt-heading h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gmail-receipt-heading p {
+  flex: none;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.gmail-field {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: 14px;
+  font-weight: 600;
+}
+.gmail-field select,
+.gmail-field input {
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background-color: var(--panel);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+.gmail-field small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.gmail-receipt-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+@media (max-width: 700px) {
+  .gmail-card {
+    padding: var(--space-4);
+  }
+  .gmail-connection {
+    flex-wrap: wrap;
+  }
+  .gmail-connection-text {
+    flex-basis: calc(100% - 56px);
+  }
+  .gmail-actions {
+    flex-direction: column;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .gmail-actions .b1 {
+    width: 100%;
+    height: 48px;
+  }
+}
+</style>

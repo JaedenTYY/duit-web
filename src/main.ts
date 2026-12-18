@@ -35,6 +35,8 @@ app.use(VueQueryPlugin, { queryClient })
 app.use(PrimeVue, {
   theme: {
     preset: Aura,
+    // Duit has one light design; the default darkens form fields when the device uses dark mode.
+    options: { darkModeSelector: false },
   },
 })
 void sessionBootstrap.finally(() => {

@@ -2,7 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GmailReceiptsView from './GmailReceiptsView.vue'
 
-const { gmailStore, transactionStore } = vi.hoisted(() => ({
+const { gmailStore, transactionStore, route, router } = vi.hoisted(() => ({
+  route: { query: {} as Record<string, string> },
+  router: { replace: vi.fn() },
   gmailStore: {
     status: { connected: true, provider: 'google', providerEmail: 'user@example.test', scopes: [] },
     extractions: [
@@ -38,6 +40,7 @@ const { gmailStore, transactionStore } = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
 vi.mock('@/stores/gmail', () => ({ useGmailStore: () => gmailStore }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => transactionStore }))
 
@@ -46,16 +49,32 @@ describe('GmailReceiptsView', () => {
     vi.clearAllMocks()
     gmailStore.extractions[0].currency = "MYR"
     gmailStore.confirm.mockResolvedValue(true)
+    gmailStore.status.connected = true
+    route.query = {}
+  })
+
+  it('explains a failed Google connection once and clears it from the address', async () => {
+    gmailStore.status.connected = false
+    route.query = { connected: 'false' }
+    const wrapper = mount(GmailReceiptsView, { global: { stubs: { PageHeader: true } } })
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain("Gmail wasn't connected")
+    expect(router.replace).toHaveBeenCalledWith({ query: {} })
+
+    await wrapper.findAll('button').find((button) => button.text() === 'Connect Gmail')!.trigger('click')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(gmailStore.connect).toHaveBeenCalled()
   })
 
   it('reconciles transaction caches after a successful eReceipt confirmation', async () => {
     const wrapper = mount(GmailReceiptsView, {
-      global: { stubs: { PageHeader: true, ErrorBanner: true, EmptyState: true } },
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
     })
     await flushPromises()
 
     const confirmButton = wrapper.findAll('button')
-      .find((button) => button.text() === 'Confirm')
+      .find((button) => button.text() === 'Confirm & Save')
 
     expect(confirmButton).toBeTruthy()
     await confirmButton!.trigger('click')
@@ -67,10 +86,10 @@ describe('GmailReceiptsView', () => {
   it('requires and submits an explicit historical rate for a foreign receipt', async () => {
     gmailStore.extractions[0].currency = 'SGD'
     const wrapper = mount(GmailReceiptsView, {
-      global: { stubs: { PageHeader: true, ErrorBanner: true, EmptyState: true } },
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
     })
     await flushPromises()
-    const button = wrapper.findAll('button').find(candidate => candidate.text() === 'Confirm')!
+    const button = wrapper.findAll('button').find(candidate => candidate.text() === 'Confirm & Save')!
     expect((button.element as HTMLButtonElement).disabled).toBe(true)
     await wrapper.get('input[inputmode="decimal"]').setValue('3.2104')
     await button.trigger('click')
@@ -80,12 +99,12 @@ describe('GmailReceiptsView', () => {
   it('does not refresh financial caches when confirmation fails', async () => {
     gmailStore.confirm.mockResolvedValue(false)
     const wrapper = mount(GmailReceiptsView, {
-      global: { stubs: { PageHeader: true, ErrorBanner: true, EmptyState: true } },
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
     })
     await flushPromises()
 
     const confirmButton = wrapper.findAll('button')
-      .find((button) => button.text() === 'Confirm')
+      .find((button) => button.text() === 'Confirm & Save')
     await confirmButton!.trigger('click')
 
     expect(transactionStore.reconcileAfterFinancialMutation).not.toHaveBeenCalled()

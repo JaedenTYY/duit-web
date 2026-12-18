@@ -15,7 +15,10 @@ const bodyWords = computed(() => props.insight?.content.summary.split(/\s+/) ?? 
 const afterText = computed(
   () => `${(headWords.value.length + bodyWords.value.length) * WORD_MS + 150}ms`
 )
-const changes = computed(() => props.insight?.content.findings.slice(0, 3) ?? [])
+// The API sends 0 when a category had no spending last week, so 0 is not a comparison.
+const changes = computed(
+  () => props.insight?.content.findings.filter((f) => f.changePct !== 0).slice(0, 3) ?? []
+)
 
 // Each word keeps its trailing space in the text itself: the template compiler
 // strips whitespace between tags, which would glue the words together.

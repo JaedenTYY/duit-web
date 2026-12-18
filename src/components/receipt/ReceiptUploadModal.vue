@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBillStore } from '@/stores/bill'
 import {
@@ -33,6 +33,8 @@ watch(selectedFile, (file) => {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
   previewUrl.value = file ? URL.createObjectURL(file) : null
 })
+// This dialog can open from any page, so it cannot rely on the page having loaded categories.
+onMounted(() => transactionStore.fetchCategories())
 onUnmounted(() => {
   window.clearTimeout(closeTimer)
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
@@ -228,6 +230,7 @@ function closeModal() {
             :confirming="receiptStore.confirming"
             @confirm="handleConfirm"
             @back="handleBack"
+            @retry-categories="transactionStore.fetchCategories()"
           />
           <div v-else-if="step === 'done'" class="receipt-done">
             <span aria-hidden="true">

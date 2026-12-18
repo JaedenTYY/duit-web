@@ -76,22 +76,15 @@ watch(() => route.hash, focusAlerts)
           <div class="insight-heading">
             <h2 class="section-title tone-plum">Your week in review</h2>
             <button
+              v-if="insightStore.generating || insightStore.insights.length"
               type="button"
               class="b3 btn"
               :disabled="insightStore.generating"
               @click="reviewWeek"
             >
-              {{
-                insightStore.generating
-                  ? 'Writing…'
-                  : insightStore.insights.length
-                    ? 'Refresh'
-                    : 'Review my week'
-              }}
+              {{ insightStore.generating ? 'Writing…' : 'Refresh' }}
             </button>
           </div>
-
-          <WeeklyInsightScheduleForm />
 
           <WeeklyReviewReveal
             v-if="insightStore.generating || freshInsight"
@@ -150,26 +143,18 @@ watch(() => route.hash, focusAlerts)
 
           <div
             v-else-if="!insightStore.generating && !freshInsight"
-            style="
-              padding: 24px;
-              background: #ffffff;
-              border-radius: 16px;
-              border: 1px solid #e4e0d7;
-            "
+            class="insight-start"
           >
-            <p
-              style="
-                margin: 0;
-                color: #57534c;
-                font-size: 14px;
-                line-height: 20px;
-              "
-            >
-              See how your week went. Duit looks over your spending and sums up
-              your week in a few lines. Record a few expenses first, then tap
-              Review my week.
+            <p>
+              See how your week went. Duit sums up the last 7 days of spending
+              in a few lines.
             </p>
+            <button type="button" class="btn b1" @click="reviewWeek">
+              Review my week
+            </button>
           </div>
+
+          <WeeklyInsightScheduleForm />
         </section>
 
         <!-- Anomaly Detection Section -->
@@ -260,6 +245,31 @@ watch(() => route.hash, focusAlerts)
 
 .insight-heading h2 {
   margin: 0;
+}
+
+/* Keeps the tap size without pushing this heading below the one beside it. */
+.insight-heading .btn {
+  margin-block: -9px;
+}
+
+.insight-start {
+  padding: var(--space-5);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.insight-start p {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.insight-start .btn {
+  width: auto;
+  height: 44px;
+  padding: 0 20px;
+  white-space: nowrap;
 }
 
 .insight-list {
