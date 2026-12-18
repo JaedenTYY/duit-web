@@ -496,6 +496,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
 .home-spend {
   gap: 6px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: var(--panel);
 }
 
 .home-caption {
@@ -531,7 +534,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   align-self: center;
   background: var(--ink);
   color: var(--panel);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .home-alert-icon {
@@ -580,7 +583,10 @@ a.row:hover .rt b {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--panel);
   color: #2e7048;
   font-size: 14px;
 }
@@ -598,7 +604,7 @@ a.row:hover .rt b {
 }
 
 .home-empty-card {
-  padding: 18px 20px 8px;
+  padding: 16px 16px 8px;
 }
 
 .home-week {
@@ -660,6 +666,7 @@ a.row:hover .rt b {
 .home-plan {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 22px 20px 14px;
   overflow: hidden;
@@ -695,6 +702,7 @@ a.row:hover .rt b {
 
 .home-plan ol {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
@@ -714,6 +722,11 @@ a.row:hover .rt b {
 
 .home-plan li:first-child .home-plan-step {
   border-top: 0;
+}
+
+.home-plan-step .rt b,
+.home-plan-step .rt span {
+  white-space: normal;
 }
 
 .home-plan-step .rt b {

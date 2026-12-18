@@ -24,10 +24,13 @@ const emit = defineEmits<{
         {{ participant.selectedItems.length }} item{{
           participant.selectedItems.length === 1 ? '' : 's'
         }}
-        · {{ participant.isPaid ? 'Paid' : 'Waiting for payment' }}
+        ·
+        <span :class="participant.isPaid ? 'is-paid' : 'is-waiting'">{{
+          participant.isPaid ? 'Paid' : 'Waiting for payment'
+        }}</span>
       </p>
       <details v-if="participant.selectedItems.length">
-        <summary>View items</summary>
+        <summary class="disclosure">View items</summary>
         <div
           v-for="item in participant.selectedItems"
           :key="item.itemId"
@@ -65,7 +68,10 @@ const emit = defineEmits<{
   align-items: flex-start;
   gap: 12px;
   padding: 14px 0;
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 1px solid var(--sunken);
+}
+.participant-row:last-child {
+  border-bottom: 0;
 }
 .participant-avatar {
   display: grid;
@@ -85,27 +91,38 @@ const emit = defineEmits<{
 }
 .participant-body h3 {
   margin: 1px 0 3px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 .participant-body p {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+}
+.participant-body .is-paid {
+  color: #2e7048;
+  font-weight: 600;
+}
+.participant-body .is-waiting {
+  color: #8f5b00;
+  font-weight: 600;
 }
 .participant-body details {
-  margin-top: 8px;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
 }
 .participant-body summary {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  min-height: 44px;
   cursor: pointer;
 }
 .participant-item {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 5px;
+  padding-bottom: 6px;
   color: var(--muted);
 }
 .participant-note {
@@ -117,18 +134,17 @@ const emit = defineEmits<{
 .participant-end strong {
   display: block;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .participant-end button {
-  min-height: 34px;
-  margin-top: 4px;
-  padding: 0 8px;
+  min-height: 44px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .participant-end button:disabled {

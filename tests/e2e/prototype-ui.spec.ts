@@ -25,6 +25,11 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
       if (path === '/transactions') data = { transactions: [tx('one', 'GrabFood', 'receipt'), tx('two', 'A very long merchant name that should still fit on a small phone', 'manual')], hasMore: false }
       if (path === '/transactions/summary/monthly') data = { totalSpend: '46.8000', transactionCount: 2, currency: 'MYR', byCategory: [{ categoryName: 'Food & Drink', total: '46.8000', percentage: '100', count: 2 }] }
       if (path.startsWith('/insights')) insightCalls++
+      if (path === '/anomalies') data = [{
+        id: 'a1', transactionId: 'two', title: 'Higher than usual', reason: 'AMOUNT', explanation: 'More than usual.',
+        merchantName: 'A very long merchant name that should still fit on a small phone', categoryName: 'Shopping', amount: '1234.5600', currency: 'MYR',
+        anomalyScore: 0.9, threshold: 0.7, status: 'open', createdAt: '2026-10-14T10:00:00Z', features: { reasonCodes: ['AMOUNT_HIGH'] },
+      }]
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
     })
     await page.goto('/dashboard')
@@ -73,6 +78,8 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
     await expect(page.getByRole('heading', { name: 'By category' })).toBeVisible()
     await expect(page.getByText('46.80', { exact: false }).first()).toBeVisible()
     expect(insightCalls).toBeGreaterThan(0)
+    await expect(page.locator('.anomaly-row')).toBeVisible()
+    await noOverflow()
     await noOverflow()
     await page.screenshot({ path: testInfo.outputPath(`duit-insights-${width}.png`), fullPage: true })
   })

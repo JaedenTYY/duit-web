@@ -54,6 +54,23 @@ export function formatCalendarDate(value: string, locale = 'en-MY'): string {
   }).format(new Date(`${value}T12:00:00Z`))
 }
 
+export function formatShortDate(instant: string): string {
+  return new Date(instant).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/** Says how soon in words, then the date: "Expires in 3 days · 21 Dec 2026". */
+export function formatExpiry(instant: string, now = new Date()): string {
+  const expires = new Date(instant)
+  const date = formatShortDate(instant)
+  if (expires <= now) return `Expired ${date}`
+  // UTC midnights of the local calendar days, so a clock change can't shift the count.
+  const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate())
+  const days = Math.round((day(expires) - day(now)) / 86_400_000)
+  if (days > 30) return `Expires ${date}`
+  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
+  return `Expires ${when} · ${date}`
+}
+
 function timeZoneOffsetMilliseconds(date: Date, timeZone: string): number {
   const parts = dateTimeParts(date, timeZone)
   const represented = Date.UTC(

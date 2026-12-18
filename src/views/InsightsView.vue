@@ -351,7 +351,7 @@ watch(() => route.hash, focusAlerts)
 
 @media (max-width: 1079px) {
   .insight-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
   .insight-section {

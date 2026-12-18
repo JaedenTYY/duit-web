@@ -7,6 +7,7 @@ import {
   type ConfirmExtractionPayload,
 } from '@/stores/receipt'
 import { useTransactionStore } from '@/stores/transaction'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
 import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
@@ -134,7 +135,7 @@ function closeModal() {
         aria-modal="true"
         aria-labelledby="receipt-dialog-title"
         tabindex="-1"
-        class="receipt-sheet"
+        class="receipt-sheet glass glass-sheet"
       >
         <div class="receipt-head">
           <div>
@@ -203,7 +204,7 @@ function closeModal() {
               class="receipt-choice"
               @click="handleAddExpense"
             >
-              <span class="receipt-choice-icon">＋</span
+              <span class="receipt-choice-icon"><AppIcon name="plus" /></span
               ><span
                 ><strong>Add an expense</strong
                 ><small
@@ -215,7 +216,7 @@ function closeModal() {
               class="receipt-choice"
               @click="handleSplitBill"
             >
-              <span class="receipt-choice-icon">≡</span
+              <span class="receipt-choice-icon"><AppIcon name="users" /></span
               ><span
                 ><strong>Split this bill</strong
                 ><small>Let friends choose items from the receipt.</small></span
@@ -252,7 +253,9 @@ function closeModal() {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(28 27 25 / 48%);
+  background: rgb(28 27 25 / 42%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
   animation: fade var(--dur-base) ease backwards;
 }
 .receipt-sheet {
@@ -263,8 +266,7 @@ function closeModal() {
   max-width: 560px;
   max-height: 94dvh;
   overflow: hidden;
-  border-radius: 22px 22px 0 0;
-  background: #fff;
+  border-radius: 28px 28px 0 0;
   animation: sheet-up var(--dur-slow) var(--ease-out) backwards;
 }
 /* Each step's content fades up as it replaces the last. */
@@ -289,7 +291,7 @@ function closeModal() {
   position: absolute;
   inset: 0 0 auto;
   height: 40px;
-  background: linear-gradient(180deg, transparent, rgb(47 179 163 / 45%) 85%, #2fb3a3);
+  background: linear-gradient(180deg, transparent, rgb(47 179 163 / 8%) 35%, rgb(47 179 163 / 28%) 65%, rgb(47 179 163 / 60%) 88%, #2fb3a3);
   animation: scan 1.6s var(--ease-out) infinite alternate;
 }
 @keyframes scan {
@@ -406,11 +408,11 @@ function closeModal() {
   place-items: center;
   width: 42px;
   height: 42px;
+  padding: 10px;
   flex: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--accent-tint);
   color: var(--accent);
-  font-size: 22px;
 }
 .receipt-choice > span:nth-child(2) {
   display: flex;
@@ -500,7 +502,7 @@ function closeModal() {
   }
   .receipt-sheet {
     max-height: 88dvh;
-    border-radius: 16px;
+    border-radius: 24px;
   }
 }
 </style>

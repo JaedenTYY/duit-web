@@ -119,6 +119,10 @@ test('all 12 designs and accessible controls render across viewports with reduce
     const bounds = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }))
     expect(bounds.content, `horizontal overflow at ${width}px`).toBeLessThanOrEqual(bounds.viewport + 1)
     const save = page.getByRole('button', { name: 'Save avatar' })
+    // An undefined colour once left this button invisible while it still worked.
+    await page.mouse.move(0, 0)
+    await expect(save).toHaveCSS('background-color', 'rgb(14, 90, 82)')
+    await expect(save).toHaveCSS('color', 'rgb(255, 255, 255)')
     await save.scrollIntoViewIfNeeded()
     await save.click({ trial: true })
   }

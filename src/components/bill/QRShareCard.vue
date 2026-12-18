@@ -83,7 +83,7 @@ watch(() => props.shareUrl, renderQr)
       </div>
       <div class="share-actions">
         <p class="share-url">{{ shareUrl }}</p>
-        <button type="button" :disabled="!shareUrl" @click="copyLink">
+        <button type="button" class="btn b1" :disabled="!shareUrl" @click="copyLink">
           {{
             copyState === 'copied'
               ? 'Link copied'
@@ -99,8 +99,7 @@ watch(() => props.shareUrl, renderQr)
 <style scoped>
 .share-card {
   padding: 20px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
+  border-radius: 20px;
   background: #fff;
 }
 .share-card h2 {
@@ -121,12 +120,12 @@ watch(() => props.shareUrl, renderQr)
 .share-qr {
   display: grid;
   place-items: center;
-  width: 120px;
-  height: 120px;
+  width: 132px;
+  height: 132px;
   flex: none;
   padding: 7px;
   border: 1px solid var(--rule);
-  border-radius: 9px;
+  border-radius: 14px;
 }
 .share-qr img {
   width: 100%;
@@ -134,7 +133,7 @@ watch(() => props.shareUrl, renderQr)
 }
 .share-qr span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 .share-actions {
@@ -149,18 +148,8 @@ watch(() => props.shareUrl, renderQr)
   font-size: 12px;
 }
 .share-actions button {
-  width: 100%;
-  min-height: 44px;
+  height: 48px;
   margin-top: 12px;
-  border: 0;
-  border-radius: 9px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 600;
-}
-.share-actions button:disabled {
-  opacity: 0.5;
 }
 @media (max-width: 420px) {
   .share-inner {

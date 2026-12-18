@@ -11,3 +11,8 @@ export function formatCurrency(amount: string, currency: string): string {
   const formatted = fraction === undefined ? groupedInteger : `${groupedInteger}.${fraction}`
   return `${negative ? '-' : ''}${policy.symbol} ${formatted}`
 }
+
+/** "2.0000" reads as "2", "1.5000" as "1.5". */
+export function formatQuantity(quantity: string): string {
+  return quantity.includes('.') ? quantity.replace(/\.?0+$/, '') : quantity
+}

@@ -10,6 +10,7 @@ import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
 import { extractApiFailure, type ApiFailureDetails } from '@/lib/apiError'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
 import { resolveSafeInternalRedirect } from '@/router/safeRedirect'
+import { useTypewriter } from '@/composables/useTypewriter'
 
 const router = useRouter()
 const route = useRoute()
@@ -28,6 +29,7 @@ const registerMutation = useRegisterMutation()
 const cooldown = useRetryAfterCooldown()
 
 const isLogin = computed(() => mode.value === 'login')
+const typed = useTypewriter(['receipts', 'bank statements', 'Gmail eReceipts', 'bill splits', 'weekly reviews'])
 const isSubmitting = computed(
   () => loginMutation.isPending.value || registerMutation.isPending.value
 )
@@ -123,7 +125,7 @@ watch(
 </script>
 
 <template>
-  <div class="auth-page">
+  <div class="auth-page aurora">
     <nav class="auth-nav">
       <RouterLink to="/" class="wordmark" aria-label="Duit home">
         du<span class="wordmark-i" aria-hidden="true">ı</span>t
@@ -135,26 +137,27 @@ watch(
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <span class="auth-kicker">A clearer view of everyday money</span>
-        <h1>Make sense of<br />what you spend.</h1>
-        <p>
-          Keep everyday spending, shared bills, and useful insights together
-          without spreadsheets.
+        <span class="auth-kicker"><span class="auth-pulse" />A clearer view of everyday money</span>
+        <h1>Make sense of<br />what you <span class="auth-shine">spend</span>.</h1>
+        <p class="auth-typed">
+          <span aria-hidden="true">One home for your <span class="auth-typed-word caret">{{ typed }}</span></span>
+          <span class="sr-only">One home for your receipts, statements, Gmail eReceipts, bill splits and weekly reviews.</span>
         </p>
-        <div class="auth-intro-rule" />
-        <div class="auth-proof">
-          <span>01</span>Record what matters with receipts & statements
-        </div>
-        <div class="auth-proof">
-          <span>02</span>Spot what changed with online anomaly alerts
-        </div>
-        <div class="auth-proof">
-          <span>03</span>Split bills fairly with zero guest friction
-        </div>
+        <ul class="auth-proofs">
+          <li class="auth-proof">
+            <span>01</span>Record what matters with receipts & statements
+          </li>
+          <li class="auth-proof">
+            <span>02</span>Spot what changed with online anomaly alerts
+          </li>
+          <li class="auth-proof">
+            <span>03</span>Split bills fairly with zero guest friction
+          </li>
+        </ul>
       </section>
 
       <section class="auth-form-panel">
-        <div class="auth-form-heading">
+        <div :key="mode" class="auth-form-heading">
           <h2>{{ isLogin ? 'Welcome back' : 'Start with Duit' }}</h2>
           <p>
             {{
@@ -172,7 +175,7 @@ watch(
         />
 
         <form class="auth-form" @submit.prevent="onSubmit">
-          <div v-if="!isLogin">
+          <div v-if="!isLogin" class="auth-field-new">
             <label for="auth-name">Full name</label>
             <input
               id="auth-name"
@@ -258,212 +261,307 @@ watch(
 
 <style scoped>
 .auth-page {
-  min-height: 100dvh;
-  background: var(--paper);
-  color: var(--ink);
+  min-height: 100svh;
 }
 
 .auth-nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  max-width: 1140px;
+  max-width: 1180px;
   min-height: 80px;
   margin: auto;
   padding: 0 24px;
 }
-
+.auth-nav .wordmark {
+  color: #ffffff;
+}
 .auth-switch-btn {
   min-height: 44px;
-  border: 0;
-  background: transparent;
-  color: #0e5a52;
+  padding: 0 18px;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background-color var(--dur-base) ease;
+}
+.auth-switch-btn:hover {
+  background: rgb(255 255 255 / 18%);
 }
 
 .auth-layout {
   display: grid;
-  grid-template-columns: 1fr minmax(340px, 440px);
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
   align-items: center;
-  gap: 10%;
-  max-width: 1080px;
-  min-height: calc(100dvh - 80px);
+  gap: 64px;
+  max-width: 1180px;
+  min-height: calc(100svh - 80px);
   margin: auto;
-  padding: 48px 24px 96px;
+  padding: 24px 24px 72px;
 }
 
 .auth-intro {
-  align-self: center;
+  display: grid;
+  align-content: center;
+  justify-items: start;
 }
-
+.auth-intro > * {
+  animation: rise 700ms var(--ease-out) backwards;
+}
+.auth-intro > :nth-child(2) { animation-delay: 80ms; }
+.auth-intro > :nth-child(3) { animation-delay: 160ms; }
 .auth-kicker {
-  display: block;
-  margin-bottom: 16px;
-  color: #0e5a52;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 8%);
+  color: rgb(255 255 255 / 86%);
   font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
-
+.auth-pulse {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #5fd3c0;
+}
+.auth-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #5fd3c0;
+  animation: auth-ping 2s ease-out infinite;
+}
 .auth-intro h1 {
-  margin: 0;
-  font-size: clamp(38px, 5vw, 56px);
-  line-height: 1.1;
-  letter-spacing: -0.04em;
+  margin: 20px 0 0;
+  color: #ffffff;
+  font-size: clamp(36px, 4.4vw, 58px);
   font-weight: 700;
-  color: #1c1b19;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
 }
-
-.auth-intro > p:not(.auth-kicker) {
-  max-width: 420px;
-  margin: 20px 0;
-  color: #57534c;
-  font-size: 16px;
-  line-height: 1.55;
+.auth-shine {
+  background: linear-gradient(100deg, #f2b544 10%, #fff1cf 45%, #7fe0cf 90%) 0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: auth-shine 6s ease-in-out infinite alternate;
 }
-
-.auth-intro-rule {
-  width: 40px;
-  height: 3px;
-  margin: 30px 0 20px;
-  background: #d9a23a;
-  border-radius: 2px;
+.auth-typed {
+  min-height: 1.4em;
+  margin: 18px 0 0;
+  color: rgb(255 255 255 / 88%);
+  font-size: clamp(18px, 1.8vw, 22px);
+  font-weight: 500;
 }
-
+.auth-typed-word {
+  color: #7fe0cf;
+}
+.auth-proofs {
+  display: grid;
+  gap: 12px;
+  max-width: 460px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  animation: none;
+}
 .auth-proof {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 0;
-  color: #57534c;
-  font-size: 14px;
+  padding: 14px 18px 14px 14px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 7%);
+  color: rgb(255 255 255 / 90%);
+  font-size: 15px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  animation: rise 700ms var(--ease-out) backwards;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) ease;
 }
-
+.auth-proof:nth-child(1) { animation-delay: 320ms; }
+.auth-proof:nth-child(2) { animation-delay: 420ms; }
+.auth-proof:nth-child(3) { animation-delay: 520ms; }
+.auth-proof:hover {
+  background: rgb(255 255 255 / 12%);
+  transform: translateX(6px);
+}
 .auth-proof span {
-  color: #0e5a52;
-  font-size: 12px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgb(242 181 68 / 18%);
+  color: #f2b544;
+  font-size: 13px;
   font-weight: 700;
 }
 
-.auth-form-panel {
-  padding: 36px 32px;
-  border: 1px solid #e4e0d7;
-  border-radius: 20px;
-  background: #ffffff;
-  box-shadow: 0 4px 20px rgba(28, 27, 25, 0.04);
+/* The form card: a slowly turning colour ring around a solid white card. */
+@property --ring-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
-
+.auth-form-panel {
+  position: relative;
+  padding: 32px 28px 28px;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    conic-gradient(from var(--ring-angle), #2fb3a3, #f2b544, #8a6bb5, #2fb3a3) border-box;
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 55%);
+  color: var(--ink);
+  animation:
+    rise 800ms 150ms var(--ease-out) backwards,
+    ring-turn 8s linear infinite;
+}
 .auth-form-heading {
   margin-bottom: 24px;
+  animation: rise 450ms var(--ease-out) backwards;
 }
-
 .auth-form-heading h2 {
   margin: 0;
-  font-size: 24px;
-  line-height: 30px;
+  font-size: 26px;
   font-weight: 700;
-  color: #1c1b19;
+  letter-spacing: -0.02em;
 }
-
 .auth-form-heading p {
   margin: 6px 0 0;
-  color: #57534c;
-  font-size: 14px;
+  color: var(--muted);
+  font-size: 15px;
 }
-
 .auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
+  display: grid;
+  gap: 16px;
 }
-
+.auth-field-new {
+  animation: rise 450ms var(--ease-out) backwards;
+}
 .auth-form label {
   display: block;
   margin-bottom: 6px;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
-  color: #1c1b19;
 }
-
 .auth-form input {
   width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 1px solid #d6d1c6;
-  border-radius: 10px;
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 14px;
   background: #ffffff;
-  color: #1c1b19;
+  color: var(--ink);
   font-size: 15px;
-  outline: none;
-  box-sizing: border-box;
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease;
 }
-
 .auth-form input:focus {
-  border-color: #0e5a52;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgb(47 179 163 / 22%);
 }
-
-.auth-form input::placeholder {
-  color: #8d8880;
-}
-
 .auth-form input[aria-invalid='true'] {
   border-color: #a3421a;
 }
-
 .auth-error {
-  margin: 5px 0 0;
+  margin: 6px 0 0;
   color: #a3421a;
-  font-size: 12px;
+  font-size: 13px;
 }
-
 .auth-submit {
-  width: 100%;
-  min-height: 52px;
+  position: relative;
+  min-height: 54px;
   margin-top: 8px;
+  overflow: hidden;
   border: 0;
-  border-radius: 12px;
-  background: #0e5a52;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0e5a52, #13776c);
+  box-shadow: 0 14px 30px -14px rgb(14 90 82 / 80%);
   color: #ffffff;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition:
+    transform var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease;
 }
-
-.auth-submit:hover {
-  background: #0a4540;
+.auth-submit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 30%) 50%, transparent 70%);
+  transform: translateX(-120%);
 }
-
+.auth-submit:hover:not(:disabled) {
+  box-shadow: 0 18px 36px -12px rgb(14 90 82 / 90%);
+}
+.auth-submit:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 700ms ease;
+}
+.auth-submit:active:not(:disabled) {
+  transform: scale(0.98);
+}
 .auth-submit:disabled {
-  opacity: 0.55;
+  opacity: 0.6;
   cursor: not-allowed;
 }
-
 .auth-switch {
-  margin: 24px 0 0;
-  color: #57534c;
-  font-size: 13px;
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 14px;
   text-align: center;
 }
-
 .auth-switch button {
   min-height: 44px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
-  color: #0e5a52;
-  font-size: 13px;
+  color: var(--accent);
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  padding: 0 4px;
+}
+.auth-cooldown {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }
 
-.auth-cooldown {
-  color: #8f5b00;
-  font-size: 13px;
-  margin-top: 6px;
+@keyframes ring-turn {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+@keyframes auth-shine {
+  to {
+    background-position: 100% 0;
+  }
+}
+@keyframes auth-ping {
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
 }
 
 @media (max-width: 800px) {
@@ -474,20 +572,33 @@ watch(
   .auth-layout {
     display: block;
     min-height: auto;
-    padding: 32px 20px 60px;
+    padding: 16px 16px 48px;
   }
   .auth-intro {
-    margin-bottom: 32px;
+    margin: 0 4px 28px;
   }
   .auth-intro h1 {
-    font-size: 36px;
+    margin-top: 16px;
+    font-size: 34px;
   }
-  .auth-intro-rule,
-  .auth-proof {
+  .auth-typed {
+    margin-top: 12px;
+    font-size: 17px;
+  }
+  .auth-proofs {
     display: none;
   }
   .auth-form-panel {
-    padding: 24px 20px;
+    padding: 26px 20px 22px;
+    border-radius: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-form-panel,
+  .auth-shine,
+  .auth-pulse::after {
+    animation: none;
   }
 }
 </style>

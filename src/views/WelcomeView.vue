@@ -268,11 +268,9 @@ async function finish() {
   justify-items: center;
   align-content: start;
   gap: 20px;
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100svh;
   padding: 20px 16px 40px;
   overflow: hidden;
-  background: var(--paper);
 }
 
 .welcome-glow {

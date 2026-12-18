@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useLogoutMutation } from '@/composables/useAuthMutations'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import { useAvatarStore } from '@/stores/avatar'
@@ -56,32 +57,36 @@ async function handleLogout() {
         <h2 class="section-title">Money tools</h2>
         <div class="grp">
           <RouterLink to="/insights" class="row">
+            <span class="av"><AppIcon name="insights" /></span>
             <div class="rt">
               <b>Weekly review & AI insights</b>
-              <span>Evidence-based spending changes</span>
+              <span>How your spending changed</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
           <RouterLink to="/inbox" class="row">
+            <span class="av"><AppIcon name="list" /></span>
             <div class="rt">
               <b>Import spending</b>
-              <span>Receipts, statements, and Gmail eReceipts</span>
+              <span>Receipts, statements and Gmail</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
           <RouterLink to="/statements" class="row">
+            <span class="av"><AppIcon name="receipt" /></span>
             <div class="rt">
               <b>Bank statements</b>
-              <span>Import PDF statements from Maybank, CIMB</span>
+              <span>Add expenses from a PDF</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
           <RouterLink to="/gmail" class="row">
+            <span class="av"><AppIcon name="mail" /></span>
             <div class="rt">
               <b>Gmail eReceipts</b>
-              <span>Grab, Shopee, and food delivery extraction</span>
+              <span>Find receipts in your email</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
         </div>
       </section>
@@ -92,9 +97,9 @@ async function handleLogout() {
           <div class="row" style="cursor: default">
             <div class="rt">
               <b>Reporting cycle</b>
-              <span>Spending totals reset each calendar month</span>
+              <span>Totals reset monthly</span>
             </div>
-            <strong style="font-size: 14px; font-weight: 600; color: #1c1b19"
+            <strong class="you-value"
               >1st of month</strong
             >
           </div>
@@ -103,30 +108,30 @@ async function handleLogout() {
               <b>Default currency</b>
               <span>Used for overview figures</span>
             </div>
-            <strong style="font-size: 14px; font-weight: 600; color: #1c1b19">{{
+            <strong class="you-value">{{
               user?.preferredCurrency || 'MYR'
             }}</strong>
           </div>
           <RouterLink to="/welcome" class="row">
             <div class="rt">
               <b>Retake money questions</b>
-              <span>Update your habits so suggestions stay relevant</span>
+              <span>Keep suggestions relevant</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
           <RouterLink :to="{ path: '/dashboard', query: { tour: '1' } }" class="row">
             <div class="rt">
               <b>Replay the tour</b>
               <span>A quick walk through the main screens</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
           <RouterLink to="/settings/privacy" class="row">
             <div class="rt">
               <b>Privacy & data</b>
-              <span>Export records or manage stored credentials</span>
+              <span>Download or delete your data</span>
             </div>
-            <span style="color: #0e5a52; font-size: 20px">›</span>
+            <span class="you-go" aria-hidden="true">›</span>
           </RouterLink>
           <button
             type="button"
@@ -141,7 +146,7 @@ async function handleLogout() {
               }}</b>
               <span>Leave this session on this device</span>
             </div>
-            <span style="color: #a3421a; font-size: 20px">›</span>
+            <span class="you-go" style="color: inherit" aria-hidden="true">›</span>
           </button>
         </div>
       </section>
@@ -155,7 +160,7 @@ async function handleLogout() {
   align-items: center;
   gap: 16px;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--panel);
 }
 
@@ -197,6 +202,25 @@ async function handleLogout() {
   color: var(--accent);
   font-size: 13px;
   font-weight: 700;
+}
+
+/* .row span styles the two-line text, so these need the extra class weight. */
+.row .you-go {
+  flex: none;
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.you-value {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.you-section .av {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--accent-tint);
 }
 
 .you-grid {

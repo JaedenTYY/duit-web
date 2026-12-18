@@ -126,7 +126,7 @@ async function handleReceiptClose() {
   <div class="activity-page">
     <PageHeader
       title="Activity"
-      description="All transactions captured from receipts, statements, and manual entries."
+      description="Everything you've recorded, newest first."
     />
 
     <section class="activity-tools" aria-label="Find transactions">
@@ -156,7 +156,7 @@ async function handleReceiptClose() {
           id="ledger-search"
           v-model="search"
           type="search"
-          placeholder="Search activity by merchant, note, or category"
+          placeholder="Search merchant, note or category"
           class="ledger-search"
           style="padding-left: 42px"
         />
@@ -286,7 +286,7 @@ async function handleReceiptClose() {
       @click.self="selectedTransaction = null"
     >
       <section
-        class="detail-sheet"
+        class="detail-sheet glass glass-sheet"
         role="dialog"
         aria-modal="true"
         aria-labelledby="transaction-detail-title"
@@ -312,17 +312,11 @@ async function handleReceiptClose() {
         </p>
 
         <p class="detail-amount">
-          <span style="font-size: 22px; color: #57534c; margin-right: 4px">{{
-            selectedTransaction.currency
-          }}</span>
           {{
             formatCurrency(
               selectedTransaction.amount,
               selectedTransaction.currency
             )
-              .split(' ')
-              .slice(1)
-              .join(' ')
           }}
         </p>
 
@@ -367,7 +361,7 @@ async function handleReceiptClose() {
             Edit transaction
           </button>
           <RouterLink
-            class="btn b1 detail-primary"
+            class="btn b2 detail-primary"
             :to="{ name: 'split-bill', query: { transaction: selectedTransaction.id } }"
             @click="selectedTransaction = null"
           >
@@ -421,7 +415,9 @@ async function handleReceiptClose() {
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  padding-bottom: 2px;
+  /* Runs to the screen edges, so chips scroll off the side instead of being cut mid-page. */
+  margin-inline: -20px;
+  padding: 2px 20px;
 }
 
 .filter-chips::-webkit-scrollbar {
@@ -437,10 +433,10 @@ async function handleReceiptClose() {
 }
 
 .activity-source select {
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid #e4e0d7;
-  border-radius: 9px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
   background: #ffffff;
   color: #1c1b19;
   font-size: 13px;
@@ -508,7 +504,8 @@ async function handleReceiptClose() {
   align-items: flex-end;
   justify-content: center;
   background: rgba(28, 27, 25, 0.42);
-  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
 
 .detail-sheet {
@@ -517,9 +514,7 @@ async function handleReceiptClose() {
   max-height: 90dvh;
   overflow: auto;
   padding: 8px 20px calc(24px + env(safe-area-inset-bottom, 0px));
-  border-radius: 24px 24px 0 0;
-  background: #ffffff;
-  box-shadow: 0 -8px 40px rgba(28, 27, 25, 0.16);
+  border-radius: 28px 28px 0 0;
 }
 
 .detail-head {
@@ -609,13 +604,15 @@ async function handleReceiptClose() {
   .filter-chips {
     flex-wrap: wrap;
     overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
   }
 
   .detail-layer {
     align-items: center;
   }
   .detail-sheet {
-    border-radius: 20px;
+    border-radius: 24px;
     padding: 24px 28px 28px;
   }
 }

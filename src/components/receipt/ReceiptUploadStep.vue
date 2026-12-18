@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import {
   RECEIPT_IMAGE_ACCEPT,
   validateReceiptImageFile,
@@ -93,7 +94,7 @@ onUnmounted(() => {
           type="file"
           :accept="RECEIPT_IMAGE_ACCEPT"
           @change="handleFileChange"
-        /><span class="receipt-camera" aria-hidden="true">▣</span
+        /><span class="receipt-camera"><AppIcon name="camera" /></span
         ><strong>Choose receipt image</strong
         ><small>Take a photo or select one from your phone</small></label
       >
@@ -118,8 +119,8 @@ onUnmounted(() => {
 </template>
 <style scoped>
 .receipt-drop {
-  border: 1px dashed #b6b1a7;
-  border-radius: 12px;
+  border: 1px dashed #a59f93;
+  border-radius: 16px;
   background: var(--paper);
 }
 .receipt-drop.dragging {
@@ -151,10 +152,10 @@ onUnmounted(() => {
   width: 48px;
   height: 48px;
   margin-bottom: 16px;
-  border-radius: 11px;
+  padding: 12px;
+  border-radius: 14px;
   background: var(--accent-tint);
   color: var(--accent);
-  font-size: 26px;
 }
 .receipt-drop strong {
   font-size: 14px;

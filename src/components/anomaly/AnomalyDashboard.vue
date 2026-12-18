@@ -156,7 +156,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
   line-height: 20px;
 }
 .anomaly-detail .anomaly-disclaimer {
-  font-size: 11px;
+  font-size: 12px;
 }
 .anomaly-actions {
   display: flex;
