@@ -131,6 +131,20 @@ describe('gmail store generated contract behavior', () => {
     expect(store.lastSync).toBeNull()
   })
 
+  it('says plainly when to check again, and that nothing was lost when Google fails', async () => {
+    const limited = apiError('ERR_RATE_LIMIT_429', 'Too many requests. Please try again later.', 429)
+    limited.response.headers = { 'retry-after': '295' }
+    vi.mocked(sync).mockRejectedValueOnce(limited)
+    const store = useGmailStore()
+
+    await store.sync()
+    expect(store.error).toBe('Gmail was checked a moment ago. You can check again in 5 minutes.')
+
+    vi.mocked(sync).mockRejectedValueOnce(apiError('ERR_SERVICE_UNAVAILABLE_503', 'External service temporarily unavailable.', 503))
+    await store.sync()
+    expect(store.error).toBe("Gmail or the receipt reader didn't answer. Receipts already found are saved, and you can try again now.")
+  })
+
   it('records stable API failure details without throwing from initialisation', async () => {
     vi.mocked(status).mockRejectedValue(apiError('ERR_AUTH_001', 'Authentication required', 401))
     const store = useGmailStore()
@@ -179,7 +193,7 @@ function apiError(code: string, message: string, statusCode = 422) {
     response: {
       status: statusCode,
       data: { error: { code, message, requestId: REQUEST_ID } },
-      headers: {},
+      headers: {} as Record<string, string>,
     },
   }
 }

@@ -66,13 +66,20 @@ export function parseRetryAfter(value: unknown, nowMs = Date.now()): number | nu
   return Math.max(0, Math.ceil((timestamp - nowMs) / 1000))
 }
 
+/** "8 seconds", "1 minute", "5 minutes": a wait people can read at a glance. */
+export function waitText(seconds: number): string {
+  if (seconds < 60) return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`
+  const minutes = Math.ceil(seconds / 60)
+  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+}
+
 export function apiFailureMessage(
   failure: ApiFailureDetails,
   fallback = 'An unexpected error occurred'
 ): string {
   const message = failure.message || fallback
   return failure.retryAfterSeconds !== null && failure.retryAfterSeconds > 0
-    ? `${message} Try again in ${failure.retryAfterSeconds} seconds.`
+    ? `${message} Try again in ${waitText(failure.retryAfterSeconds)}.`
     : message
 }
 

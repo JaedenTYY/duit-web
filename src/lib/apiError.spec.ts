@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiFailureMessage, extractApiFailure, parseRetryAfter } from './apiError'
+import { apiFailureMessage, extractApiFailure, parseRetryAfter, waitText } from './apiError'
 
 const BODY_ID = 'f64651f2-c852-4dd7-869a-c20a5a434534'
 const HEADER_ID = 'a9020667-e22e-447c-9ca2-e11fca20e13c'
@@ -151,5 +151,12 @@ describe('extractApiFailure', () => {
     expect(apiFailureMessage(failure)).toBe(
       'This operation is already in progress. Try again in 8 seconds.'
     )
+  })
+
+  it('reads waits in seconds below a minute and whole minutes above', () => {
+    expect(waitText(1)).toBe('1 second')
+    expect(waitText(59)).toBe('59 seconds')
+    expect(waitText(60)).toBe('1 minute')
+    expect(waitText(295)).toBe('5 minutes')
   })
 })
