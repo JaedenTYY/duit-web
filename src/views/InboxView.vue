@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import ReceiptUploadModal from '@/components/receipt/ReceiptUploadModal.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
-import FeatureActionCard from '@/components/shared/FeatureActionCard.vue'
 
 const showUpload = ref(false)
 
@@ -12,65 +12,35 @@ function handleUploadSuccess() {
 </script>
 
 <template>
-  <div class="space-y-6 pb-20">
+  <div class="import-page">
     <PageHeader
-      eyebrow="Import center"
-      title="Choose how to add spending"
-      description="All import options are visible here. Duit keeps every import reviewable before it becomes a transaction."
-    >
-      <template #actions>
-        <button
-          type="button"
-          class="inline-flex min-h-12 items-center justify-center rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98]"
-          @click="showUpload = true"
-        >
-          Scan receipt
-        </button>
-      </template>
-    </PageHeader>
-
-    <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <FeatureActionCard
-        title="Scan receipt"
-        description="Upload a receipt photo and let Google Vision plus Gemini draft the transaction."
-        status="Image upload"
-        icon="camera"
-        tone="mint"
-        action-label="Start scan"
-        @click="showUpload = true"
-      />
-      <FeatureActionCard
-        title="Split bill"
-        description="Turn one receipt into a guest-friendly bill claim flow for your group."
-        status="Shared expense"
-        icon="users"
-        tone="amber"
-        to="/split-bill"
-        action-label="Split"
-      />
-      <FeatureActionCard
-        title="Weekly insights"
-        description="Review your seven-day spending signal and unlock one practical insight."
-        status="Review"
-        icon="insights"
-        tone="sky"
-        to="/insights"
-        action-label="Check"
-      />
+      eyebrow="Import"
+      title="Import Spending"
+    />
+    <section class="import-group">
+      <button type="button" class="import-row" @click="showUpload = true">
+        <span class="import-icon"><AppIcon name="camera" /></span
+        ><span
+          ><strong>Scan receipt</strong
+          ><small>Add an expense from a photo.</small></span
+        ><b aria-hidden="true">›</b></button
+      ><RouterLink to="/statements" class="import-row"
+        ><span class="import-icon"><AppIcon name="receipt" /></span
+        ><span
+          ><strong>Import statement</strong
+          ><small>Review eligible expenses from a PDF.</small></span
+        ><b aria-hidden="true">›</b></RouterLink
+      ><RouterLink to="/gmail" class="import-row"
+        ><span class="import-icon"><AppIcon name="mail" /></span
+        ><span
+          ><strong>Gmail eReceipts</strong
+          ><small>Review receipt emails before adding them.</small></span
+        ><b aria-hidden="true">›</b></RouterLink
+      >
     </section>
-
-    <section class="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
-      <p class="text-xs font-black uppercase text-amber-600">
-        Why this screen exists
-      </p>
-      <h2 class="mt-2 text-2xl font-black text-slate-950">
-        Import methods should be visible, predictable, and reversible.
-      </h2>
-      <p class="mt-3 max-w-3xl text-sm font-semibold leading-6 text-slate-500">
-        HCI principle: users should not need to remember where features are. Receipt uploads, Gmail receipts, bank statements, bill splitting, and insight review are grouped by task.
-      </p>
-    </section>
-
+    <p class="import-note">
+      You can edit or remove an expense after it is saved.
+    </p>
     <ReceiptUploadModal
       v-if="showUpload"
       @close="showUpload = false"
@@ -78,3 +48,66 @@ function handleUploadSuccess() {
     />
   </div>
 </template>
+<style scoped>
+.import-page {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.import-group {
+  padding: 0 16px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+.import-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--sunken);
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+.import-row:last-child {
+  border-bottom: 0;
+}
+.import-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.import-row span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.import-row strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.import-row small,
+.import-note {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.import-row b {
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 400;
+}
+.import-note {
+  margin: 16px 0;
+}
+</style>

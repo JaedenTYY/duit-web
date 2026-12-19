@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { BillItem } from '@/types'
-import { formatCurrency } from '@/utils/currency'
+import { formatCurrency, formatQuantity } from '@/utils/currency'
 
 defineProps<{
   item: BillItem
@@ -8,20 +8,4 @@ defineProps<{
 }>()
 </script>
 
-<template>
-  <article class="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
-    <div class="flex items-start justify-between gap-4">
-      <div class="min-w-0">
-        <h3 class="truncate text-base font-bold text-slate-900">
-          {{ item.name }}
-        </h3>
-        <p class="mt-1 text-sm font-semibold text-slate-500">
-          {{ item.quantity }} <span class="mx-1 text-slate-300">×</span> {{ formatCurrency(item.unitPrice, currency) }}
-        </p>
-      </div>
-      <p class="shrink-0 text-lg font-black text-slate-900">
-        {{ formatCurrency(item.lineTotal, currency) }}
-      </p>
-    </div>
-  </article>
-</template>
+<template><article class="bill-item"><div><h3>{{ item.name }}</h3><p>{{ formatQuantity(item.quantity) }} × {{ formatCurrency(item.unitPrice, currency) }}</p></div><strong>{{ formatCurrency(item.lineTotal, currency) }}</strong></article></template><style scoped>.bill-item{display:flex;justify-content:space-between;gap:12px;min-height:64px;padding:12px 0;border-bottom:1px solid var(--sunken)}.bill-item:last-child{border-bottom:0}.bill-item h3{margin:0;font-size:15px;font-weight:500}.bill-item p{margin:4px 0 0;color:var(--muted);font-size:13px}.bill-item strong{white-space:nowrap;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}</style>

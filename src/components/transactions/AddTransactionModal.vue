@@ -1,10 +1,29 @@
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useTransactionStore } from '@/stores/transaction'
+import { useAuthStore } from '@/stores/auth'
 import type { Transaction, CategorisationResult } from '@/types'
-import api from '@/lib/api'
 import { logger } from '@/utils/logger'
 import CategorySuggestion from './CategorySuggestion.vue'
+import { useMerchantCategorisation } from '@/composables/useMerchantCategorisation'
+import type {
+  CreateTransactionRequestCurrency,
+  UpdateTransactionRequestCurrency,
+} from '@/api/generated/model'
+import {
+  normalizeDecimalInput,
+  validateAmountInput,
+  validateFxRateInput,
+} from '@/utils/financialDecimal'
+import {
+  instantToLocalDateTimeInput,
+  localDateTimeInputToInstant,
+} from '@/utils/localDateTime'
+import {
+  createTransactionOperationIdentity,
+  transactionOperationExpired,
+} from '@/utils/transactionOperation'
+import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -15,36 +34,72 @@ const props = defineProps<{
 }>()
 
 const store = useTransactionStore()
+const { categoriseMerchant, forgetMerchantCategoryPreference } =
+  useMerchantCategorisation()
 
 const isEditing = computed(() => Boolean(props.transaction))
-const amount = ref<number | null>(props.transaction ? Number(props.transaction.amount) : null)
-const currency = ref(props.transaction?.currency ?? 'MYR')
-const fxRate = ref<number>(props.transaction ? Number(props.transaction.fxRate) : 1)
+const amount = ref(props.transaction?.amount ?? '')
+// New expenses start in the currency chosen on the Profile page.
+const startCurrency = props.transaction?.currency ?? useAuthStore().user?.preferredCurrency ?? 'MYR'
+const currency = ref(startCurrency)
+const fxRate = ref(props.transaction?.fxRate ?? (startCurrency === 'MYR' ? '1.000000' : ''))
 const merchantName = ref(props.transaction?.merchantName ?? '')
 const categoryId = ref(props.transaction?.categoryId ?? '')
 const description = ref(props.transaction?.description ?? '')
+const rememberMerchantCategory = ref(false)
+const categorisationStatus = ref('')
+const financialError = ref('')
+const expectedVersion = ref(props.transaction?.version ?? 0)
+const operation = createTransactionOperationIdentity()
 const occurredAt = ref(
   props.transaction
-    ? new Date(props.transaction.occurredAt).toISOString().slice(0, 16)
-    : new Date().toISOString().slice(0, 16)
+    ? instantToLocalDateTimeInput(props.transaction.occurredAt)
+    : instantToLocalDateTimeInput(new Date().toISOString())
 )
 
 const showFxRate = computed(() => currency.value !== 'MYR')
+const canRememberMerchantCategory = computed(() => {
+  if (!merchantName.value.trim() || !categoryId.value) return false
+  return (
+    !props.transaction ||
+    categoryId.value !== (props.transaction.categoryId ?? '')
+  )
+})
 
 const categorisation = ref<CategorisationResult | null>(null)
+const dialogRef = ref<HTMLElement | null>(null)
 let debounceTimer: ReturnType<typeof setTimeout>
+let categorisationGeneration = 0
+
+useDialogFocusManagement(dialogRef, {
+  onEscape: requestClose,
+  canClose: () => !store.submitting,
+})
 
 async function fetchCategorisation(name: string) {
-  if (!name.trim()) {
+  const requestedMerchant = name.trim()
+  const generation = ++categorisationGeneration
+  if (!requestedMerchant) {
     categorisation.value = null
     return
   }
   try {
-    const res = await api.get<{ data: CategorisationResult }>('/merchants/categorise', {
-      params: { name }
-    })
-    categorisation.value = res.data.data
+    const result = await categoriseMerchant(requestedMerchant)
+    if (
+      generation !== categorisationGeneration ||
+      merchantName.value.trim() !== requestedMerchant
+    )
+      return
+    categorisation.value = result
+    categorisationStatus.value = ''
   } catch (err) {
+    if (
+      generation !== categorisationGeneration ||
+      merchantName.value.trim() !== requestedMerchant
+    )
+      return
+    categorisationStatus.value =
+      'Could not refresh the merchant category suggestion.'
     logger.error('Failed to fetch merchant categorisation', err)
   }
 }
@@ -56,6 +111,20 @@ watch(merchantName, (newVal) => {
   }, 500)
 })
 
+watch([merchantName, categoryId], () => {
+  if (!canRememberMerchantCategory.value) {
+    rememberMerchantCategory.value = false
+  }
+})
+
+watch(currency, (next, previous) => {
+  if (next === 'MYR') {
+    fxRate.value = '1.000000'
+  } else if (next !== previous) {
+    fxRate.value = ''
+  }
+})
+
 onMounted(() => {
   store.fetchCategories()
   if (merchantName.value) {
@@ -63,249 +132,398 @@ onMounted(() => {
   }
 })
 
+onUnmounted(() => {
+  clearTimeout(debounceTimer)
+  categorisationGeneration += 1
+})
+
+async function forgetPreference(merchantId: string) {
+  try {
+    await forgetMerchantCategoryPreference(merchantId)
+    await fetchCategorisation(merchantName.value)
+    categorisationStatus.value =
+      'Saved merchant category forgotten. Your selected transaction category was kept.'
+  } catch (err) {
+    categorisationStatus.value =
+      'Could not forget the saved merchant category. It is still unchanged.'
+    logger.error('Failed to forget merchant category preference', err)
+  }
+}
+
+const originalRateDate = ref(props.transaction ? occurredAt.value.slice(0, 10) : null)
+
+function clearRateOnDateChange() {
+  if (!originalRateDate.value || !showFxRate.value || !occurredAt.value) return
+  const nextDate = occurredAt.value.slice(0, 10)
+  if (nextDate !== originalRateDate.value) fxRate.value = ''
+}
+
 async function handleSubmit() {
-  if (amount.value === null) return
+  const amountError = validateAmountInput(amount.value)
+  const rateError = showFxRate.value ? validateFxRateInput(fxRate.value) : null
+  financialError.value = amountError ?? rateError ?? ''
+  if (financialError.value) return
+  if (!props.transaction && transactionOperationExpired(operation)) {
+    financialError.value =
+      'This submission is more than 24 hours old. Review transaction history before intentionally submitting it again.'
+    return
+  }
 
   try {
-    const payload = {
-      amount: amount.value,
-      currency: currency.value,
-      merchantName: merchantName.value || undefined,
+    const sharedPayload = {
+      amount: normalizeDecimalInput(amount.value),
+      currency: currency.value as CreateTransactionRequestCurrency &
+        UpdateTransactionRequestCurrency,
       categoryId: categoryId.value || undefined,
       description: description.value || undefined,
-      occurredAt: new Date(occurredAt.value).toISOString(),
-      fxRate: showFxRate.value ? fxRate.value : undefined,
+      occurredAt: localDateTimeInputToInstant(occurredAt.value),
+      fxRate: showFxRate.value
+        ? normalizeDecimalInput(fxRate.value)
+        : undefined,
+      rememberMerchantCategory: rememberMerchantCategory.value,
     }
 
     if (props.transaction) {
-      await store.updateTransaction(props.transaction.id, payload)
+      await store.updateTransaction(props.transaction.id, {
+        ...sharedPayload,
+        expectedVersion: expectedVersion.value,
+      })
     } else {
-      await store.createTransaction(payload)
+      await store.createTransaction(
+        {
+          ...sharedPayload,
+          merchantName: merchantName.value || undefined,
+        },
+        operation.key
+      )
     }
     emit('close')
-  } catch {
-    // Error handled by store.error
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.name === 'TransactionStaleConflictError'
+    ) {
+      const current = (error as Error & { current?: Transaction | null })
+        .current
+      if (current) applyCurrentTransaction(current)
+      financialError.value = error.message
+    }
   }
+}
+
+function applyCurrentTransaction(current: Transaction) {
+  amount.value = current.amount
+  currency.value = current.currency
+  fxRate.value = current.fxRate
+  categoryId.value = current.categoryId ?? ''
+  description.value = current.description ?? ''
+  occurredAt.value = instantToLocalDateTimeInput(current.occurredAt)
+  originalRateDate.value = occurredAt.value.slice(0, 10)
+  expectedVersion.value = current.version
+  rememberMerchantCategory.value = false
+}
+
+function requestClose() {
+  if (store.submitting) return
+  emit('close')
 }
 </script>
 
 <template>
-  <div 
-    class="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/80 backdrop-blur-sm"
-    @click.self="emit('close')"
-  >
-    <!-- Bottom Sheet Container -->
-    <div class="fixed bottom-0 w-full max-w-2xl bg-white rounded-t-[3rem] border-t border-slate-200 p-8 pt-12 pb-14 shadow-2xl shadow-slate-200/50 transform transition-transform animate-slide-up">
-      <!-- Drag Handle -->
-      <div class="w-14 h-1.5 bg-slate-700/50 rounded-full absolute top-4 left-1/2 -translate-x-1/2" />
-
-      <div class="flex justify-between items-center mb-10">
+  <div class="transaction-layer" @click.self="requestClose">
+    <section
+      ref="dialogRef"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="transaction-dialog-title"
+      tabindex="-1"
+      class="transaction-sheet glass glass-sheet"
+    >
+      <div class="add-sheet-handle" />
+      <header class="transaction-sheet-head">
         <div>
-          <h2 class="text-3xl font-bold text-slate-900 tracking-tight">
-            {{ isEditing ? 'Edit Spending' : 'Track Spending' }}
+          <p>{{ isEditing ? 'Expenses' : 'New expense' }}</p>
+          <h2 id="transaction-dialog-title">
+            {{ isEditing ? 'Edit Transaction' : 'Add an Expense' }}
           </h2>
-          <p class="text-slate-400 font-medium">
-            {{ isEditing ? 'Update an existing record' : 'Record a new outflow stream' }}
-          </p>
         </div>
         <button
-          class="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-colors"
-          @click="emit('close')"
+          type="button"
+          :disabled="store.submitting"
+          aria-label="Close transaction dialog"
+          @click="requestClose"
         >
-          <svg
-            class="w-6 h-6"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          ><path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="2.5"
-            d="M6 18L18 6M6 6l12 12"
-          /></svg>
+          ×
         </button>
-      </div>
-
-      <form
-        class="space-y-8"
-        @submit.prevent="handleSubmit"
-      >
-        <!-- Value & Unit -->
-        <div class="grid grid-cols-3 gap-5">
-          <div class="col-span-2 space-y-2">
-            <label class="premium-label">Amount</label>
-            <input 
-              v-model="amount" 
-              name="amount"
-              type="number" 
-              step="0.01" 
-              required
-              placeholder="0.00"
-              class="premium-input text-2xl py-5"
-            >
-          </div>
-          <div class="space-y-2">
-            <label class="premium-label">Currency</label>
-            <div class="relative">
-              <select
-                v-model="currency"
-                class="premium-input appearance-none py-5 pr-10"
-              >
-                <option>MYR</option><option>SGD</option><option>IDR</option><option>USD</option><option>THB</option>
+      </header>
+      <form @submit.prevent="handleSubmit">
+        <p v-if="financialError" role="alert" class="transaction-error">
+          {{ financialError }}
+        </p>
+        <p v-if="store.error" role="alert" class="transaction-error">
+          {{ store.error }}
+        </p>
+        <div class="transaction-fields">
+          <div class="transaction-amount-grid">
+            <div>
+              <label for="transaction-amount">Amount</label
+              ><input
+                id="transaction-amount"
+                v-model="amount"
+                name="amount"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                required
+                placeholder="0.00"
+              />
+            </div>
+            <div>
+              <label for="transaction-currency">Currency</label
+              ><select id="transaction-currency" v-model="currency">
+                <option>MYR</option>
+                <option>SGD</option>
+                <option>IDR</option>
+                <option>USD</option>
+                <option>THB</option>
               </select>
-              <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                <svg
-                  class="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                ><path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="3"
-                  d="M19 9l-7 7-7-7"
-                /></svg>
-              </div>
             </div>
           </div>
-        </div>
-
-        <!-- Dynamic FX Multiplier -->
-        <div
-          v-if="showFxRate"
-          class="space-y-2 animate-fade-in"
-        >
-          <label class="premium-label text-blue-400 uppercase tracking-widest text-[10px]">Exchange Multiplier (1 {{ currency }} to MYR)</label>
-          <input
-            v-model="fxRate"
-            type="number"
-            step="0.0001"
-            required
-            class="premium-input border-blue-500/20 bg-blue-500/5"
-          >
-        </div>
-
-        <!-- Classification -->
-        <div class="space-y-4">
-          <div class="space-y-2">
-            <label class="premium-label">Merchant Name</label>
-            <input
+          <div v-if="showFxRate">
+            <label for="transaction-rate">Exchange rate to MYR</label
+            ><input
+              id="transaction-rate"
+              v-model="fxRate"
+              type="text"
+              inputmode="decimal"
+              autocomplete="off"
+              required
+            />
+          </div>
+          <div>
+            <label for="transaction-merchant">Merchant</label
+            ><input
+              v-if="!isEditing"
+              id="transaction-merchant"
               v-model="merchantName"
               type="text"
               maxlength="255"
-              placeholder="e.g. Starbucks..."
-              class="premium-input"
-            >
+              placeholder="e.g. Village Grocer"
+            />
+            <p v-else id="transaction-merchant" class="transaction-fixed">
+              {{ merchantName || 'No merchant recorded'
+              }}<small>Merchant cannot be changed for this record.</small>
+            </p>
           </div>
-
-          <div class="space-y-2">
-            <label class="premium-label">Category</label>
-            <div class="relative">
-              <select
-                v-model="categoryId"
-                required
-                class="premium-input appearance-none pr-10"
+          <div>
+            <label for="transaction-category">Category</label
+            ><select id="transaction-category" v-model="categoryId" required>
+              <option value="">Choose a category</option>
+              <option
+                v-for="cat in store.categories"
+                :key="cat.id"
+                :value="cat.id"
               >
-                <option value="">
-                  Select Classification
-                </option>
-                <option
-                  v-for="cat in store.categories"
-                  :key="cat.id"
-                  :value="cat.id"
-                >
-                  {{ cat.icon }} {{ cat.name }}
-                </option>
-              </select>
-              <div class="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                <svg
-                  class="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                ><path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="3"
-                  d="M19 9l-7 7-7-7"
-                /></svg>
-              </div>
-            </div>
-
-            <CategorySuggestion
+                {{ cat.name }}
+              </option></select
+            ><CategorySuggestion
               v-if="categorisation"
               :categorisation="categorisation"
               :categories="store.categories"
               @apply="categoryId = $event"
+              @forget="forgetPreference"
+            />
+            <p
+              v-if="categorisationStatus"
+              role="status"
+              aria-live="polite"
+              class="transaction-hint"
+            >
+              {{ categorisationStatus }}
+            </p>
+          </div>
+          <label v-if="canRememberMerchantCategory" class="transaction-remember"
+            ><input v-model="rememberMerchantCategory" type="checkbox" /><span
+              >Use this category next time for this merchant</span
+            ></label
+          >
+          <div>
+            <label for="transaction-note">Note <span>(optional)</span></label
+            ><input
+              id="transaction-note"
+              v-model="description"
+              type="text"
+              maxlength="500"
+              placeholder="Add a note"
+            />
+          </div>
+          <div>
+            <label for="transaction-date">Date and time</label
+            ><input
+              id="transaction-date"
+              v-model="occurredAt"
+              @change="clearRateOnDateChange"
+              type="datetime-local"
+              required
             />
           </div>
         </div>
-
-        <!-- Metadata -->
-        <div class="space-y-2">
-          <label class="premium-label">Description</label>
-          <input
-            v-model="description"
-            type="text"
-            maxlength="500"
-            placeholder="Notes (optional)..."
-            class="premium-input"
-          >
+        <div class="transaction-save">
+          <button type="submit" :disabled="store.submitting">
+            {{
+              store.submitting
+                ? 'Saving…'
+                : isEditing
+                  ? 'Save changes'
+                  : 'Save expense'
+            }}
+          </button>
         </div>
-
-        <!-- Timestamp -->
-        <div class="space-y-2">
-          <label class="premium-label">Date & Time</label>
-          <input
-            v-model="occurredAt"
-            type="datetime-local"
-            required
-            class="premium-input"
-          >
-        </div>
-
-        <!-- Protocol Error -->
-        <div
-          v-if="store.error"
-          class="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl text-red-400 text-xs font-bold uppercase tracking-wider"
-        >
-          System Error: {{ store.error }}
-        </div>
-
-        <!-- Transmission -->
-        <button 
-          type="submit" 
-          :disabled="store.submitting"
-          class="w-full py-5 bg-white text-slate-950 font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-slate-100 active:scale-[0.98] transition-all disabled:opacity-30 shadow-2xl shadow-slate-200/50 shadow-white/5 mt-4"
-        >
-          {{ store.submitting ? 'Saving...' : isEditing ? 'Save Changes' : 'Confirm Transaction' }}
-        </button>
       </form>
-    </div>
+    </section>
   </div>
 </template>
-
 <style scoped>
-.premium-input {
-  @apply w-full bg-slate-100 border border-slate-100 rounded-2xl px-6 py-4 text-slate-900 font-bold 
-         placeholder-slate-600 outline-none transition-all duration-300
-         focus:border-blue-500/50 focus:ring-4 focus:ring-blue-500/10 focus:bg-slate-800/60;
+.transaction-layer {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(28 27 25 / 42%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
 }
-.premium-label {
-  @apply block text-[11px] font-bold text-slate-400 uppercase tracking-widest px-1;
+.transaction-sheet {
+  width: 100%;
+  max-width: 580px;
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
 }
-@keyframes slide-up {
-  from { transform: translateY(100%); }
-  to { transform: translateY(0); }
+.transaction-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px 0 20px;
 }
-.animate-slide-up {
-  animation: slide-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.transaction-sheet-head p {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
 }
-.animate-fade-in {
-  animation: fadeIn 0.4s ease-out forwards;
+.transaction-sheet-head h2 {
+  margin: 0;
+  font-size: 21px;
 }
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.transaction-sheet-head button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 28px;
+}
+.transaction-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.transaction-fields label:not(.transaction-remember) {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.transaction-fields label span {
+  color: var(--muted);
+  font-weight: 400;
+}
+.transaction-fields input:not([type='checkbox']),
+.transaction-fields select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #d2cec5;
+  border-radius: var(--radius-field);
+  background: #fff;
+  color: var(--ink);
+  font-size: 15px;
+}
+.transaction-amount-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px;
+  gap: 10px;
+}
+.transaction-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.transaction-remember input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.transaction-fixed {
+  margin: 0;
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--paper);
+  font-size: 14px;
+}
+.transaction-fixed small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.transaction-hint {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.transaction-error {
+  padding: 12px;
+  border-radius: 9px;
+  background: #fbe4e1;
+  color: #8d1d18;
+  font-size: 13px;
+}
+.transaction-save {
+  position: sticky;
+  bottom: -20px;
+  margin: 20px -20px -20px;
+  padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: rgb(255 255 255 / 94%);
+}
+.transaction-save button {
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.transaction-save button:disabled {
+  opacity: 0.5;
+}
+@media (min-width: 700px) {
+  .transaction-layer {
+    align-items: center;
+  }
+  .transaction-sheet {
+    border-radius: 24px;
+    max-height: 88dvh;
+  }
 }
 </style>

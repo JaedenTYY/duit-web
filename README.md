@@ -9,19 +9,23 @@ The frontend is intentionally thin around financial truth: it renders and
 validates user interactions, but `duit-api` remains the authoritative system of
 record.
 
+Dependency integrity, SBOMs, scanning, and update policy are documented in
+[`docs/SUPPLY_CHAIN_SECURITY.md`](docs/SUPPLY_CHAIN_SECURITY.md).
+
 ## Tech Stack
 
 - Vue 3 Composition API with TypeScript
 - Vite for development and production builds
 - Vue Router for route-level navigation
 - TanStack Vue Query for server state, caching, retries, and mutations
-- Pinia for client/session state such as the JWT and authenticated user
+- Pinia for in-memory access-token and authenticated-user state
 - Orval-generated API clients from the backend OpenAPI contract
 - Axios with a shared bearer-token interceptor
-- vee-validate and zod for form validation
+- vee-validate for form validation
 - PrimeVue and Tailwind CSS for UI implementation
 - Playwright for browser smoke tests
 - Capacitor for Android and iOS native shells
+- Node 22.23.0 and npm 10.9.8 as the reproducible build toolchain
 
 ## Architecture
 
@@ -33,7 +37,7 @@ flowchart LR
         App["Vue app shell"]
         Router["Vue Router"]
         Views["Route views"]
-        Forms["vee-validate + zod"]
+        Forms["vee-validate"]
         Query["Vue Query"]
         Store["Pinia client state"]
         Generated["Orval generated API"]
@@ -66,11 +70,17 @@ flowchart LR
 | Layer | Owns | Does not own |
 | --- | --- | --- |
 | Vue views/components | Rendering, interaction flow, local UI state | Persisted financial truth |
-| vee-validate/zod | Client-side input constraints before API calls | Authorization or final business validation |
-| Vue Query | Server state reads, mutations, cache invalidation | Long-lived session identity |
-| Pinia | Token, authenticated user, client-only flags | Transactions, bills, receipts as independent truth |
+| vee-validate | Client-side input constraints before API calls | Authorization or final business validation |
+| Vue Query | Server state reads, mutations, cache invalidation | Browser-session authority |
+| Pinia | In-memory access token, authenticated user, client-only flags | Transactions, bills, receipts as independent truth |
 | Orval generated client | Typed endpoint functions from OpenAPI | Hand-written business rules |
 | `duit-api` | Authoritative validation, persistence, authorization | Browser-only presentation state |
+
+Access tokens are held in memory only. Reload recovery uses the API's rotating
+HttpOnly refresh cookie plus CSRF bootstrap; no access or refresh token is
+written to localStorage, sessionStorage, IndexedDB, URLs, or generated client
+state. The API and frontend origins must match the exact credentialed CORS and
+cookie topology documented by the backend in `docs/SESSION_SECURITY.md`.
 
 This split matters because server state is concurrent and shared. Vue Query
 keeps network state explicit, while Pinia avoids becoming a second database in
@@ -82,7 +92,7 @@ the browser.
 sequenceDiagram
     actor User
     participant View as Login/Register View
-    participant Form as vee-validate + zod
+    participant Form as vee-validate
     participant Query as Vue Query Mutation
     participant Client as Orval API Function
     participant Axios as Axios Mutator
@@ -174,6 +184,17 @@ npm run dev
 Vite prints the local browser URL and proxies `/api` requests to
 `http://127.0.0.1:8080`.
 
+For a production build, set the public API origin explicitly:
+
+```bash
+VITE_API_BASE_URL=https://api.example.com npm run build
+```
+
+`VITE_API_BASE_URL` is public build-time configuration, not a secret. Production
+builds reject missing, invalid, or non-HTTPS API URLs. Development keeps the
+existing `/api` default and Vite proxy. The Azure Static Web Apps SPA fallback
+configuration is copied to `dist/staticwebapp.config.json` during the build.
+
 ## Useful Commands
 
 | Command | Purpose |
@@ -183,11 +204,14 @@ Vite prints the local browser URL and proxies `/api` requests to
 | `npm run type-check` | Run `vue-tsc` without emitting files |
 | `npm run build` | Type-check and build production assets |
 | `npm run test:e2e` | Run Playwright browser smoke tests |
-| `npm run lint` | Run ESLint with `--fix` |
+| `npm run lint` | Run the non-fixing ESLint gate |
+| `npm run test` | Run Vitest component/unit tests |
+| `npm run sbom:prod` | Generate the production CycloneDX SBOM |
+| `npm run sbom:all` | Generate the full production/development CycloneDX SBOM |
 | `npm run preview` | Preview the production bundle |
 
-`npm run lint` modifies files because it includes `--fix`; review the diff
-before committing.
+Use the Node/npm versions declared in `.nvmrc` and `packageManager`. CI verifies
+those exact versions before `npm ci`.
 
 ## Capacitor
 

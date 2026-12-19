@@ -1,0 +1,117 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import SplitGroupView from './SplitGroupView.vue'
+
+const { route, router, api, guestApi } = vi.hoisted(() => ({
+  route: { params: {} as Record<string, string> },
+  router: { push: vi.fn() },
+  api: {
+    getSplitGroup: vi.fn(),
+    setSplitGroupBillPayer: vi.fn(),
+    closeSplitGroup: vi.fn(),
+    reopenSplitGroup: vi.fn(),
+  },
+  guestApi: { getGuestSplitGroup: vi.fn(), joinSplitGroup: vi.fn() },
+}))
+
+vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
+vi.mock('@/api/generated/split-group-controller/split-group-controller', () => api)
+vi.mock('@/api/generated/guest-split-group-controller/guest-split-group-controller', () => guestApi)
+
+function group(viewerParticipantToken: string | null = 'participant-alex') {
+  return {
+    id: 'group-1',
+    name: 'Penang trip',
+    status: 'open',
+    currency: 'MYR',
+    shareToken: 'group-share',
+    members: [
+      { id: 'jae', displayName: 'Jae', isOwner: true, isViewer: false },
+      { id: 'alex', displayName: 'Alex', isOwner: false, isViewer: true },
+    ],
+    bills: [
+      {
+        billId: 'bill-1',
+        shareToken: 'bill-share',
+        merchantName: 'Hotel',
+        status: 'active',
+        totalAmount: '600.0000',
+        claimedTotal: '550.0000',
+        paidByMemberId: 'jae',
+        expiresAt: '2026-12-25T00:00:00Z',
+        createdAt: '2026-12-18T00:00:00Z',
+        viewerParticipantToken,
+      },
+    ],
+    balances: [
+      { memberId: 'jae', paid: '550.0000', owed: '300.0000', net: '250.0000' },
+      { memberId: 'alex', paid: '0.0000', owed: '250.0000', net: '-250.0000' },
+    ],
+    transfers: [{ fromMemberId: 'alex', toMemberId: 'jae', amount: '250.0000' }],
+    unclaimedTotal: '50.0000',
+  }
+}
+
+describe('SplitGroupView', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    route.params = { shareToken: 'group-share' }
+  })
+
+  it('shows a joined guest who pays whom and what is still unclaimed', async () => {
+    localStorage.setItem('duit_group_member_group-share', 'member-alex')
+    guestApi.getGuestSplitGroup.mockResolvedValue({ data: group() })
+
+    const wrapper = mount(SplitGroupView)
+    await flushPromises()
+
+    expect(guestApi.getGuestSplitGroup).toHaveBeenCalledWith('group-share', { 'X-Member-Token': 'member-alex' })
+    expect(wrapper.text()).toContain('Alex pays Jae')
+    expect(wrapper.text()).toContain('RM 250.00')
+    expect(wrapper.text()).toContain("RM 50.00 isn't claimed by anyone yet")
+  })
+
+  it('opens the bill page already signed in as this member', async () => {
+    localStorage.setItem('duit_group_member_group-share', 'member-alex')
+    guestApi.getGuestSplitGroup.mockResolvedValue({ data: group() })
+    const wrapper = mount(SplitGroupView)
+    await flushPromises()
+
+    await wrapper.findAll('button').find(button => button.text() === 'Pick my items')!.trigger('click')
+
+    expect(localStorage.getItem('duit_guest_participant_bill-share')).toBe('participant-alex')
+    expect(router.push).toHaveBeenCalledWith({ name: 'guest-bill-split', params: { shareToken: 'bill-share' } })
+  })
+
+  it('asks a new guest for their name and keeps the member token', async () => {
+    guestApi.getGuestSplitGroup.mockResolvedValue({ data: group(null) })
+    guestApi.joinSplitGroup.mockResolvedValue({ data: { memberToken: 'member-new', group: group() } })
+    const wrapper = mount(SplitGroupView)
+    await flushPromises()
+
+    await wrapper.get('#group-member-name').setValue('Mei')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(guestApi.joinSplitGroup).toHaveBeenCalledWith(
+      'group-share',
+      { displayName: 'Mei' },
+      { 'Idempotency-Key': expect.any(String) },
+    )
+    expect(localStorage.getItem('duit_group_member_group-share')).toBe('member-new')
+    expect(wrapper.find('#group-member-name').exists()).toBe(false)
+  })
+
+  it('lets the owner change who paid a receipt', async () => {
+    route.params = { id: 'group-1' }
+    api.getSplitGroup.mockResolvedValue({ data: group() })
+    api.setSplitGroupBillPayer.mockResolvedValue({ data: group() })
+    const wrapper = mount(SplitGroupView, { global: { stubs: { QRShareCard: true } } })
+    await flushPromises()
+
+    await wrapper.get('select').setValue('alex')
+
+    expect(api.setSplitGroupBillPayer).toHaveBeenCalledWith('group-1', 'bill-1', { paidByMemberId: 'alex' })
+  })
+})

@@ -1,28 +1,18 @@
+import { CURRENCY_CATALOGUE, isSupportedCurrency, roundDecimalForDisplay } from './financialDecimal'
+
 export function formatCurrency(amount: string, currency: string): string {
-  const value = parseFloat(amount)
-  
-  const locales: Record<string, string> = {
-    MYR: 'ms-MY',
-    SGD: 'en-SG',
-    IDR: 'id-ID',
-    USD: 'en-US',
-  }
+  if (!isSupportedCurrency(currency)) return `${currency} ${amount}`
+  const policy = CURRENCY_CATALOGUE[currency]
+  const rounded = roundDecimalForDisplay(amount, policy.displayScale)
+  const negative = rounded.startsWith('-')
+  const unsigned = negative ? rounded.slice(1) : rounded
+  const [integer, fraction] = unsigned.split('.')
+  const groupedInteger = BigInt(integer).toLocaleString(policy.locale)
+  const formatted = fraction === undefined ? groupedInteger : `${groupedInteger}.${fraction}`
+  return `${negative ? '-' : ''}${policy.symbol} ${formatted}`
+}
 
-  const currencySymbols: Record<string, string> = {
-    MYR: 'RM',
-    SGD: 'S$',
-    IDR: 'Rp',
-    USD: 'US$',
-  }
-
-  const formatter = new Intl.NumberFormat(locales[currency] || 'en-US', {
-    style: 'decimal',
-    minimumFractionDigits: currency === 'IDR' ? 0 : 2,
-    maximumFractionDigits: currency === 'IDR' ? 0 : 2,
-  })
-
-  const formattedValue = formatter.format(value)
-  const symbol = currencySymbols[currency] || currency
-
-  return `${symbol} ${formattedValue}`
+/** "2.0000" reads as "2", "1.5000" as "1.5". */
+export function formatQuantity(quantity: string): string {
+  return quantity.includes('.') ? quantity.replace(/\.?0+$/, '') : quantity
 }

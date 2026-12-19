@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBillStore } from '@/stores/bill'
-import { useReceiptStore, type ConfirmExtractionPayload } from '@/stores/receipt'
+import {
+  useReceiptStore,
+  type ConfirmExtractionPayload,
+} from '@/stores/receipt'
 import { useTransactionStore } from '@/stores/transaction'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
+import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
+import { formatCurrency } from '@/utils/currency'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -19,11 +25,33 @@ const transactionStore = useTransactionStore()
 
 const step = ref<'upload' | 'choose' | 'reviewing' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
-const isWorking = computed(() => receiptStore.uploading || receiptStore.confirming || billStore.uploading)
+const dialogRef = ref<HTMLElement | null>(null)
+const savedLine = ref('')
+let closeTimer: number | undefined
+// The photo the scan line sweeps over while Duit reads it.
+const previewUrl = ref<string | null>(null)
+watch(selectedFile, (file) => {
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+  previewUrl.value = file ? URL.createObjectURL(file) : null
+})
+// This dialog can open from any page, so it cannot rely on the page having loaded categories.
+onMounted(() => transactionStore.fetchCategories())
+onUnmounted(() => {
+  window.clearTimeout(closeTimer)
+  if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
+})
+const isWorking = computed(
+  () => receiptStore.uploading || receiptStore.confirming || billStore.uploading
+)
 const currentError = computed(() => receiptStore.error || billStore.error)
 const workingLabel = computed(() => {
-  if (billStore.uploading) return 'Creating bill split...'
-  return receiptStore.uploading ? 'Scanning receipt...' : 'Saving transaction...'
+  if (billStore.uploading) return 'Setting up your bill split…'
+  return receiptStore.uploading ? 'Reading your receipt…' : 'Saving your expense…'
+})
+
+useDialogFocusManagement(dialogRef, {
+  onEscape: closeModal,
+  canClose: () => !isWorking.value,
 })
 
 function handleFileSelected(file: File) {
@@ -58,11 +86,17 @@ async function handleSplitBill() {
 }
 
 async function handleConfirm(payload: ConfirmExtractionPayload) {
+  if (receiptStore.confirming) return
   try {
     const newTransaction = await receiptStore.confirmExtraction(payload)
-    transactionStore.transactions = [newTransaction, ...transactionStore.transactions]
+    transactionStore.recordCreatedTransaction(newTransaction)
+    const amount = formatCurrency(newTransaction.amount, newTransaction.currency)
+    savedLine.value = newTransaction.merchantName
+      ? `${amount} at ${newTransaction.merchantName}`
+      : amount
+    await transactionStore.reconcileAfterFinancialMutation()
     step.value = 'done'
-    setTimeout(() => {
+    closeTimer = window.setTimeout(() => {
       emit('success')
       emit('close')
     }, 1500)
@@ -85,6 +119,7 @@ function handleBack() {
 }
 
 function closeModal() {
+  if (isWorking.value) return
   receiptStore.reset()
   billStore.error = null
   emit('close')
@@ -92,212 +127,382 @@ function closeModal() {
 </script>
 
 <template>
-  <Teleport to="body">
-    <div
-      class="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:items-center sm:p-4"
-      @click.self="closeModal"
-    >
-      <div class="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-[2rem] border border-white/70 bg-white shadow-2xl shadow-slate-950/20 sm:max-h-[88vh]">
-        <!-- Loading Overlay -->
-        <div
-          v-if="isWorking"
-          class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/85 backdrop-blur-sm"
-        >
-          <div class="mb-4 h-12 w-12 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
-          <p class="font-black text-slate-950">
-            {{ workingLabel }}
-          </p>
-          <p class="mt-1 text-sm font-medium text-slate-500">
-            Keep this sheet open while Duit reads the details.
-          </p>
+  <Teleport to="body"
+    ><div class="receipt-layer" @click.self="closeModal">
+      <div
+        ref="dialogRef"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="receipt-dialog-title"
+        tabindex="-1"
+        class="receipt-sheet glass glass-sheet"
+      >
+        <div class="receipt-head">
+          <div>
+            <p>
+              {{
+                step === 'upload'
+                  ? 'Capture'
+                  : step === 'choose'
+                    ? 'Receipt ready'
+                    : step === 'reviewing'
+                      ? 'Review'
+                      : 'Done'
+              }}
+            </p>
+            <h2 id="receipt-dialog-title">
+              {{
+                step === 'upload'
+                  ? 'Scan a Receipt'
+                  : step === 'choose'
+                    ? 'What would you like to do?'
+                    : step === 'reviewing'
+                      ? 'Review receipt details'
+                      : 'Receipt saved'
+              }}
+            </h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close receipt scanner"
+            :disabled="isWorking"
+            @click="closeModal"
+          >
+            ×
+          </button>
         </div>
-
-        <!-- Content -->
-        <div class="overflow-y-auto p-5 sm:p-8">
-          <div v-if="step === 'upload'">
-            <div class="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <p class="text-xs font-black uppercase tracking-[0.18em] text-blue-600">
-                  Receipt capture
-                </p>
-                <h2 class="mt-1 text-2xl font-black tracking-tight text-slate-950">
-                  Scan or upload receipt
-                </h2>
-                <p class="mt-1 text-sm font-medium leading-6 text-slate-500">
-                  Add a clear photo first. Then choose whether to save it as an expense or create a bill split.
-                </p>
-              </div>
-              <button
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
-                aria-label="Close receipt scanner"
-                @click="closeModal"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-6 w-6"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
+        <div class="receipt-content">
+          <div v-if="isWorking" class="receipt-working" role="status">
             <div
-              v-if="currentError"
-              class="mb-6 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700"
+              v-if="receiptStore.uploading && previewUrl"
+              class="receipt-scan"
+              aria-hidden="true"
             >
-              {{ currentError }}
+              <img :src="previewUrl" alt="" />
+              <span class="receipt-scan-line" />
             </div>
-
+            <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{
+              workingLabel
+            }}</strong>
+            <p>Keep this open while Duit reads the details.</p>
+          </div>
+          <p v-if="currentError" role="alert" class="receipt-error">
+            {{ currentError }}
+          </p>
+          <template v-if="step === 'upload'"
+            ><p class="receipt-help">
+              Fit the whole receipt in the photo. You'll check everything before
+              it's saved.
+            </p>
             <ReceiptUploadStep
               action-label="Continue"
-              @file-selected="handleFileSelected"
-            />
-          </div>
-
-          <div v-else-if="step === 'choose'">
-            <div class="mb-6 flex items-start justify-between gap-4">
-              <div>
-                <p class="text-xs font-black uppercase tracking-[0.18em] text-emerald-600">
-                  Receipt ready
-                </p>
-                <h2 class="mt-1 text-2xl font-black tracking-tight text-slate-950">
-                  What should Duit do with it?
-                </h2>
-                <p class="mt-1 text-sm font-medium leading-6 text-slate-500">
-                  Choose one path. Duit will only call the API needed for that action.
-                </p>
-              </div>
-              <button
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
-                aria-label="Close receipt scanner"
-                @click="closeModal"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  class="h-6 w-6"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </svg>
-              </button>
-            </div>
-
-            <div
-              v-if="currentError"
-              class="mb-6 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700"
-            >
-              {{ currentError }}
-            </div>
-
-            <div class="space-y-3">
-              <button
-                type="button"
-                class="flex w-full items-center gap-4 rounded-[1.5rem] border border-emerald-100 bg-emerald-50 p-4 text-left transition hover:border-emerald-200 hover:bg-emerald-100/70 active:scale-[0.99]"
-                @click="handleAddExpense"
-              >
-                <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-emerald-700 shadow-sm">
-                  <svg
-                    class="h-6 w-6"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.3"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M8 7h8M8 11h8M8 15h4M6 3h12a1 1 0 0 1 1 1v17l-3-2-3 2-3-2-3 2-3-2V4a1 1 0 0 1 1-1Z"
-                    />
-                  </svg>
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-base font-black text-slate-950">Add to expenses</span>
-                  <span class="mt-1 block text-sm font-semibold leading-5 text-slate-600">
-                    Extract merchant, total, date, and category for your transaction list.
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                class="flex w-full items-center gap-4 rounded-[1.5rem] border border-amber-100 bg-amber-50 p-4 text-left transition hover:border-amber-200 hover:bg-amber-100/70 active:scale-[0.99]"
-                @click="handleSplitBill"
-              >
-                <span class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white text-amber-700 shadow-sm">
-                  <svg
-                    class="h-6 w-6"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2.3"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M21 20v-2a4 4 0 0 0-3-3.87M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17 3.13a4 4 0 0 1 0 7.75"
-                    />
-                  </svg>
-                </span>
-                <span class="min-w-0">
-                  <span class="block text-base font-black text-slate-950">Split bill</span>
-                  <span class="mt-1 block text-sm font-semibold leading-5 text-slate-600">
-                    Create item choices, share a guest link, and track who has settled.
-                  </span>
-                </span>
-              </button>
-            </div>
-
+              @file-selected="handleFileSelected" /></template
+          ><template v-else-if="step === 'choose'"
+            ><p class="receipt-help">{{ selectedFile?.name }} is ready.</p>
             <button
               type="button"
-              class="mt-5 min-h-11 w-full rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-600 transition hover:bg-slate-50"
-              @click="handleBack"
+              class="receipt-choice"
+              @click="handleAddExpense"
             >
+              <span class="receipt-choice-icon"><AppIcon name="plus" /></span
+              ><span
+                ><strong>Add an expense</strong
+                ><small
+                  >Review merchant, amount, date, and category.</small
+                ></span
+              ><b>›</b></button
+            ><button
+              type="button"
+              class="receipt-choice"
+              @click="handleSplitBill"
+            >
+              <span class="receipt-choice-icon"><AppIcon name="users" /></span
+              ><span
+                ><strong>Split this bill</strong
+                ><small>Let friends choose items from the receipt.</small></span
+              ><b>›</b></button
+            ><button type="button" class="receipt-back" @click="handleBack">
               Choose another image
-            </button>
-          </div>
-
-          <div v-else-if="step === 'reviewing' && receiptStore.extraction">
-            <ReceiptReviewStep
-              :extraction="receiptStore.extraction"
-              :categories="transactionStore.categories"
-              @confirm="handleConfirm"
-              @back="handleBack"
-            />
-          </div>
-
-          <div
-            v-else-if="step === 'done'"
-            class="text-center py-12"
-          >
-            <div class="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-[1.75rem] bg-emerald-50 text-4xl text-emerald-600">
-              ✓
-            </div>
-            <h2 class="mb-2 text-2xl font-black tracking-tight text-slate-950">
-              Receipt saved
-            </h2>
-            <p class="font-medium text-slate-500">
-              Transaction has been added to your list.
-            </p>
+            </button></template
+          ><ReceiptReviewStep
+            v-else-if="step === 'reviewing' && receiptStore.extraction"
+            :extraction="receiptStore.extraction"
+            :categories="transactionStore.categories"
+            :confirming="receiptStore.confirming"
+            @confirm="handleConfirm"
+            @back="handleBack"
+            @retry-categories="transactionStore.fetchCategories()"
+          />
+          <div v-else-if="step === 'done'" class="receipt-done">
+            <span aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </span>
+            <h3>Saved to Expenses</h3>
+            <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
           </div>
         </div>
       </div>
-    </div>
-  </Teleport>
+    </div></Teleport
+  >
 </template>
+<style scoped>
+.receipt-layer {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(28 27 25 / 42%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: fade var(--dur-base) ease backwards;
+}
+.receipt-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 94dvh;
+  overflow: hidden;
+  border-radius: 28px 28px 0 0;
+  animation: sheet-up var(--dur-slow) var(--ease-out) backwards;
+}
+/* Each step's content fades up as it replaces the last. */
+.receipt-content > :not(.receipt-working) {
+  animation: rise var(--dur-base) var(--ease-out) backwards;
+}
+.receipt-scan {
+  position: relative;
+  width: 150px;
+  height: 200px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px -12px rgb(14 90 82 / 45%);
+}
+.receipt-scan img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.receipt-scan-line {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  background: linear-gradient(180deg, transparent, rgb(47 179 163 / 8%) 35%, rgb(47 179 163 / 28%) 65%, rgb(47 179 163 / 60%) 88%, #2fb3a3);
+  animation: scan 1.6s var(--ease-out) infinite alternate;
+}
+@keyframes scan {
+  from {
+    transform: translateY(-40px);
+  }
+  to {
+    transform: translateY(200px);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+.receipt-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 20px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+.receipt-head p {
+  margin: 0 0 4px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.receipt-head h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.receipt-head button {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 28px;
+}
+.receipt-content {
+  position: relative;
+  overflow-y: auto;
+  padding: 20px 20px calc(26px + env(safe-area-inset-bottom));
+}
+.receipt-help {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+.receipt-working {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgb(255 255 255 / 95%);
+  text-align: center;
+}
+.receipt-working strong {
+  font-size: 15px;
+}
+.receipt-working p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.receipt-spinner {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 15px;
+  border: 3px solid var(--accent-tint);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.receipt-error {
+  padding: 12px;
+  border: 1px solid #e9a5a0;
+  border-radius: 9px;
+  background: #fbe4e1;
+  color: #8d1d18;
+  font-size: 13px;
+}
+.receipt-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: transparent;
+  text-align: left;
+}
+.receipt-choice-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+.receipt-choice > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.receipt-choice strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.receipt-choice small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.receipt-choice b {
+  color: var(--accent);
+  font-size: 22px;
+  font-weight: 400;
+}
+.receipt-back {
+  min-height: 44px;
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.receipt-done {
+  text-align: center;
+  padding: 40px 10px;
+}
+.receipt-done span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: auto;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  animation: pop 520ms var(--ease-spring) backwards;
+}
+/* A ring that ripples out once from the tick. */
+.receipt-done span::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  animation: ring 700ms 150ms ease-out both;
+}
+.receipt-done path {
+  stroke-dasharray: 24;
+  animation: draw 360ms 200ms var(--ease-out) backwards;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+@keyframes ring {
+  to {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.receipt-done h3 {
+  margin: 18px 0 5px;
+  font-size: 20px;
+}
+.receipt-done p {
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (min-width: 700px) {
+  .receipt-layer {
+    align-items: center;
+  }
+  .receipt-sheet {
+    max-height: 88dvh;
+    border-radius: 24px;
+  }
+}
+</style>

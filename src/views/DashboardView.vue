@@ -1,311 +1,998 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
-import { Doughnut } from 'vue-chartjs'
-import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
-import type { TooltipItem } from 'chart.js'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { listReviewItems } from '@/api/generated/review-controller/review-controller'
+import { useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
+import { useBillStore } from '@/stores/bill'
+import { useAnomalyStore } from '@/stores/anomaly'
+import { useInsightStore } from '@/stores/insight'
+import { useHabitsStore } from '@/stores/habits'
+import { recommendedActions } from '@/utils/habitGuide'
 import { formatCurrency } from '@/utils/currency'
-import EmptyState from '@/components/shared/EmptyState.vue'
+import { useCountUp } from '@/composables/useCountUp'
+import { toPresentationNumber } from '@/utils/financialDecimal'
+import {
+  currentReportingYearMonth,
+  REPORTING_TIME_ZONE,
+} from '@/utils/localDateTime'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
-import HabitSummaryCard from '@/components/shared/HabitSummaryCard.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
-import FeatureActionCard from '@/components/shared/FeatureActionCard.vue'
+import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
+import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { useAvatarStore } from '@/stores/avatar'
+import { useAuthStore } from '@/stores/auth'
 
-ChartJS.register(ArcElement, Tooltip, Legend)
-
-const store = useTransactionStore()
+const router = useRouter()
+const transactions = useTransactionStore()
+const bills = useBillStore()
+const anomalies = useAnomalyStore()
+const insights = useInsightStore()
+const habits = useHabitsStore()
+const avatarStore = useAvatarStore()
+const auth = useAuthStore()
+const userInitial = computed(() => (auth.user?.fullName || 'Y').charAt(0).toUpperCase())
 
 const now = new Date()
-const month = now.getMonth() + 1
-const year = now.getFullYear()
+const { year, month } = currentReportingYearMonth(now)
+const period = new Intl.DateTimeFormat('en-MY', {
+  month: 'long',
+  timeZone: REPORTING_TIME_ZONE,
+}).format(now)
 
-onMounted(async () => {
-  await Promise.all([
-    store.fetchMonthlySummary(year, month),
-    store.fetchTransactions(true)
+const spentAmount = useCountUp(() => transactions.monthlySummary?.totalSpend)
+const spentDisplay = computed(() => {
+  const summary = transactions.monthlySummary
+  return summary && spentAmount.value
+    ? formatCurrency(spentAmount.value, summary.currency)
+    : null
+})
+
+// Friends' shares of bills you paid: money that left your account but isn't your spending.
+const forFriends = computed(() => {
+  const summary = transactions.monthlySummary
+  const amount = summary ? Number(summary.paidOut) - Number(summary.totalSpend) : 0
+  return amount > 0.005 ? formatCurrency(amount.toFixed(4), summary!.currency) : null
+})
+
+const recent = computed(() => transactions.transactions.slice(0, 5))
+// First-steps checklist: opening a task ticks it, and once every task is ticked the card is gone for good.
+// shortcut: ticks live in this browser only, move them to the preferences API if they must follow the user across devices.
+const stepsKey = `duit.firstSteps.v1:${auth.user?.id ?? 'anon'}`
+const doneSteps = ref<string[]>(JSON.parse(localStorage.getItem(stepsKey) ?? '[]'))
+function tickStep(to: string) {
+  if (doneSteps.value.includes(to)) return
+  doneSteps.value = [...doneSteps.value, to]
+  localStorage.setItem(stepsKey, JSON.stringify(doneSteps.value))
+}
+const plan = computed(() =>
+  habits.habits && transactions.transactions.length < 5
+    ? recommendedActions(habits.habits)
+    : []
+)
+const planDone = computed(() => plan.value.filter((action) => doneSteps.value.includes(action.to)).length)
+const showPlan = computed(() => plan.value.length > 0 && planDone.value < plan.value.length)
+const pendingAnomalies = computed(() =>
+  anomalies.anomalies.filter((alert) => alert.status === 'pending')
+)
+const pendingAlert = computed(() => pendingAnomalies.value[0])
+// Recorded-twice and transfer suggestions; failures only hide the row, the page itself shows errors.
+const reviewItems = ref(0)
+void listReviewItems().then((response) => { reviewItems.value = response.data.length }, () => undefined)
+const toReviewCount = computed(
+  () => pendingAnomalies.value.length + reviewItems.value + Number(Boolean(bills.bill))
+)
+const latestInsight = computed(() => insights.insights[0])
+const weeklyComparison = computed(() => {
+  const content = latestInsight.value?.content
+  if (!content?.spendingTrend) return []
+
+  const weeks = [
+    { label: 'Previous week', amount: content.spendingTrend.previousTotal },
+    { label: 'Reviewed week', amount: content.spendingTrend.currentTotal },
+  ]
+  const peak = Math.max(
+    ...weeks.map(({ amount }) => toPresentationNumber(amount))
+  )
+  if (peak <= 0) return []
+
+  return weeks.map(({ label, amount }) => ({
+    label,
+    total: formatCurrency(amount, content.currency),
+    height: Math.max(0, (toPresentationNumber(amount) / peak) * 100) + '%',
+  }))
+})
+
+const dateLabel = (value: string) =>
+  new Date(value).toLocaleDateString('en-MY', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: REPORTING_TIME_ZONE,
+  })
+
+const initials = (name: string | null | undefined) =>
+  (name?.trim() || 'TX')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+
+function avatarStyle(categoryName?: string | null) {
+  const category = (categoryName || '').toLowerCase()
+  if (category.includes('food') || category.includes('dining'))
+    return { background: '#f6e8da', color: '#8a4e17' }
+  if (category.includes('grocer'))
+    return { background: '#e4ede7', color: '#2f5e45' }
+  if (category.includes('shop'))
+    return { background: '#f2e6ea', color: '#7a3a50' }
+  if (category.includes('transp') || category.includes('grab'))
+    return { background: '#e3eaf2', color: '#2f527a' }
+  if (category.includes('bill') || category.includes('util'))
+    return { background: '#eae7f2', color: '#4f4778' }
+  return {}
+}
+
+const searchInput = ref<HTMLInputElement | null>(null)
+const search = ref('')
+function handleKeydown(event: KeyboardEvent) {
+  if (
+    event.key !== '/' ||
+    event.defaultPrevented ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    !searchInput.value?.offsetWidth ||
+    (event.target instanceof HTMLElement &&
+      event.target.closest(
+        'input, textarea, select, [contenteditable], [role="dialog"]'
+      ))
+  ) {
+    return
+  }
+  event.preventDefault()
+  searchInput.value.focus()
+}
+
+function handleSearchSubmit() {
+  const query = search.value.trim()
+  if (query) void router.push({ path: '/transactions', query: { q: query } })
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleKeydown)
+  void Promise.allSettled([
+    transactions.fetchMonthlySummary(year, month),
+    transactions.fetchTransactions(true),
+    anomalies.fetchAnomalies(),
+    insights.fetchInsights(),
   ])
 })
-
-const monthName = computed(() => now.toLocaleDateString('en-MY', { month: 'long', year: 'numeric' }))
-const categoriesToShow = computed(() => store.monthlySummary?.byCategory?.slice(0, 5) ?? [])
-const topCategory = computed(() => store.monthlySummary?.byCategory?.[0] ?? null)
-const recentTransactions = computed(() => store.transactions.slice(0, 4))
-const completedTasks = computed(() => {
-  let count = 0
-  if (store.transactions.length > 0) count += 1
-  if (categoriesToShow.value.length > 0) count += 1
-  if (store.monthlySummary) count += 1
-  return count
-})
-
-const chartData = computed(() => {
-  if (!categoriesToShow.value.length) {
-    return {
-      labels: ['No data'],
-      datasets: [{ backgroundColor: ['#e2e8f0'], data: [1], borderWidth: 0 }]
-    }
-  }
-
-  return {
-    labels: categoriesToShow.value.map(category => category.categoryName),
-    datasets: [
-      {
-        backgroundColor: categoriesToShow.value.map(category => category.categoryColor || '#10b981'),
-        data: categoriesToShow.value.map(category => parseFloat(category.total)),
-        borderWidth: 0,
-        hoverOffset: 8,
-        borderRadius: 6
-      }
-    ]
-  }
-})
-
-const chartOptions = {
-  responsive: true,
-  maintainAspectRatio: false,
-  cutout: '76%',
-  plugins: {
-    legend: { display: false },
-    tooltip: {
-      backgroundColor: 'rgba(15, 23, 42, 0.92)',
-      titleColor: '#f8fafc',
-      bodyColor: '#cbd5e1',
-      padding: 12,
-      displayColors: true,
-      callbacks: {
-        label: (context: TooltipItem<'doughnut'>) => ` RM ${Number(context.parsed).toFixed(2)}`
-      }
-    }
-  }
-}
+onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 </script>
 
 <template>
-  <div class="space-y-4 pb-8 sm:space-y-6 sm:pb-10">
-    <header class="grid gap-4 lg:grid-cols-[1.3fr_0.7fr]">
-      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:rounded-[2rem] sm:p-8">
-        <p class="text-xs font-black uppercase text-emerald-600">
-          {{ monthName }}
-        </p>
-        <h1 class="mt-3 max-w-3xl text-3xl font-black text-slate-950 sm:text-5xl">
-          Your money, clearly organized.
-        </h1>
-        <p class="mt-3 max-w-2xl text-sm font-semibold leading-6 text-slate-500 sm:mt-4 sm:text-base sm:leading-7">
-          Start with the most common tasks: scan receipts, review transactions, split shared bills, and check weekly insights.
-        </p>
-        <div class="mt-5 flex flex-col gap-2.5 sm:mt-6 sm:flex-row sm:gap-3">
-          <RouterLink
-            to="/inbox"
-            class="inline-flex min-h-11 items-center justify-center rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-emerald-600 active:scale-[0.98]"
-          >
-            Import a receipt
-          </RouterLink>
-          <RouterLink
-            to="/insights"
-            class="inline-flex min-h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50 active:scale-[0.98]"
-          >
-            View insights
-          </RouterLink>
-        </div>
-      </section>
+  <div class="duit-home-page">
+    <header class="home-header">
+      <div>
+        <span class="wordmark home-wordmark" aria-hidden="true">du<span class="wordmark-i">ı</span>t</span>
+        <h1>{{ period }}</h1>
+      </div>
 
-      <HabitSummaryCard
-        :completion="(completedTasks / 3) * 100"
-        :completed-tasks="completedTasks"
-        :total-tasks="3"
-        :streak-days="4"
-        title="Weekly habits"
-        subtitle="Complete the three core actions to keep your records accurate."
-      />
+      <div class="home-header-actions">
+        <form
+          class="home-search"
+          role="search"
+          @submit.prevent="handleSearchSubmit"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            ref="searchInput"
+            v-model="search"
+            type="search"
+            aria-label="Search expenses"
+            aria-keyshortcuts="/"
+            placeholder="Search expenses  ( / )"
+          />
+        </form>
+
+        <RouterLink
+          to="/insights#anomalies"
+          class="home-notifications"
+          aria-label="Notifications"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"
+            />
+          </svg>
+          <span v-if="pendingAlert" aria-hidden="true" />
+        </RouterLink>
+
+        <RouterLink to="/settings" class="home-profile" aria-label="Profile">
+          <PixelAvatar
+            v-if="avatarStore.choice"
+            :avatar="avatarStore.choice"
+            :size="40"
+          />
+          <span v-else aria-hidden="true">{{ userInitial }}</span>
+        </RouterLink>
+      </div>
     </header>
 
-    <ErrorBanner :message="store.error" />
+    <ErrorBanner :message="transactions.error" />
+    <ErrorBanner :message="transactions.monthlySummaryError" />
 
-    <LoadingSkeleton
-      v-if="store.loading && (!store.monthlySummary || store.transactions.length === 0)"
-      :rows="4"
-    />
-
-    <template v-else>
-      <section class="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-4">
-        <FeatureActionCard
-          title="Scan a receipt"
-          description="Upload a receipt image and let Duit turn it into structured spending."
-          status="Most used"
-          icon="camera"
-          tone="mint"
-          to="/inbox"
-          action-label="Scan"
-        />
-        <FeatureActionCard
-          title="Split a bill"
-          description="Create a shared bill from a receipt and let everyone claim their items."
-          status="Group spending"
-          icon="users"
-          tone="amber"
-          to="/split-bill"
-          action-label="Split"
-        />
-        <FeatureActionCard
-          title="Check weekly insights"
-          description="Generate your weekly insight and learn what changed in your spending."
-          status="Review"
-          icon="insights"
-          tone="sky"
-          to="/insights"
-          action-label="Review"
-        />
-      </section>
-
-      <section class="grid grid-cols-1 gap-4 lg:grid-cols-[0.9fr_1.1fr] lg:gap-5">
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:rounded-[2rem] sm:p-6">
-          <p class="text-xs font-black uppercase text-slate-400">
-            Monthly spend
-          </p>
-          <p class="mt-2 text-3xl font-black text-slate-950 sm:mt-3 sm:text-4xl">
-            {{ formatCurrency(store.monthlySummary?.totalSpend || '0', 'MYR') }}
-          </p>
-          <p class="mt-2 text-sm font-semibold text-slate-500">
-            Top category: {{ topCategory?.categoryName || 'not enough data yet' }}
-          </p>
-          <div class="mt-6 grid grid-cols-2 gap-3">
-            <div class="rounded-2xl bg-emerald-50 p-4">
-              <p class="text-xs font-black uppercase text-emerald-700">
-                Transactions
-              </p>
-              <p class="mt-1 text-2xl font-black text-slate-950">
-                {{ store.transactions.length }}
-              </p>
-            </div>
-            <div class="rounded-2xl bg-rose-50 p-4">
-              <p class="text-xs font-black uppercase text-rose-700">
-                Categories
-              </p>
-              <p class="mt-1 text-2xl font-black text-slate-950">
-                {{ categoriesToShow.length }}
-              </p>
-            </div>
+    <div class="home-grid">
+      <div class="home-column">
+        <section v-if="showPlan" class="home-plan" aria-labelledby="home-plan-title">
+          <p class="home-plan-eyebrow">Picked For You</p>
+          <div class="home-plan-head">
+            <h2 id="home-plan-title">Get Started with Duit</h2>
+            <span class="home-plan-count num">{{ planDone }} of {{ plan.length }} done</span>
           </div>
-        </div>
+          <ul>
+            <li v-for="action in plan" :key="action.to">
+              <RouterLink
+                :to="action.to"
+                class="home-plan-step"
+                :class="{ done: doneSteps.includes(action.to) }"
+                @click="tickStep(action.to)"
+              >
+                <span class="home-plan-check" aria-hidden="true">
+                  <AppIcon v-if="doneSteps.includes(action.to)" name="check" />
+                </span>
+                <span class="rt">
+                  <b>{{ action.title }}</b>
+                  <span>{{ action.detail }}</span>
+                </span>
+                <span class="sr-only">{{ doneSteps.includes(action.to) ? 'Done' : 'To do' }}</span>
+                <span class="home-plan-go" aria-hidden="true">→</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
 
-        <div class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:rounded-[2rem] sm:p-6">
-          <div class="mb-5 flex items-center justify-between gap-3">
-            <div>
-              <p class="text-xs font-black uppercase text-emerald-600">
-                Spending map
-              </p>
-              <h2 class="mt-1 text-2xl font-black text-slate-950">
-                Category ring
-              </h2>
-            </div>
+        <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
+          <h2 id="home-spend-title" class="home-caption">Spent So Far</h2>
+
+          <LoadingSkeleton
+            v-if="
+              transactions.monthlySummaryStatus === 'loading' && !spentDisplay
+            "
+            :rows="2"
+          />
+          <template v-else-if="spentDisplay">
+            <p class="home-amount num">
+              <span>{{ spentDisplay.split(' ')[0] }}</span>
+              {{ spentDisplay.split(' ').slice(1).join(' ') }}
+            </p>
+            <p class="home-caption">
+              {{ transactions.monthlySummary?.transactionCount }} transactions
+              recorded this month
+            </p>
+            <p v-if="forFriends" class="home-caption home-friends">
+              Your share only. You also paid {{ forFriends }} for friends.
+            </p>
+            <SpendingBreakdown
+              :categories="transactions.monthlySummary?.byCategory || []"
+              :currency="transactions.monthlySummary?.currency"
+            />
+          </template>
+        </section>
+
+        <nav class="home-quick" data-tour="quick" aria-label="Quick add">
+          <RouterLink to="/transactions?add=1" class="home-quick-card">
+            <span class="home-quick-icon"><AppIcon name="plus" /></span>
+            <b>Add expense</b>
+            <span class="home-caption">Type it in yourself</span>
+          </RouterLink>
+          <RouterLink :to="{ name: 'new-group' }" class="home-quick-card">
+            <span class="home-quick-icon home-quick-icon--group"><AppIcon name="users" /></span>
+            <b>New group</b>
+            <span class="home-caption">For a trip or day out</span>
+          </RouterLink>
+        </nav>
+
+        <section class="home-section" data-tour="review" aria-labelledby="home-review-title">
+          <h2 id="home-review-title" class="section-title tone-saffron">
+            To Review
+            <span v-if="toReviewCount" class="home-count tag num">{{
+              toReviewCount
+            }}</span>
+          </h2>
+          <ErrorBanner :message="anomalies.error" />
+          <div v-if="toReviewCount" class="grp">
             <RouterLink
-              to="/transactions"
-              class="text-sm font-black text-emerald-600 hover:text-emerald-700"
+              v-if="reviewItems"
+              to="/review"
+              class="row"
             >
-              Details
+              <span class="av home-alert-icon"><AppIcon name="alert" /></span>
+              <span class="rt">
+                <b>{{ reviewItems }} {{ reviewItems === 1 ? 'thing' : 'things' }} to check</b>
+                <span>Saved twice, or money just moved</span>
+              </span>
+              <span class="home-link">Review</span>
+            </RouterLink>
+
+            <RouterLink
+              v-if="pendingAlert"
+              to="/review"
+              class="row"
+            >
+              <span class="av home-alert-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M3 12h4l3-7 4 14 3-7h4"
+                  />
+                </svg>
+              </span>
+              <span class="rt">
+                <b>
+                  {{ pendingAlert.merchantName }} ·
+                  {{
+                    formatCurrency(pendingAlert.amount, pendingAlert.currency)
+                  }}
+                </b>
+                <span>Unusual for you</span>
+              </span>
+              <span class="home-link">Review</span>
+            </RouterLink>
+
+            <RouterLink
+              v-if="bills.bill"
+              :to="`/split-bill/${bills.bill.id}`"
+              class="row"
+            >
+              <span class="av home-tool-icon"><AppIcon name="users" /></span>
+              <span class="rt">
+                <b>{{ bills.bill.merchantName || 'Shared bill split' }}</b>
+                <span>View participants and settlement</span>
+              </span>
+              <span class="home-link">Open</span>
             </RouterLink>
           </div>
 
-          <div
-            v-if="categoriesToShow.length"
-            class="grid gap-4 md:grid-cols-[14rem_1fr] md:items-center md:gap-6"
-          >
-            <div class="relative mx-auto h-48 w-48 sm:h-56 sm:w-56">
-              <Doughnut
-                :data="chartData"
-                :options="chartOptions"
-              />
-              <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span class="text-xs font-black uppercase text-slate-400">Total</span>
-                <span class="mt-1 text-lg font-black text-slate-950">{{ formatCurrency(store.monthlySummary?.totalSpend || '0', 'MYR') }}</span>
-              </div>
-            </div>
+          <LoadingSkeleton v-else-if="anomalies.loading" :rows="1" />
+          <p v-else-if="!anomalies.error" class="home-review-empty">
+            <AppIcon name="check" />
+            All caught up. Nothing needs you right now.
+          </p>
+        </section>
 
-            <div class="space-y-3">
-              <div
-                v-for="category in categoriesToShow"
-                :key="category.categoryId || category.categoryName"
-                class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3"
-              >
-                <div class="flex min-w-0 items-center gap-3">
-                  <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-lg"
-                    :style="{ backgroundColor: `${category.categoryColor || '#10b981'}18`, color: category.categoryColor || '#10b981' }"
-                  >
-                    {{ category.categoryIcon || '•' }}
-                  </span>
-                  <div class="min-w-0">
-                    <p class="truncate text-sm font-black text-slate-950">
-                      {{ category.categoryName }}
-                    </p>
-                    <p class="text-xs font-semibold text-slate-500">
-                      {{ category.percentage.toFixed(1) }}%
-                    </p>
-                  </div>
-                </div>
-                <span class="shrink-0 text-sm font-black text-slate-950">{{ formatCurrency(category.total, 'MYR') }}</span>
-              </div>
-            </div>
+        <section class="home-section" aria-labelledby="home-recent-title">
+          <div class="home-section-heading">
+            <h2 id="home-recent-title" class="section-title">Recent</h2>
+            <RouterLink to="/transactions" class="home-link"
+              >See all</RouterLink
+            >
+          </div>
+          <div v-if="recent.length" class="grp">
+            <RouterLink
+              v-for="tx in recent"
+              :key="tx.id"
+              to="/transactions"
+              class="row"
+            >
+              <span class="av" :style="avatarStyle(tx.categoryName)">
+                {{ initials(tx.merchantName) }}
+              </span>
+              <span class="rt">
+                <b>{{ tx.merchantName || tx.description || 'Transaction' }}</b>
+                <span
+                  >{{ tx.categoryName || 'Uncategorised' }} ·
+                  {{ dateLabel(tx.occurredAt) }}</span
+                >
+              </span>
+              <span class="amt">{{
+                formatCurrency(tx.amount, tx.currency)
+              }}</span>
+            </RouterLink>
           </div>
 
-          <EmptyState
-            v-else
-            title="No spending map yet"
-            message="Scan a receipt or import spending to unlock your category ring."
-            action-label="Open import"
-            tone="emerald"
-            @action="$router.push('/inbox')"
+          <LoadingSkeleton v-else-if="transactions.loading" :rows="2" />
+          <div v-else-if="!transactions.error" class="home-empty-card">
+            <p class="home-caption">No transactions recorded yet.</p>
+            <RouterLink to="/transactions?add=1" class="home-link"
+              >Add your first expense</RouterLink
+            >
+          </div>
+        </section>
+      </div>
+
+      <div class="home-column">
+        <section class="home-week" data-tour="week" aria-labelledby="home-week-title">
+          <h2 id="home-week-title">Your Week in Review</h2>
+          <ErrorBanner :message="insights.error" />
+          <LoadingSkeleton
+            v-if="insights.loading && !latestInsight"
+            :rows="2"
           />
-        </div>
-      </section>
-
-      <section class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:rounded-[2rem] sm:p-6">
-        <div class="mb-5 flex items-center justify-between gap-3">
-          <div>
-            <p class="text-xs font-black uppercase text-amber-600">
-              Activity feed
+          <template v-else-if="latestInsight">
+            <p class="home-week-headline">
+              {{ latestInsight.content.headline }}
             </p>
-            <h2 class="mt-1 text-2xl font-black text-slate-950">
-              Recent transactions
-            </h2>
-          </div>
-          <RouterLink
-            to="/transactions"
-            class="text-sm font-black text-emerald-600 hover:text-emerald-700"
-          >
-            View all
+            <p class="home-caption">{{ latestInsight.content.summary }}</p>
+            <ul
+              v-if="weeklyComparison.length"
+              class="home-week-chart"
+              aria-label="Weekly spending comparison"
+            >
+              <li v-for="week in weeklyComparison" :key="week.label">
+                <div class="home-week-track" aria-hidden="true">
+                  <div class="home-week-bar" :style="{ height: week.height }" />
+                </div>
+                <span class="home-caption">{{ week.label }}</span>
+                <strong class="num">{{ week.total }}</strong>
+              </li>
+            </ul>
+          </template>
+          <p v-else-if="!insights.error" class="home-caption">
+            Record expenses to build your first weekly review.
+          </p>
+          <RouterLink to="/insights" class="home-link">
+            Read the full review <span aria-hidden="true">→</span>
           </RouterLink>
-        </div>
+        </section>
 
-        <div
-          v-if="recentTransactions.length"
-          class="grid gap-3 md:grid-cols-2"
-        >
-          <div
-            v-for="transaction in recentTransactions"
-            :key="transaction.id"
-            class="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-4"
-          >
-            <div class="min-w-0">
-              <p class="truncate font-black text-slate-950">
-                {{ transaction.merchantName || transaction.description || 'Transaction' }}
-              </p>
-              <p class="truncate text-xs font-semibold text-slate-500">
-                {{ transaction.categoryName || 'General' }} · {{ new Date(transaction.occurredAt).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' }) }}
-              </p>
-            </div>
-            <p class="shrink-0 text-sm font-black text-slate-950">
-              {{ formatCurrency(transaction.amount, transaction.currency) }}
-            </p>
+        <section class="home-section" aria-labelledby="home-tools-title">
+          <h2 id="home-tools-title" class="section-title">Money Tools</h2>
+          <div class="grp">
+            <RouterLink to="/inbox" class="row">
+              <span class="av home-tool-icon"><AppIcon name="receipt" /></span>
+              <span class="rt">
+                <b>Import Spending</b>
+                <span>Receipts, bank statements, and Gmail</span>
+              </span>
+              <span class="home-chevron" aria-hidden="true">›</span>
+            </RouterLink>
+            <RouterLink to="/split-bill" class="row">
+              <span class="av home-tool-icon"><AppIcon name="users" /></span>
+              <span class="rt">
+                <b>Split a Bill</b>
+                <span>Share a receipt and track payments</span>
+              </span>
+              <span class="home-chevron" aria-hidden="true">›</span>
+            </RouterLink>
           </div>
-        </div>
-        <p
-          v-else
-          class="rounded-2xl bg-slate-50 p-4 text-sm font-semibold text-slate-500"
-        >
-          Your first receipt scan will appear here.
-        </p>
-      </section>
-    </template>
+        </section>
+      </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.duit-home-page,
+.home-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.home-header,
+.home-header-actions,
+.home-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-header,
+.home-section-heading {
+  justify-content: space-between;
+}
+
+.home-header h1 {
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.home-header .home-caption {
+  margin-top: var(--space-1);
+}
+
+.home-header-actions {
+  min-width: 0;
+}
+
+.home-search {
+  display: none;
+}
+
+.home-notifications {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-btn);
+}
+
+.home-wordmark {
+  display: inline-flex;
+  margin-bottom: 10px;
+  /* Same on-screen size as the 28px logo on the landing and sign-in pages, which are not zoomed. */
+  font-size: calc(28px / var(--app-zoom, 1));
+  line-height: 1;
+}
+
+.home-profile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-quick-card {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-quick-card b {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.home-quick-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.home-quick-icon--group {
+  background: #fbeedd;
+  color: var(--saffron-deep);
+}
+
+.home-notifications:hover {
+  background: var(--sunken);
+}
+
+.home-notifications span {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--saffron);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+.home-notifications svg,
+.home-search svg,
+.home-alert-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+
+.home-spend,
+.home-section,
+.home-week {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.home-spend {
+  gap: 6px;
+  padding: 18px 16px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.home-caption {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.home-spend h2 {
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.home-amount {
+  font-size: clamp(34px, 10vw, 48px);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.home-amount span {
+  margin-inline-end: 4px;
+  color: var(--muted);
+  font-size: 0.58em;
+}
+
+.home-section .section-title {
+  margin: 0;
+}
+
+.home-count {
+  align-self: center;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 12px;
+}
+
+.home-alert-icon {
+  background: #f9e6dc;
+  color: #a3421a;
+}
+
+.home-tool-icon {
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+}
+
+.home-tool-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.home-link {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+a.home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+a.home-link:hover {
+  text-decoration: underline;
+}
+
+a.row:hover .rt b {
+  color: var(--accent);
+}
+
+.home-chevron {
+  color: var(--accent);
+  font-size: 22px;
+}
+
+.home-review-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 16px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: #2e7048;
+  font-size: 14px;
+}
+
+.home-review-empty svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.home-week,
+.home-empty-card {
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.home-empty-card {
+  padding: 16px 16px 8px;
+}
+
+.home-week {
+  gap: var(--space-2);
+  padding: 20px 20px 12px;
+  border-top: 4px solid var(--plum);
+  background: linear-gradient(180deg, var(--plum-tint), var(--panel) 55%);
+}
+
+.home-week .home-link {
+  color: var(--plum);
+}
+
+.home-week h2 {
+  color: var(--plum);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-week-headline {
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.home-week-chart {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.home-week-chart li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.home-week-track {
+  display: flex;
+  align-items: end;
+  height: 72px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.home-week-bar {
+  width: 100%;
+  border-radius: 6px 6px 0 0;
+  background: var(--rule-strong);
+}
+
+.home-week-chart li:last-child .home-week-bar {
+  background: var(--plum);
+}
+
+.home-plan {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 22px 20px 14px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%);
+  color: #fff;
+}
+
+.home-plan::after {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(217 162 58 / 0.45), transparent 70%);
+  pointer-events: none;
+}
+
+.home-plan-eyebrow {
+  color: var(--saffron);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-plan h2 {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.home-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-plan-count {
+  flex: none;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-plan ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-plan-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 0;
+  border-top: 1px solid rgb(255 255 255 / 0.14);
+  color: #fff;
+}
+
+.home-plan li:first-child .home-plan-step {
+  border-top: 0;
+}
+
+.home-plan-step .rt b,
+.home-plan-step .rt span {
+  white-space: normal;
+}
+
+.home-plan-step .rt b {
+  color: #fff;
+}
+
+.home-plan-step .rt span {
+  color: rgb(255 255 255 / 0.72);
+}
+
+.home-plan-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid rgb(255 255 255 / 0.45);
+  border-radius: 50%;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.home-plan-step.done .home-plan-check {
+  border-color: var(--saffron);
+  background: var(--saffron);
+  color: var(--accent-deep);
+}
+
+.home-plan-check :deep(svg) {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.home-plan-step.done .rt b {
+  color: rgb(255 255 255 / 0.6);
+  text-decoration: line-through;
+}
+
+.home-plan-go {
+  color: var(--saffron);
+  font-size: 18px;
+  transition: transform 150ms ease;
+}
+
+.home-plan-step:hover .home-plan-go {
+  transform: translateX(3px);
+}
+
+@media (max-width: 860px) {
+  .home-amount {
+    font-size: clamp(32px, 10vw, 40px);
+  }
+}
+
+@media (min-width: 861px) {
+  /* The sidebar already shows the logo on wide screens. */
+  .home-wordmark {
+    display: none;
+  }
+
+  .duit-home-page,
+  .home-column {
+    gap: var(--space-6);
+  }
+
+  .home-grid {
+    gap: var(--space-6) 40px;
+  }
+
+  .home-header h1 {
+    font-size: 34px;
+    line-height: 40px;
+  }
+
+  .home-header-actions {
+    flex: 0 1 380px;
+  }
+
+  .home-search {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 8px;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    border-radius: var(--radius-field);
+    background: var(--sunken);
+    color: var(--muted);
+  }
+
+  .home-search:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .home-search svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+  }
+
+  .home-search input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+  }
+
+  .home-search input::placeholder {
+    color: var(--caption);
+  }
+
+  .home-week {
+    padding: 24px 24px 16px;
+  }
+}
+
+@media (min-width: 1080px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>

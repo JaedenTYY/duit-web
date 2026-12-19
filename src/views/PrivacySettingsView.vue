@@ -1,0 +1,426 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
+import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import {
+  ACCOUNT_DELETION_PHRASE,
+  deleteAccount,
+  downloadPersonalData,
+} from '@/lib/privacyTransport'
+import { completeAccountDeletion } from '@/lib/sessionCoordinator'
+import { useAuthStore } from '@/stores/auth'
+import { useAvatarStore } from '@/stores/avatar'
+import { useGmailStore } from '@/stores/gmail'
+
+interface VisibleFailure {
+  message: string
+  requestId: string | null
+}
+
+const authStore = useAuthStore()
+const avatarStore = useAvatarStore()
+const gmailStore = useGmailStore()
+const exportPassword = ref('')
+const exportPending = ref(false)
+const exportFailure = ref<VisibleFailure | null>(null)
+const exportStatus = ref('')
+const exportCooldown = useRetryAfterCooldown()
+
+const gmailMode = ref<'retain' | 'delete'>('retain')
+const gmailDeletionConfirmed = ref(false)
+const gmailFailure = ref<VisibleFailure | null>(null)
+const gmailStatus = ref('')
+
+const deletionPassword = ref('')
+const deletionPhrase = ref('')
+const deletionAcknowledged = ref(false)
+const deletionPending = ref(false)
+const deletionFailure = ref<VisibleFailure | null>(null)
+
+const deletionReady = computed(() =>
+  deletionPassword.value.length > 0 &&
+  deletionPhrase.value === ACCOUNT_DELETION_PHRASE &&
+  deletionAcknowledged.value &&
+  !deletionPending.value
+)
+
+const gmailDisconnectReady = computed(() =>
+  gmailStore.status?.connected &&
+  !gmailStore.disconnecting &&
+  (gmailMode.value === 'retain' || gmailDeletionConfirmed.value)
+)
+
+onMounted(() => {
+  void gmailStore.initialise()
+})
+
+async function handleExport(): Promise<void> {
+  if (exportPending.value || exportCooldown.active.value || !exportPassword.value) return
+  exportPending.value = true
+  exportFailure.value = null
+  exportStatus.value = ''
+  try {
+    const filename = await downloadPersonalData(exportPassword.value)
+    exportStatus.value = `${filename} was downloaded. Duit did not store the archive in this browser.`
+  } catch (error: unknown) {
+    const failure = extractApiFailure(error)
+    exportCooldown.start(failure.status === 429 ? failure.retryAfterSeconds : null)
+    exportFailure.value = {
+      message: apiFailureMessage(failure, 'Your export could not be created.'),
+      requestId: failure.requestId,
+    }
+  } finally {
+    exportPassword.value = ''
+    exportPending.value = false
+  }
+}
+
+async function handleGmailDisconnect(): Promise<void> {
+  if (!gmailDisconnectReady.value) return
+  gmailFailure.value = null
+  gmailStatus.value = ''
+  const deleted = gmailMode.value === 'delete'
+  const completed = await gmailStore.disconnect(deleted)
+  if (completed) {
+    gmailStatus.value = deleted
+      ? 'Gmail is disconnected and its receipt records were deleted.'
+      : 'Gmail is disconnected. Your imported expenses were kept.'
+    gmailDeletionConfirmed.value = false
+    return
+  }
+  gmailFailure.value = {
+    message: gmailStore.error ?? 'Gmail could not be disconnected.',
+    requestId: gmailStore.errorRequestId,
+  }
+}
+
+async function handleAccountDeletion(): Promise<void> {
+  const userId = authStore.user?.id
+  if (!deletionReady.value || !userId) return
+  deletionPending.value = true
+  deletionFailure.value = null
+  try {
+    await deleteAccount(deletionPassword.value, deletionPhrase.value)
+    deletionPassword.value = ''
+    deletionPhrase.value = ''
+    deletionAcknowledged.value = false
+    avatarStore.removeForDeletedAccount(userId)
+    if (authStore.user?.id === userId) completeAccountDeletion()
+  } catch (error: unknown) {
+    const failure = extractApiFailure(error)
+    deletionFailure.value = {
+      message: apiFailureMessage(failure, 'Your account could not be deleted.'),
+      requestId: failure.requestId,
+    }
+  } finally {
+    deletionPassword.value = ''
+    deletionPending.value = false
+  }
+}
+</script>
+
+<template>
+  <div class="privacy-page">
+    <PageHeader
+      eyebrow="Profile"
+      title="Your Data and Account"
+    />
+
+    <section class="card">
+      <h2>Download My Data</h2>
+      <p>
+        You get a ZIP of your profile, transactions, receipts, statement imports, Gmail receipt records,
+        bills, insights, spending alerts, merchant preferences and payment QR details. It leaves out
+        passwords, sign-in and Gmail access tokens, bill links and Duit's internal alert model.
+      </p>
+
+      <ApiErrorAlert
+        v-if="exportFailure"
+        :message="exportFailure.message"
+        :reference-id="exportFailure.requestId"
+      />
+      <p v-if="exportStatus" class="privacy-ok" role="status">{{ exportStatus }}</p>
+
+      <form class="privacy-inline" :aria-busy="exportPending" @submit.prevent="handleExport">
+        <label class="field">
+          Current password
+          <input
+            v-model="exportPassword"
+            data-testid="privacy-export-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+          >
+        </label>
+        <button
+          type="submit"
+          data-testid="privacy-export-submit"
+          class="btn b1"
+          :disabled="exportPending || exportCooldown.active.value || !exportPassword"
+        >
+          {{ exportPending ? 'Preparing…' : exportCooldown.active.value ? `Try again in ${exportCooldown.remainingSeconds.value}s` : 'Download ZIP' }}
+        </button>
+      </form>
+      <p class="privacy-live" aria-live="polite">{{ exportCooldown.accessibleMessage.value }}</p>
+    </section>
+
+    <section class="card">
+      <div class="privacy-head">
+        <h2>Gmail Connection</h2>
+        <span class="tag" :class="gmailStore.status?.connected ? 'privacy-on' : 'privacy-off'">
+          {{ gmailStore.status?.connected ? 'Connected' : 'Not connected' }}
+        </span>
+      </div>
+      <p v-if="gmailStore.status?.connected">Duit has read-only access and looks for receipts. It can't send, change or delete your mail.</p>
+      <p v-else>Connect Gmail from Import spending to find receipts in your email.</p>
+
+      <ApiErrorAlert
+        v-if="gmailFailure"
+        :message="gmailFailure.message"
+        :reference-id="gmailFailure.requestId"
+      />
+      <p v-if="gmailStatus" class="privacy-ok" role="status">{{ gmailStatus }}</p>
+
+      <fieldset v-if="gmailStore.status?.connected">
+        <legend>If you disconnect, what should happen to your Gmail receipts?</legend>
+        <label class="privacy-option" :class="{ on: gmailMode === 'retain' }">
+          <input v-model="gmailMode" type="radio" value="retain">
+          <span>
+            <strong>Keep my records</strong>
+            <span>Duit's access to Gmail is removed. Your expenses and receipt records stay.</span>
+          </span>
+        </label>
+        <label class="privacy-option danger" :class="{ on: gmailMode === 'delete' }">
+          <input v-model="gmailMode" type="radio" value="delete">
+          <span>
+            <strong>Delete Gmail receipt records</strong>
+            <span>Deletes the records that came from Gmail. Expenses you already saved stay.</span>
+          </span>
+        </label>
+        <label v-if="gmailMode === 'delete'" class="privacy-check">
+          <input v-model="gmailDeletionConfirmed" type="checkbox">
+          I understand these Gmail receipt records will be permanently deleted.
+        </label>
+        <button
+          type="button"
+          data-testid="gmail-disconnect-submit"
+          class="btn b2 privacy-disconnect"
+          :disabled="!gmailDisconnectReady"
+          @click="handleGmailDisconnect"
+        >
+          {{ gmailStore.disconnecting ? 'Disconnecting…' : 'Disconnect Gmail' }}
+        </button>
+      </fieldset>
+    </section>
+
+    <section class="card privacy-delete">
+      <h2>Delete Account</h2>
+      <p>
+        This permanently deletes your account and your Duit records, and signs you out everywhere.
+        Copies in backups or with outside providers may take longer to go.
+      </p>
+      <p>Your avatar is removed from this browser only. It stays on any other device where you saved one.</p>
+
+      <ApiErrorAlert
+        v-if="deletionFailure"
+        :message="deletionFailure.message"
+        :reference-id="deletionFailure.requestId"
+      />
+
+      <form :aria-busy="deletionPending" @submit.prevent="handleAccountDeletion">
+        <label class="field">
+          Current password
+          <input
+            v-model="deletionPassword"
+            data-testid="delete-account-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+          >
+        </label>
+        <label class="field">
+          <span>Type <code>{{ ACCOUNT_DELETION_PHRASE }}</code></span>
+          <input
+            v-model="deletionPhrase"
+            data-testid="delete-account-phrase"
+            type="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            required
+            maxlength="64"
+          >
+        </label>
+        <label class="privacy-check">
+          <input
+            v-model="deletionAcknowledged"
+            data-testid="delete-account-acknowledgement"
+            type="checkbox"
+          >
+          I understand this can't be undone and open tabs will be signed out.
+        </label>
+        <button
+          type="submit"
+          data-testid="delete-account-submit"
+          class="btn b-danger"
+          :disabled="!deletionReady"
+        >
+          {{ deletionPending ? 'Deleting account…' : 'Permanently delete account' }}
+        </button>
+      </form>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.privacy-page {
+  display: grid;
+  gap: var(--space-4);
+  max-width: 760px;
+  margin-inline: auto;
+}
+.privacy-page :deep(.page-heading) {
+  margin-bottom: var(--space-2);
+}
+.card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.card h2 {
+  font-size: 18px;
+  line-height: 24px;
+}
+.card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 21px;
+}
+.card .privacy-ok {
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #e4f1e8;
+  color: #24593a;
+  font-weight: 500;
+}
+.card .privacy-live:empty {
+  display: none;
+}
+.privacy-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.privacy-on {
+  background: #e4f1e8;
+  color: #24593a;
+}
+.privacy-off {
+  background: var(--sunken);
+  color: var(--muted);
+}
+fieldset,
+form {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.privacy-option {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+.privacy-option.on {
+  border-color: var(--accent);
+  background: var(--accent-tint);
+}
+.privacy-option.danger.on {
+  border-color: #b3261e;
+  background: #fbe9e6;
+}
+.privacy-option strong,
+.privacy-option span span {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+}
+.privacy-option strong {
+  font-weight: 600;
+}
+.privacy-option span span {
+  color: var(--muted);
+}
+.privacy-option input,
+.privacy-check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.danger input,
+.privacy-delete input {
+  accent-color: #b3261e;
+}
+.privacy-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding-block: 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.privacy-delete {
+  box-shadow: inset 0 0 0 1px #e7b7ae;
+}
+.privacy-delete h2 {
+  color: #9f2a1c;
+}
+code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--sunken);
+  font-size: 13px;
+}
+.privacy-disconnect,
+.privacy-delete .btn {
+  padding-inline: 20px;
+}
+
+@media (min-width: 640px) {
+  .card {
+    padding: 24px;
+  }
+  .privacy-inline {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .privacy-inline .btn {
+    height: 48px;
+    padding-inline: 24px;
+  }
+  .privacy-disconnect,
+  .privacy-delete .btn {
+    justify-self: start;
+    width: auto;
+  }
+}
+</style>

@@ -2,10 +2,15 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useForm } from 'vee-validate'
-import { toTypedSchema } from '@vee-validate/zod'
-import { z } from 'zod'
-import { useLoginMutation, useRegisterMutation } from '@/composables/useAuthMutations'
-import FriendlyAvatar from '@/components/shared/FriendlyAvatar.vue'
+import {
+  useLoginMutation,
+  useRegisterMutation,
+} from '@/composables/useAuthMutations'
+import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
+import { extractApiFailure, type ApiFailureDetails } from '@/lib/apiError'
+import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
+import { resolveSafeInternalRedirect } from '@/router/safeRedirect'
+import { useTypewriter } from '@/composables/useTypewriter'
 
 const router = useRouter()
 const route = useRoute()
@@ -17,34 +22,42 @@ interface AuthFormValues {
   password: string
 }
 
-const loginSchema = z.object({
-  fullName: z.string(),
-  email: z.string().email('Enter a valid email address.'),
-  password: z.string().min(1, 'Password is required.'),
-})
-
-const registerSchema = loginSchema.extend({
-  fullName: z.string().min(2, 'Full name must be at least 2 characters.'),
-  password: z.string().min(8, 'Password must be at least 8 characters.'),
-})
-
 const mode = ref<Mode>(route.name === 'register' ? 'register' : 'login')
-const apiError = ref<string | null>(null)
+const apiError = ref<ApiFailureDetails | null>(sessionExpiryFailure())
 const loginMutation = useLoginMutation()
 const registerMutation = useRegisterMutation()
+const cooldown = useRetryAfterCooldown()
 
 const isLogin = computed(() => mode.value === 'login')
-const isSubmitting = computed(() => loginMutation.isPending.value || registerMutation.isPending.value)
-const validationSchema = computed(() => toTypedSchema(isLogin.value ? loginSchema : registerSchema))
+const typed = useTypewriter(['receipts', 'bank statements', 'Gmail eReceipts', 'bill splits', 'weekly reviews'])
+const isSubmitting = computed(
+  () => loginMutation.isPending.value || registerMutation.isPending.value
+)
+const submitDisabled = computed(
+  () => isSubmitting.value || cooldown.active.value
+)
+// Preserve the previous schema's email acceptance rules.
+const emailPattern = /^(?!\.)(?!.*\.\.)[A-Z0-9_'+.-]*[A-Z0-9_+-]@(?:[A-Z0-9][A-Z0-9-]*\.)+[A-Z]{2,}$/i
+const validationSchema = computed(() => ({
+  fullName: (value: string = '') => isLogin.value || value.length >= 2 || 'Full name must be at least 2 characters.',
+  email: (value: string = '') => emailPattern.test(value) || 'Enter a valid email address.',
+  password: (value: string = '') => isLogin.value
+    ? value.length >= 1 || 'Password is required.'
+    : value.length >= 8 || 'Password must be at least 8 characters.',
+}))
 
-const { defineField, errors, handleSubmit, resetForm } = useForm<AuthFormValues>({
-  validationSchema,
-  initialValues: {
-    fullName: '',
-    email: '',
-    password: '',
-  },
-})
+const { defineField, errors: liveErrors, handleSubmit, resetForm, submitCount } =
+  useForm<AuthFormValues>({
+    validationSchema,
+    initialValues: {
+      fullName: '',
+      email: '',
+      password: '',
+    },
+  })
+
+// Errors appear only once Sign in is pressed; after that they update as the user fixes them.
+const errors = computed(() => (submitCount.value > 0 ? liveErrors.value : {}) as typeof liveErrors.value)
 
 const [fullName, fullNameAttrs] = defineField('fullName')
 const [email, emailAttrs] = defineField('email')
@@ -54,7 +67,10 @@ const onSubmit = handleSubmit(async (values) => {
   apiError.value = null
   try {
     if (isLogin.value) {
-      await loginMutation.mutateAsync({ email: values.email, password: values.password })
+      await loginMutation.mutateAsync({
+        email: values.email,
+        password: values.password,
+      })
     } else {
       await registerMutation.mutateAsync({
         email: values.email,
@@ -62,9 +78,13 @@ const onSubmit = handleSubmit(async (values) => {
         fullName: values.fullName,
       })
     }
-    router.push('/dashboard')
+    await router.replace(
+      resolveSafeInternalRedirect(route.query.redirect, router) ?? '/dashboard'
+    )
   } catch (err: unknown) {
-    apiError.value = extractApiError(err)
+    const failure = extractApiFailure(err)
+    apiError.value = failure
+    if (failure.status === 429) cooldown.start(failure.retryAfterSeconds)
   }
 })
 
@@ -72,250 +92,481 @@ function toggleMode() {
   const nextMode = isLogin.value ? 'register' : 'login'
   mode.value = nextMode
   apiError.value = null
-  router.replace({ name: nextMode })
+  cooldown.clear()
+  void router.replace({ name: nextMode })
 }
 
-function extractApiError(err: unknown): string {
-  if (err && typeof err === 'object' && 'response' in err) {
-    const axiosErr = err as { response?: { data?: { error?: { message?: string } } } }
-    return axiosErr.response?.data?.error?.message ?? 'An unexpected error occurred'
+function sessionExpiryFailure(): ApiFailureDetails | null {
+  if (
+    route.query.reason !== 'session-expired' &&
+    route.query.reason !== 'logout-local'
+  )
+    return null
+  return {
+    message:
+      route.query.reason === 'logout-local'
+        ? 'You are signed out locally. Duit could not confirm server revocation, so sign in again only if this device is trusted.'
+        : 'Your session has expired. Please sign in again.',
+    requestId: null,
+    code: null,
+    fields: null,
+    status: 401,
+    retryAfterSeconds: null,
+    rateLimitResetAt: null,
+    supportWorthy: false,
   }
-  return 'An unexpected error occurred'
 }
 
 watch(
   () => route.name,
   (name) => {
     mode.value = name === 'register' ? 'register' : 'login'
-    apiError.value = null
+    apiError.value = sessionExpiryFailure()
     resetForm()
-  },
+  }
 )
 </script>
 
 <template>
-  <div class="min-h-screen overflow-hidden bg-[#f6f9ff] text-slate-950 selection:bg-blue-500/20 selection:text-blue-900">
-    <div
-      class="absolute inset-0 auth-scene"
-      aria-hidden="true"
-    />
-
-    <nav class="relative z-10 flex h-16 items-center justify-between px-4 sm:px-8">
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center justify-center rounded-2xl border border-white/70 bg-white/80 px-4 text-sm font-black text-slate-700 shadow-sm backdrop-blur transition hover:bg-white"
-        @click="router.push('/')"
-      >
-        Back to Duit
-      </button>
-      <button
-        type="button"
-        class="inline-flex min-h-10 items-center justify-center rounded-2xl bg-slate-950 px-4 text-sm font-black text-white shadow-lg shadow-slate-300/60 transition hover:bg-blue-700"
-        @click="toggleMode"
-      >
+  <div class="auth-page aurora">
+    <nav class="auth-nav">
+      <RouterLink to="/" class="wordmark" aria-label="Duit home">
+        du<span class="wordmark-i" aria-hidden="true">ı</span>t
+      </RouterLink>
+      <button type="button" class="auth-switch-btn" @click="toggleMode">
         {{ isLogin ? 'Create account' : 'Sign in' }}
       </button>
     </nav>
 
-    <main class="relative z-10 mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl items-center gap-8 px-4 py-8 lg:grid-cols-[1fr_0.85fr] lg:px-8">
-      <section class="hidden rounded-[2.5rem] bg-gradient-to-br from-blue-600 via-cyan-400 to-emerald-300 p-8 text-white shadow-2xl shadow-blue-200/70 lg:block">
-        <div class="flex items-center gap-4">
-          <FriendlyAvatar
-            tone="blue"
-            size="md"
-          />
-          <div>
-            <p class="text-xs font-black uppercase tracking-[0.18em] text-blue-50">
-              Friendly finance companion
-            </p>
-            <h1 class="mt-2 text-5xl font-black tracking-tight">
-              Duit helps money feel less messy.
-            </h1>
-          </div>
-        </div>
-        <div class="mt-10 grid gap-4">
-          <div class="auth-preview-card">
-            <span>Receipt captured</span>
-            <strong>RM 18.40</strong>
-            <small>Food & Dining suggested</small>
-          </div>
-          <div class="auth-preview-card ml-12">
-            <span>AI insight</span>
-            <strong>Dining up 12%</strong>
-            <small>Recommendation ready</small>
-          </div>
-          <div class="auth-preview-card">
-            <span>Split bill</span>
-            <strong>4 friends joined</strong>
-            <small>Payment tracked manually</small>
-          </div>
-        </div>
+    <main class="auth-layout">
+      <section class="auth-intro">
+        <h1>Make sense of<br />what you <span class="auth-shine">spend</span>.</h1>
+        <p class="auth-typed">
+          <span aria-hidden="true">One home for your <span class="auth-typed-word caret">{{ typed }}</span></span>
+          <span class="sr-only">One home for your receipts, statements, Gmail eReceipts, bill splits and weekly reviews.</span>
+        </p>
+        <ul class="auth-proofs">
+          <li class="auth-proof">
+            <span>01</span>Record what matters with receipts & statements
+          </li>
+          <li class="auth-proof">
+            <span>02</span>Spot what changed with online anomaly alerts
+          </li>
+          <li class="auth-proof">
+            <span>03</span>Split bills fairly with zero guest friction
+          </li>
+        </ul>
       </section>
 
-      <section class="mx-auto w-full max-w-md">
-        <div class="mb-6 flex flex-col items-center text-center">
-          <FriendlyAvatar
-            tone="blue"
-            size="md"
-          />
-          <h1 class="mt-5 text-4xl font-black tracking-tight">
-            duit<span class="text-blue-600">.</span>
-          </h1>
-          <p class="mt-2 max-w-xs text-sm font-semibold leading-6 text-slate-600">
-            {{ isLogin ? 'Welcome back. Continue organising your spending with Duit.' : 'Create your Duit account and start tracking with context.' }}
+      <section class="auth-form-panel">
+        <div :key="mode" class="auth-form-heading">
+          <h2>{{ isLogin ? 'Welcome Back' : 'Start with Duit' }}</h2>
+          <p>
+            {{
+              isLogin
+                ? 'Sign in to review your spending and activity.'
+                : 'Create an account to keep your spending in view.'
+            }}
           </p>
         </div>
 
-        <div class="rounded-[2rem] border border-white/80 bg-white/88 p-5 shadow-2xl shadow-blue-100/70 backdrop-blur-xl sm:p-7">
-          <div
-            v-if="apiError"
-            class="mb-6 flex items-center gap-3 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700"
-          >
-            <span class="h-2 w-2 shrink-0 rounded-full bg-red-500" />
-            {{ apiError }}
-          </div>
+        <ApiErrorAlert
+          v-if="apiError"
+          :message="apiError.message"
+          :reference-id="apiError.supportWorthy ? apiError.requestId : null"
+        />
 
-          <form
-            class="space-y-5"
-            @submit.prevent="onSubmit"
-          >
-            <div
-              v-if="!isLogin"
-              class="space-y-2"
-            >
-              <label class="auth-label">Full Name</label>
-              <input
-                v-model="fullName"
-                v-bind="fullNameAttrs"
-                type="text"
-                placeholder="Aina Rahman"
-                class="auth-input"
-                :aria-invalid="!!errors.fullName"
-              >
-              <p
-                v-if="errors.fullName"
-                class="auth-error"
-              >
-                {{ errors.fullName }}
-              </p>
-            </div>
-
-            <div class="space-y-2">
-              <label class="auth-label">Email</label>
-              <input
-                v-model="email"
-                v-bind="emailAttrs"
-                type="email"
-                placeholder="you@example.com"
-                class="auth-input"
-                :aria-invalid="!!errors.email"
-              >
-              <p
-                v-if="errors.email"
-                class="auth-error"
-              >
-                {{ errors.email }}
-              </p>
-            </div>
-
-            <div class="space-y-2">
-              <label class="auth-label">Password</label>
-              <input
-                v-model="password"
-                v-bind="passwordAttrs"
-                type="password"
-                placeholder="Password"
-                class="auth-input"
-                :aria-invalid="!!errors.password"
-              >
-              <p
-                v-if="errors.password"
-                class="auth-error"
-              >
-                {{ errors.password }}
-              </p>
-            </div>
-
-            <button
-              type="submit"
-              :disabled="isSubmitting"
-              class="mt-7 flex min-h-13 w-full items-center justify-center rounded-2xl bg-blue-600 px-5 py-4 text-base font-black text-white shadow-xl shadow-blue-200 transition hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {{ isSubmitting ? 'Please wait...' : isLogin ? 'Sign in to Duit' : 'Create Duit account' }}
-            </button>
-          </form>
-
-          <div class="mt-7 border-t border-slate-100 pt-5 text-center">
-            <p class="text-sm font-semibold text-slate-500">
-              {{ isLogin ? "Don't have an account?" : "Already have an account?" }}
-              <button
-                class="font-black text-blue-600 transition hover:text-blue-700"
-                type="button"
-                @click="toggleMode"
-              >
-                {{ isLogin ? 'Sign up' : 'Sign in' }}
-              </button>
+        <form class="auth-form" @submit.prevent="onSubmit">
+          <div v-if="!isLogin" class="auth-field-new">
+            <label for="auth-name">Full name</label>
+            <input
+              id="auth-name"
+              v-model="fullName"
+              v-bind="fullNameAttrs"
+              type="text"
+              autocomplete="name"
+              placeholder="Aina Rahman"
+              :aria-invalid="!!errors.fullName"
+            />
+            <p v-if="errors.fullName" class="auth-error">
+              {{ errors.fullName }}
             </p>
           </div>
-        </div>
+
+          <div>
+            <label for="auth-email">Email</label>
+            <input
+              id="auth-email"
+              v-model="email"
+              v-bind="emailAttrs"
+              type="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              :aria-invalid="!!errors.email"
+            />
+            <p v-if="errors.email" class="auth-error">{{ errors.email }}</p>
+          </div>
+
+          <div>
+            <label for="auth-password">Password</label>
+            <input
+              id="auth-password"
+              v-model="password"
+              v-bind="passwordAttrs"
+              type="password"
+              :autocomplete="isLogin ? 'current-password' : 'new-password'"
+              placeholder="Your password"
+              :aria-invalid="!!errors.password"
+            />
+            <p v-if="errors.password" class="auth-error">
+              {{ errors.password }}
+            </p>
+          </div>
+
+          <button
+            data-testid="auth-submit"
+            type="submit"
+            :disabled="submitDisabled"
+            class="auth-submit"
+          >
+            {{
+              isSubmitting
+                ? 'Please wait…'
+                : cooldown.active.value
+                  ? `Try again in ${cooldown.remainingSeconds.value}s`
+                  : isLogin
+                    ? 'Sign in'
+                    : 'Create account'
+            }}
+          </button>
+
+          <p
+            v-if="cooldown.active.value"
+            role="status"
+            aria-live="polite"
+            class="auth-cooldown"
+          >
+            {{ cooldown.accessibleMessage.value }}
+          </p>
+        </form>
+
+        <p class="auth-switch">
+          {{ isLogin ? 'New to Duit?' : 'Already have an account?' }}
+          <button type="button" @click="toggleMode">
+            {{ isLogin ? 'Create account' : 'Sign in' }}
+          </button>
+        </p>
       </section>
     </main>
   </div>
 </template>
 
 <style scoped>
-.auth-scene {
-  background:
-    radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.18), transparent 28%),
-    radial-gradient(circle at 85% 20%, rgba(45, 212, 191, 0.22), transparent 30%),
-    radial-gradient(circle at 50% 85%, rgba(251, 146, 60, 0.16), transparent 32%),
-    linear-gradient(135deg, #f6f9ff, #eefdf8 48%, #fff7ed);
+.auth-page {
+  min-height: 100svh;
 }
 
-.auth-preview-card {
-  width: min(26rem, 100%);
-  border-radius: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  background: rgba(255, 255, 255, 0.22);
-  padding: 1.2rem;
-  backdrop-filter: blur(18px);
+.auth-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1180px;
+  min-height: 80px;
+  margin: auto;
+  padding: 0 24px;
+}
+.auth-nav .wordmark {
+  color: #ffffff;
+}
+.auth-switch-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: var(--radius-btn);
+  background: rgb(255 255 255 / 10%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background-color var(--dur-base) ease;
+}
+.auth-switch-btn:hover {
+  background: rgb(255 255 255 / 18%);
 }
 
-.auth-preview-card span,
-.auth-preview-card strong,
-.auth-preview-card small {
-  display: block;
+.auth-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 440px);
+  align-items: center;
+  gap: 64px;
+  max-width: 1180px;
+  min-height: calc(100svh - 80px);
+  margin: auto;
+  padding: 24px 24px 72px;
 }
 
-.auth-preview-card span {
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.74);
+.auth-intro {
+  display: grid;
+  align-content: center;
+  justify-items: start;
 }
-
-.auth-preview-card strong {
-  margin-top: 0.45rem;
-  font-size: 1.7rem;
-  font-weight: 900;
+.auth-intro > * {
+  animation: rise 700ms var(--ease-out) backwards;
 }
-
-.auth-preview-card small {
-  margin-top: 0.25rem;
+.auth-intro > :nth-child(2) { animation-delay: 80ms; }
+.auth-intro > :nth-child(3) { animation-delay: 160ms; }
+.auth-intro h1 {
+  margin: 20px 0 0;
+  color: #ffffff;
+  font-size: clamp(36px, 4.4vw, 58px);
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.78);
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+}
+.auth-shine {
+  background: linear-gradient(100deg, #f2b544 10%, #fff1cf 45%, #7fe0cf 90%) 0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: auth-shine 6s ease-in-out infinite alternate;
+}
+.auth-typed {
+  min-height: 1.4em;
+  margin: 18px 0 0;
+  color: rgb(255 255 255 / 88%);
+  font-size: clamp(18px, 1.8vw, 22px);
+  font-weight: 500;
+}
+.auth-typed-word {
+  color: #7fe0cf;
+}
+.auth-proofs {
+  display: grid;
+  gap: 12px;
+  max-width: 460px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  animation: none;
+}
+.auth-proof {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px 14px 14px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 7%);
+  color: rgb(255 255 255 / 90%);
+  font-size: 15px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  animation: rise 700ms var(--ease-out) backwards;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    background-color var(--dur-base) ease;
+}
+.auth-proof:nth-child(1) { animation-delay: 320ms; }
+.auth-proof:nth-child(2) { animation-delay: 420ms; }
+.auth-proof:nth-child(3) { animation-delay: 520ms; }
+.auth-proof:hover {
+  background: rgb(255 255 255 / 12%);
+  transform: translateX(6px);
+}
+.auth-proof span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: rgb(242 181 68 / 18%);
+  color: #f2b544;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.auth-label {
-  @apply block px-1 text-xs font-black uppercase tracking-wider text-slate-500;
+/* The form card: a slowly turning colour ring around a solid white card. */
+@property --ring-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
 }
-
-.auth-input {
-  @apply w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 font-semibold text-slate-950 shadow-sm transition placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100;
+.auth-form-panel {
+  position: relative;
+  padding: 32px 28px 28px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(#ffffff, #ffffff) padding-box,
+    conic-gradient(from var(--ring-angle), #2fb3a3, #f2b544, #8a6bb5, #2fb3a3) border-box;
+  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 55%);
+  color: var(--ink);
+  animation:
+    rise 800ms 150ms var(--ease-out) backwards,
+    ring-turn 8s linear infinite;
 }
-
+.auth-form-heading {
+  margin-bottom: 24px;
+  animation: rise 450ms var(--ease-out) backwards;
+}
+.auth-form-heading h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.auth-form-heading p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+.auth-field-new {
+  animation: rise 450ms var(--ease-out) backwards;
+}
+.auth-form label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-form input {
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-field);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 15px;
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease;
+}
+.auth-form input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgb(47 179 163 / 22%);
+}
+.auth-form input[aria-invalid='true'] {
+  border-color: #a3421a;
+}
 .auth-error {
-  @apply px-1 text-xs font-bold text-red-600;
+  margin: 6px 0 0;
+  color: #a3421a;
+  font-size: 13px;
+}
+.auth-submit {
+  position: relative;
+  min-height: 54px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: linear-gradient(135deg, #0e5a52, #13776c);
+  box-shadow: 0 14px 30px -14px rgb(14 90 82 / 80%);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform var(--dur-fast) ease,
+    box-shadow var(--dur-base) ease;
+}
+.auth-submit::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 30%) 50%, transparent 70%);
+  transform: translateX(-120%);
+}
+.auth-submit:hover:not(:disabled) {
+  box-shadow: 0 18px 36px -12px rgb(14 90 82 / 90%);
+}
+.auth-submit:hover:not(:disabled)::after {
+  transform: translateX(120%);
+  transition: transform 700ms ease;
+}
+.auth-submit:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.auth-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.auth-switch {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+}
+.auth-switch button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.auth-cooldown {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@keyframes ring-turn {
+  to {
+    --ring-angle: 360deg;
+  }
+}
+@keyframes auth-shine {
+  to {
+    background-position: 100% 0;
+  }
+}
+
+@media (max-width: 800px) {
+  .auth-nav {
+    min-height: 68px;
+    padding: 0 20px;
+  }
+  .auth-layout {
+    display: block;
+    min-height: auto;
+    padding: 16px 16px 48px;
+  }
+  .auth-intro {
+    margin: 0 4px 28px;
+  }
+  .auth-intro h1 {
+    margin-top: 16px;
+    font-size: 34px;
+  }
+  .auth-typed {
+    margin-top: 12px;
+    font-size: 17px;
+  }
+  .auth-proofs {
+    display: none;
+  }
+  .auth-form-panel {
+    padding: 26px 20px 22px;
+    border-radius: var(--radius-card);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-form-panel,
+  .auth-shine {
+    animation: none;
+  }
 }
 </style>

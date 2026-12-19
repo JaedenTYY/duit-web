@@ -1,27 +1,22 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { ReceiptExtractionResponse, Transaction } from '@/types'
-import api from '@/lib/api'
+import {
+  confirmExtraction as confirmExtractionContract,
+  uploadReceipt as uploadReceiptContract,
+} from '@/api/generated/receipt-controller/receipt-controller'
+import type { ConfirmExtractionRequest } from '@/api/generated/model'
 import { normalizeReceiptUploadError, validateReceiptImageFile } from '@/utils/receiptFile'
+import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import {
+  captureUserScopeEpoch,
+  isCurrentUserScope,
+  isUserScopeStaleError,
+  UserScopeStaleError,
+  throwIfUserScopeStale,
+} from '@/stores/resetUserScopedState'
 
-export interface ConfirmExtractionPayload {
-  extractionId: string
-  amount: number
-  currency: string
-  categoryId?: string
-  description?: string
-  occurredAt: string
-  fxRate?: number
-  merchantName?: string
-}
-
-interface ExtractionApiResponse {
-  data: ReceiptExtractionResponse
-}
-
-interface TransactionApiResponse {
-  data: Transaction
-}
+export type ConfirmExtractionPayload = ConfirmExtractionRequest
 
 export const useReceiptStore = defineStore('receipt', () => {
   const uploading = ref(false)
@@ -30,6 +25,7 @@ export const useReceiptStore = defineStore('receipt', () => {
   const error = ref<string | null>(null)
 
   async function uploadReceipt(file: File): Promise<ReceiptExtractionResponse> {
+    const scope = captureUserScopeEpoch()
     uploading.value = true
     error.value = null
     try {
@@ -38,36 +34,37 @@ export const useReceiptStore = defineStore('receipt', () => {
         throw new Error(validationError)
       }
 
-      const formData = new FormData()
-      formData.append('file', file)
-
-      const response = await api.post<ExtractionApiResponse>('/receipt/upload', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
-      
-      const data = response.data.data
+      const response = await uploadReceiptContract({ file })
+      throwIfUserScopeStale(scope)
+      const data = response.data
       extraction.value = data
       return data
     } catch (err: unknown) {
+      if (isUserScopeStaleError(err)) throw err
+      if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
       error.value = _extractError(err)
       throw err
     } finally {
-      uploading.value = false
+      if (isCurrentUserScope(scope)) uploading.value = false
     }
   }
 
   async function confirmExtraction(payload: ConfirmExtractionPayload): Promise<Transaction> {
+    const scope = captureUserScopeEpoch()
     confirming.value = true
     error.value = null
     try {
-      const response = await api.post<TransactionApiResponse>('/receipt/confirm', payload)
+      const response = await confirmExtractionContract(payload)
+      throwIfUserScopeStale(scope)
       extraction.value = null
-      return response.data.data
+      return response.data
     } catch (err: unknown) {
+      if (isUserScopeStaleError(err)) throw err
+      if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
       error.value = _extractError(err)
       throw err
     } finally {
-      confirming.value = false
+      if (isCurrentUserScope(scope)) confirming.value = false
     }
   }
 
@@ -79,13 +76,14 @@ export const useReceiptStore = defineStore('receipt', () => {
   }
 
   function _extractError(err: unknown): string {
+    if (err && typeof err === 'object' && 'response' in err) {
+      const failure = extractApiFailure(err)
+      return apiFailureMessage(
+        { ...failure, message: normalizeReceiptUploadError(failure.message) }
+      )
+    }
     if (err instanceof Error) {
       return normalizeReceiptUploadError(err.message)
-    }
-
-    if (err && typeof err === 'object' && 'response' in err) {
-      const axiosErr = err as { response?: { data?: { error?: { message?: string } } } }
-      return normalizeReceiptUploadError(axiosErr.response?.data?.error?.message ?? 'An unexpected error occurred during scanning')
     }
     return 'An unexpected error occurred'
   }

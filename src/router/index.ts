@@ -1,5 +1,14 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import {
+  createRouter,
+  createWebHistory,
+  type NavigationGuard,
+} from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useHabitsStore } from '@/stores/habits'
+import {
+  ensureSessionBootstrapped,
+  refreshSessionSingleFlight,
+} from '@/lib/sessionCoordinator'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -28,6 +37,12 @@ const router = createRouter({
       meta: { hideNav: true }
     },
     {
+      path: '/welcome',
+      name: 'welcome',
+      component: () => import('@/views/WelcomeView.vue'),
+      meta: { hideNav: true, requiresAuth: true }
+    },
+    {
       path: '/transactions',
       name: 'transactions',
       component: () => import('@/views/TransactionsView.vue'),
@@ -53,9 +68,14 @@ const router = createRouter({
       component: () => import('../views/InsightsView.vue')
     },
     {
+      path: '/review',
+      name: 'review',
+      component: () => import('@/views/ReviewView.vue'),
+    },
+    {
       path: '/anomalies',
       name: 'anomalies',
-      component: () => import('../views/InsightsView.vue')
+      redirect: { path: '/insights', hash: '#anomalies' }
     },
     {
       path: '/tax',
@@ -78,29 +98,86 @@ const router = createRouter({
       component: () => import('../views/OwnerBillSplitView.vue')
     },
     {
+      path: '/friends',
+      name: 'split-groups',
+      component: () => import('../views/SplitGroupsView.vue')
+    },
+    {
+      path: '/friends/new',
+      name: 'new-group',
+      component: () => import('../views/NewGroupView.vue')
+    },
+    {
+      path: '/split-groups',
+      redirect: '/friends'
+    },
+    {
+      path: '/split-groups/:id',
+      name: 'split-group',
+      component: () => import('../views/SplitGroupView.vue')
+    },
+    {
+      path: '/guest/groups/:shareToken',
+      name: 'guest-split-group',
+      component: () => import('../views/SplitGroupView.vue'),
+      meta: { hideNav: true }
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('../views/SettingsView.vue')
+    },
+    {
+      path: '/settings/avatar',
+      name: 'avatar-settings',
+      component: () => import('../views/AvatarSettingsView.vue')
+    },
+    {
+      path: '/settings/privacy',
+      name: 'privacy-settings',
+      component: () => import('../views/PrivacySettingsView.vue')
     },
     {
       path: '/guest/bills/:shareToken',
       name: 'guest-bill-split',
       component: () => import('../views/GuestBillSplitView.vue'),
       meta: { hideNav: true }
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
+      meta: { hideNav: true }
     }
   ],
 })
 
-router.beforeEach((to, from, next) => {
+export const authenticationGuard: NavigationGuard = async (to, from, next) => {
+  await ensureSessionBootstrapped()
   const authStore = useAuthStore()
-  
-  if (!to.meta.hideNav && !authStore.isAuthenticated) {
-    next({ name: 'landing' })
-  } else if ((to.name === 'landing' || to.name === 'login' || to.name === 'register') && authStore.isAuthenticated) {
+  let authenticated = authStore.ensureValidSession()
+  if (!authenticated && authStore.bootstrapStatus === 'authenticated') {
+    try {
+      await refreshSessionSingleFlight()
+    } catch {
+      // A concurrent login may already have installed a valid session.
+    }
+    authenticated = authStore.ensureValidSession()
+  }
+
+  if ((!to.meta.hideNav || to.meta.requiresAuth) && !authenticated) {
+    next(authStore.sessionExpired
+      ? { name: 'login', query: { reason: 'session-expired', redirect: to.fullPath } }
+      : { name: 'landing' })
+  } else if ((to.name === 'landing' || to.name === 'login' || to.name === 'register') && authenticated) {
     next({ name: 'dashboard' })
+  } else if (authenticated && !to.meta.hideNav && await useHabitsStore().needsOnboarding()) {
+    next({ name: 'welcome' })
   } else {
     next()
   }
-})
+}
+
+router.beforeEach(authenticationGuard)
 
 export default router

@@ -1,142 +1,364 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { gsap } from 'gsap'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useTransactionStore } from '@/stores/transaction'
 import { useInsightStore } from '@/stores/insight'
-import InsightCard from '@/components/insights/InsightCard.vue'
+import { currentReportingYearMonth } from '@/utils/localDateTime'
+import { formatCurrency } from '@/utils/currency'
+import PageHeader from '@/components/shared/PageHeader.vue'
+import ExpensesTabs from '@/components/expenses/ExpensesTabs.vue'
+import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
 import AnomalyDashboard from '@/components/anomaly/AnomalyDashboard.vue'
-import EmptyState from '@/components/shared/EmptyState.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
-import PageHeader from '@/components/shared/PageHeader.vue'
-import FeatureActionCard from '@/components/shared/FeatureActionCard.vue'
+import WeeklyReviewReveal from '@/components/insights/WeeklyReviewReveal.vue'
+import WeeklyInsightScheduleForm from '@/components/insights/WeeklyInsightScheduleForm.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 
-const store = useInsightStore()
-const listContainer = ref<HTMLElement | null>(null)
+const store = useTransactionStore()
+const insightStore = useInsightStore()
+const route = useRoute()
+const anomalySection = ref<HTMLElement | null>(null)
 
-onMounted(async () => {
-  await store.fetchInsights()
-  animateList()
-})
+const { year, month } = currentReportingYearMonth()
 
-function animateList() {
-  if (listContainer.value && store.insights.length > 0) {
-    const ctx = gsap.context(() => {
-      gsap.from(listContainer.value?.children || [], {
-        opacity: 0,
-        y: 20,
-        duration: 0.6,
-        stagger: 0.1,
-        ease: 'power2.out',
-        clearProps: 'all'
-      })
-    }, listContainer.value)
-    return () => ctx.revert()
-  }
+const categories = computed(() => store.monthlySummary?.byCategory || [])
+
+// Only a review generated on this visit gets the written-out reveal; older ones stay in the list.
+const freshId = ref<string | null>(null)
+const freshInsight = computed(
+  () => insightStore.insights.find((i) => i.id === freshId.value) ?? null
+)
+const pastInsights = computed(() =>
+  insightStore.insights.filter((i) => i.id !== freshId.value)
+)
+
+async function reviewWeek() {
+  await insightStore.generateWeeklyInsight()
+  if (!insightStore.error) freshId.value = insightStore.insights[0]?.id ?? null
 }
 
-watch(() => store.insights.length, (newLen, oldLen) => {
-  if (newLen > 0 && oldLen === 0) {
-    setTimeout(animateList, 50)
-  }
+async function focusAlerts() {
+  if (route.hash !== '#anomalies') return
+  await nextTick()
+  anomalySection.value?.scrollIntoView({ block: 'start' })
+  anomalySection.value?.focus({ preventScroll: true })
+}
+
+onMounted(async () => {
+  await Promise.allSettled([
+    store.fetchMonthlySummary(year, month),
+    insightStore.fetchInsights(),
+  ])
+  await focusAlerts()
 })
+
+watch(() => route.hash, focusAlerts)
 </script>
 
 <template>
-  <div class="relative min-h-[85vh] pb-32">
-    <PageHeader
-      class="mb-6"
-      eyebrow="Insights"
-      title="Understand this week’s spending"
-      description="Generate an insight, inspect anomalies, and turn spending changes into one practical next move."
-    >
-      <template #actions>
-        <button
-          type="button"
-          class="inline-flex min-h-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="store.generating"
-          @click="store.generateWeeklyInsight"
-        >
-          {{ store.generating ? 'Generating...' : 'Generate insight' }}
-        </button>
-      </template>
-    </PageHeader>
+  <div>
+    <PageHeader eyebrow="History" title="Expenses" />
+    <ExpensesTabs />
 
-    <section class="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
-      <FeatureActionCard
-        title="Generate weekly insight"
-        description="Generate the weekly insight and learn what changed in your spending."
-        status="AI summary"
-        icon="insights"
-        tone="mint"
-        action-label="Generate"
-        @click="store.generateWeeklyInsight"
-      />
-      <FeatureActionCard
-        title="Resolve alerts"
-        description="Check unusual spending and keep your financial feed clean."
-        status="Needs review"
-        icon="check"
-        tone="coral"
-        action-label="Review"
-      />
-      <FeatureActionCard
-        title="Add more receipts"
-        description="Add receipts so the coach has better evidence for next week."
-        status="Improve data"
-        icon="camera"
-        tone="sky"
-        to="/inbox"
-        action-label="Scan"
-      />
-    </section>
+    <ErrorBanner :message="store.monthlySummaryError" />
+    <ErrorBanner :message="insightStore.error" />
 
-    <div class="grid grid-cols-1 gap-8 xl:grid-cols-2">
-      <!-- Insights Column -->
-      <div class="space-y-8">
-        <div>
-          <h2 class="text-xl font-black text-slate-950">
-            Weekly summaries
-          </h2>
-          <p class="mt-1 text-sm font-semibold text-slate-500">
-            Weekly summaries and recommendation cards.
-          </p>
-        </div>
+    <div class="insight-grid">
+      <!-- Left Column: Weekly Reviews & Anomalies -->
+      <div>
+        <section class="insight-section">
+          <div class="insight-heading">
+            <h2 class="section-title tone-plum">Your Week in Review</h2>
+            <button
+              v-if="insightStore.generating || insightStore.insights.length"
+              type="button"
+              class="b3 btn"
+              :disabled="insightStore.generating"
+              @click="reviewWeek"
+            >
+              {{ insightStore.generating ? 'Writing…' : 'Refresh' }}
+            </button>
+          </div>
 
-        <ErrorBanner :message="store.error" />
-
-        <LoadingSkeleton
-          v-if="store.loading && store.insights.length === 0"
-          :rows="2"
-          variant="list"
-        />
-
-        <EmptyState
-          v-else-if="!store.loading && store.insights.length === 0"
-          title="No weekly insight yet"
-          message="Generate an insight to compare your latest seven days with the previous week."
-          action-label="Generate Insight"
-          tone="emerald"
-          @action="store.generateWeeklyInsight"
-        />
-
-        <!-- Insights List -->
-        <div
-          v-else
-          ref="listContainer"
-          class="space-y-8"
-        >
-          <InsightCard 
-            v-for="insight in store.insights" 
-            :key="insight.id" 
-            :insight="insight"
+          <WeeklyReviewReveal
+            v-if="insightStore.generating || freshInsight"
+            :insight="freshInsight"
+            :thinking="insightStore.generating"
           />
-        </div>
+
+          <div v-if="insightStore.loading && !insightStore.insights.length">
+            <LoadingSkeleton :rows="2" />
+          </div>
+
+          <div v-else-if="pastInsights.length" class="insight-list stagger">
+            <details
+              v-for="insight in pastInsights"
+              :key="insight.id"
+              class="insight-entry"
+            >
+              <summary>
+                <span>
+                  <strong>{{ insight.content.headline }}</strong>
+                  <small>
+                    {{
+                      new Date(insight.periodStart).toLocaleDateString(
+                        'en-MY',
+                        { day: 'numeric', month: 'short' }
+                      )
+                    }}
+                    –
+                    {{
+                      new Date(insight.periodEnd).toLocaleDateString('en-MY', {
+                        day: 'numeric',
+                        month: 'short',
+                      })
+                    }}
+                  </small>
+                </span>
+                <span aria-hidden="true" style="color: #0e5a52; font-size: 20px"
+                  >›</span
+                >
+              </summary>
+              <div class="insight-body">
+                <p>{{ insight.content.summary }}</p>
+                <p
+                  v-if="insight.content.positiveNote"
+                  style="color: #2e7048; font-weight: 500"
+                >
+                  <span class="insight-check"><AppIcon name="check" :stroke-width="2.25" /></span>
+                  {{ insight.content.positiveNote }}
+                </p>
+                <p v-if="insight.content.recommendation" class="insight-rec">
+                  <strong>Worth trying:</strong>
+                  {{ insight.content.recommendation }}
+                </p>
+              </div>
+            </details>
+          </div>
+
+          <div
+            v-else-if="!insightStore.generating && !freshInsight"
+            class="insight-start"
+          >
+            <p>
+              See how your week went. Duit sums up the last 7 days of spending
+              in a few lines.
+            </p>
+            <button type="button" class="btn b1" @click="reviewWeek">
+              Review my week
+            </button>
+          </div>
+
+          <WeeklyInsightScheduleForm />
+        </section>
+
+        <!-- Anomaly Detection Section -->
+        <section
+          id="anomalies"
+          ref="anomalySection"
+          tabindex="-1"
+          class="insight-section scroll-mt-6"
+        >
+          <h2 class="section-title tone-saffron">Unusual for You</h2>
+          <p class="section-lede">
+            Duit alerts you when an amount differs significantly from your usual
+            patterns. You always decide what's right.
+          </p>
+          <AnomalyDashboard />
+        </section>
       </div>
 
-      <!-- Anomaly Column -->
-      <div class="space-y-8">
-        <AnomalyDashboard />
+      <!-- Right Column: Monthly Category Summary -->
+      <div>
+        <section class="insight-section">
+          <h2 class="section-title">By Category</h2>
+          <p class="section-lede">
+            Where your spending went this month.
+          </p>
+
+          <LoadingSkeleton
+            v-if="store.monthlySummaryStatus === 'loading'"
+            :rows="3"
+          />
+
+          <template v-else>
+            <div v-if="store.monthlySummary" class="insight-total-card">
+              <span style="font-size: 13px; color: #57534c"
+                >Total recorded</span
+              >
+              <strong
+                class="num"
+                style="
+                  font-size: 36px;
+                  line-height: 40px;
+                  font-weight: 600;
+                  color: #1c1b19;
+                "
+              >
+                {{
+                  formatCurrency(
+                    store.monthlySummary.totalSpend,
+                    store.monthlySummary.currency
+                  )
+                }}
+              </strong>
+              <small style="color: #6e6a62; font-size: 12px">
+                {{ store.monthlySummary.transactionCount }} transactions
+                recorded
+              </small>
+            </div>
+
+            <SpendingBreakdown
+              :categories="categories"
+              :currency="store.monthlySummary?.currency"
+            />
+          </template>
+        </section>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.insight-check {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+.insight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+  gap: 40px;
+}
+
+.insight-section {
+  margin-bottom: var(--space-7);
+}
+
+.insight-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--space-3);
+}
+
+.insight-heading h2 {
+  margin: 0;
+}
+
+/* Keeps the tap size without pushing this heading below the one beside it. */
+.insight-heading .btn {
+  margin-block: -9px;
+}
+
+.insight-start {
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.insight-start p {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.insight-start .btn {
+  width: auto;
+  height: 44px;
+  padding: 0 20px;
+  white-space: nowrap;
+}
+
+.insight-list {
+  background: #ffffff;
+  border-radius: var(--radius-card);
+  padding: 0 16px;
+  border: 1px solid #e4e0d7;
+}
+
+.insight-entry {
+  border-bottom: 1px solid #efece5;
+}
+
+.insight-entry:last-child {
+  border-bottom: 0;
+}
+
+.insight-entry summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  min-height: 72px;
+  padding: 14px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.insight-entry summary::-webkit-details-marker {
+  display: none;
+}
+
+.insight-entry summary span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.insight-entry summary strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: #1c1b19;
+}
+
+.insight-entry summary small {
+  color: #57534c;
+  font-size: 12px;
+}
+
+.insight-body {
+  padding: 0 0 18px;
+  color: #57534c;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.insight-body p {
+  margin: 0 0 10px;
+}
+
+.insight-rec {
+  background: #f7f5f0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin-top: 8px;
+}
+
+.insight-total-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  background: #ffffff;
+  border: 1px solid #e4e0d7;
+}
+
+@media (max-width: 1079px) {
+  .insight-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .insight-section {
+    margin-bottom: var(--space-6);
+  }
+}
+</style>

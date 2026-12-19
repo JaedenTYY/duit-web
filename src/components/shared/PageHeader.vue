@@ -1,37 +1,74 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
 defineProps<{
   eyebrow?: string
   title: string
   description?: string
+  /** Where the Back button goes; no button when left out. */
+  back?: RouteLocationRaw
 }>()
 </script>
 
 <template>
-  <header class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:rounded-[2rem] sm:p-7">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-5">
-      <div class="min-w-0">
-        <p
-          v-if="eyebrow"
-          class="text-xs font-black uppercase text-emerald-600"
-        >
-          {{ eyebrow }}
-        </p>
-        <h1 class="mt-1 text-2xl font-black text-slate-950 sm:text-4xl">
-          {{ title }}
-        </h1>
-        <p
-          v-if="description"
-          class="mt-2 max-w-2xl text-sm font-semibold leading-6 text-slate-500 sm:text-base"
-        >
-          {{ description }}
-        </p>
-      </div>
-      <div
-        v-if="$slots.actions"
-        class="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center"
-      >
-        <slot name="actions" />
-      </div>
+  <header class="page-heading">
+    <div>
+      <RouterLink v-if="back" :to="back" class="round-btn page-back" aria-label="Back">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      </RouterLink>
+      <p v-if="eyebrow" class="page-eyebrow">{{ eyebrow }}</p>
+      <h1>{{ title }}</h1>
+      <p v-if="description" class="page-description">{{ description }}</p>
+    </div>
+    <div v-if="$slots.actions" class="page-actions">
+      <slot name="actions" />
     </div>
   </header>
 </template>
+<style scoped>
+.page-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.page-heading h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.page-back {
+  margin-bottom: var(--space-3);
+}
+.page-eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--saffron-deep);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.page-description {
+  margin: var(--space-2) 0 0;
+  max-width: 610px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+}
+.page-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+@media (max-width: 600px) {
+  .page-heading h1 {
+    font-size: 30px;
+    line-height: 36px;
+  }
+}
+</style>
