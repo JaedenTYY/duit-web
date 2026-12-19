@@ -2,7 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AddTransactionModal from './AddTransactionModal.vue'
 
-const { store, merchantActions } = vi.hoisted(() => ({
+const { store, merchantActions, auth } = vi.hoisted(() => ({
+  auth: { user: null as { preferredCurrency: string } | null },
   store: {
     categories: [
       { id: 'food', name: 'Food & Dining', icon: '🍔', color: '#FF5733' },
@@ -21,6 +22,7 @@ const { store, merchantActions } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => store }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => auth }))
 vi.mock('@/composables/useMerchantCategorisation', () => ({
   useMerchantCategorisation: () => merchantActions,
 }))
@@ -29,6 +31,7 @@ vi.mock('@/utils/logger', () => ({ logger: { error: vi.fn() } }))
 describe('AddTransactionModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    auth.user = null
     merchantActions.categoriseMerchant.mockResolvedValue({ source: 'NONE' })
     merchantActions.forgetMerchantCategoryPreference.mockResolvedValue(undefined)
     store.createTransaction.mockResolvedValue({})
@@ -37,6 +40,13 @@ describe('AddTransactionModal', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('starts a new expense in the preferred currency with an empty exchange rate', () => {
+    auth.user = { preferredCurrency: 'SGD' }
+    const wrapper = mount(AddTransactionModal)
+    expect((wrapper.get('#transaction-currency').element as HTMLSelectElement).value).toBe('SGD')
+    expect(wrapper.text()).toMatch(/rate/i)
   })
 
   it('defaults the remember checkbox to false and sends its value in a create payload', async () => {

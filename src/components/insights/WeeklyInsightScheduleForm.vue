@@ -126,7 +126,7 @@ async function save() {
 .schedule {
   margin-top: var(--space-4);
   padding: 0 var(--space-4);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   font-size: 14px;
   line-height: 20px;
@@ -202,7 +202,7 @@ async function save() {
   height: 48px;
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: var(--panel);
   font-size: 15px;
   font-weight: 400;

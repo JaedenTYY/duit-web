@@ -99,8 +99,8 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
   await category.selectOption('food')
   await page.getByRole('button', { name: 'Confirm & Save' }).click()
 
-  await expect(page.getByText('Saved to Activity')).toBeVisible()
-  await expect(page.getByText('Saved to Activity')).toBeHidden({ timeout: 3000 })
+  await expect(page.getByText('Saved to Expenses')).toBeVisible()
+  await expect(page.getByText('Saved to Expenses')).toBeHidden({ timeout: 3000 })
   await expect(page.getByText('Receipt Cafe').first()).toBeVisible()
   expect(confirmPayload).toMatchObject({
     extractionId: 'receipt-extraction-1',
@@ -372,7 +372,7 @@ test('statement import selection imports only supported debit rows', async ({ pa
   await page.getByRole('button', { name: 'Import 1 expense' }).click()
 
   await expect(page.getByText('Import complete')).toBeVisible()
-  await expect(page.getByText('1 added to Activity, 1 skipped.')).toBeVisible()
+  await expect(page.getByText('1 added to Expenses, 1 skipped.')).toBeVisible()
   expect(confirmPayload).toEqual({
     rows: [{ rowId: 'row-debit', categoryId: 'food', rememberMerchantCategory: false }],
   })

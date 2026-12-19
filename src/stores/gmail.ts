@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { EmailExtraction, GmailStatus, GmailSyncResult } from '@/types'
 import { logger } from '@/utils/logger'
-import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { apiFailureMessage, extractApiFailure, waitText } from '@/lib/apiError'
 import { disconnectGmail } from '@/lib/privacyTransport'
 import {
   confirm1 as confirmEmailExtraction,
@@ -101,6 +101,12 @@ export const useGmailStore = defineStore('gmail', () => {
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return
       handleError('Failed to sync eReceipts', err)
+      const failure = err && typeof err === 'object' && 'response' in err ? extractApiFailure(err) : null
+      if (failure?.status === 429 && failure.retryAfterSeconds) {
+        error.value = `Gmail was checked a moment ago. You can check again in ${waitText(failure.retryAfterSeconds)}.`
+      } else if (failure?.status === 503) {
+        error.value = "Gmail or the receipt reader didn't answer. Receipts already found are saved, and you can try again now."
+      }
     } finally {
       if (isCurrentUserScope(scope)) syncing.value = false
     }
@@ -126,6 +132,9 @@ export const useGmailStore = defineStore('gmail', () => {
       })
       if (!isCurrentUserScope(scope)) return false
       extractions.value = extractions.value.filter((item) => item.id !== extractionId)
+      // The expense just saved may match another email still waiting, so take the server's fresh hints.
+      // A failed refresh only leaves those hints out; the confirm itself succeeded.
+      await fetchExtractions().catch(() => undefined)
       return true
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return false

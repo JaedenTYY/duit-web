@@ -46,7 +46,7 @@ const validationSchema = computed(() => ({
     : value.length >= 8 || 'Password must be at least 8 characters.',
 }))
 
-const { defineField, errors, handleSubmit, resetForm } =
+const { defineField, errors: liveErrors, handleSubmit, resetForm, submitCount } =
   useForm<AuthFormValues>({
     validationSchema,
     initialValues: {
@@ -55,6 +55,9 @@ const { defineField, errors, handleSubmit, resetForm } =
       password: '',
     },
   })
+
+// Errors appear only once Sign in is pressed; after that they update as the user fixes them.
+const errors = computed(() => (submitCount.value > 0 ? liveErrors.value : {}) as typeof liveErrors.value)
 
 const [fullName, fullNameAttrs] = defineField('fullName')
 const [email, emailAttrs] = defineField('email')
@@ -137,7 +140,6 @@ watch(
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <span class="auth-kicker"><span class="auth-pulse" />A clearer view of everyday money</span>
         <h1>Make sense of<br />what you <span class="auth-shine">spend</span>.</h1>
         <p class="auth-typed">
           <span aria-hidden="true">One home for your <span class="auth-typed-word caret">{{ typed }}</span></span>
@@ -158,7 +160,7 @@ watch(
 
       <section class="auth-form-panel">
         <div :key="mode" class="auth-form-heading">
-          <h2>{{ isLogin ? 'Welcome back' : 'Start with Duit' }}</h2>
+          <h2>{{ isLogin ? 'Welcome Back' : 'Start with Duit' }}</h2>
           <p>
             {{
               isLogin
@@ -280,7 +282,7 @@ watch(
   min-height: 44px;
   padding: 0 18px;
   border: 1px solid rgb(255 255 255 / 28%);
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   background: rgb(255 255 255 / 10%);
   color: #ffffff;
   font-size: 14px;
@@ -315,33 +317,6 @@ watch(
 }
 .auth-intro > :nth-child(2) { animation-delay: 80ms; }
 .auth-intro > :nth-child(3) { animation-delay: 160ms; }
-.auth-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 86%);
-  font-size: 13px;
-  font-weight: 500;
-}
-.auth-pulse {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #5fd3c0;
-}
-.auth-pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: #5fd3c0;
-  animation: auth-ping 2s ease-out infinite;
-}
 .auth-intro h1 {
   margin: 20px 0 0;
   color: #ffffff;
@@ -423,7 +398,7 @@ watch(
   position: relative;
   padding: 32px 28px 28px;
   border: 2px solid transparent;
-  border-radius: 28px;
+  border-radius: var(--radius-card);
   background:
     linear-gradient(#ffffff, #ffffff) padding-box,
     conic-gradient(from var(--ring-angle), #2fb3a3, #f2b544, #8a6bb5, #2fb3a3) border-box;
@@ -467,7 +442,7 @@ watch(
   min-height: 50px;
   padding: 12px 14px;
   border: 1px solid var(--rule-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-field);
   background: #ffffff;
   color: var(--ink);
   font-size: 15px;
@@ -493,7 +468,7 @@ watch(
   margin-top: 8px;
   overflow: hidden;
   border: 0;
-  border-radius: 16px;
+  border-radius: var(--radius-btn);
   background: linear-gradient(135deg, #0e5a52, #13776c);
   box-shadow: 0 14px 30px -14px rgb(14 90 82 / 80%);
   color: #ffffff;
@@ -557,12 +532,6 @@ watch(
     background-position: 100% 0;
   }
 }
-@keyframes auth-ping {
-  to {
-    opacity: 0;
-    transform: scale(3);
-  }
-}
 
 @media (max-width: 800px) {
   .auth-nav {
@@ -590,14 +559,13 @@ watch(
   }
   .auth-form-panel {
     padding: 26px 20px 22px;
-    border-radius: 24px;
+    border-radius: var(--radius-card);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .auth-form-panel,
-  .auth-shine,
-  .auth-pulse::after {
+  .auth-shine {
     animation: none;
   }
 }

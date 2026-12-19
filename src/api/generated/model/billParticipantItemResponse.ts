@@ -10,4 +10,6 @@ export interface BillParticipantItemResponse {
   allocatedAmount: string;
   itemId: string;
   itemName: string;
+  /** How many units this person claimed, or null when they share the line equally. */
+  quantity?: string;
 }

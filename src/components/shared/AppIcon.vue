@@ -14,6 +14,20 @@ export type AppIconName =
   | 'logout'
   | 'user'
   | 'plus'
+  | 'filter'
+  | 'qr'
+  | 'share'
+  | 'food'
+  | 'car'
+  | 'bag'
+  | 'film'
+  | 'heart'
+  | 'bolt'
+  | 'wallet'
+  | 'trend'
+  | 'transfer'
+  | 'tag'
+  | 'alert'
 
 withDefaults(
   defineProps<{
@@ -153,6 +167,74 @@ withDefaults(
         stroke-linejoin="round"
         d="M4 21a8 8 0 0 1 16 0"
       />
+    </g>
+    <g v-else-if="name === 'filter'" stroke-linecap="round">
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </g>
+    <g v-else-if="name === 'qr'" stroke-linejoin="round">
+      <rect x="4" y="4" width="6" height="6" rx="1" />
+      <rect x="14" y="4" width="6" height="6" rx="1" />
+      <rect x="4" y="14" width="6" height="6" rx="1" />
+      <path stroke-linecap="round" d="M14 14h2v2M20 14v.01M14 20h.01M17 17h3v3h-3z" />
+    </g>
+    <g v-else-if="name === 'share'" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 4v11M8 8l4-4 4 4" />
+      <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </g>
+    <g v-else-if="name === 'food'" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10" />
+      <path d="M17 21V3c-2.2 1.2-3.5 3.6-3.5 6.5V14H17" />
+    </g>
+    <g v-else-if="name === 'car'" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 16V11l2-5h10l2 5v5" />
+      <path d="M4 11h16v5H4zM6 16v2M18 16v2" />
+      <circle cx="8" cy="13.5" r=".6" />
+      <circle cx="16" cy="13.5" r=".6" />
+    </g>
+    <g v-else-if="name === 'bag'" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 8h14l-1 12H6L5 8z" />
+      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+    </g>
+    <g v-else-if="name === 'film'" stroke-linejoin="round">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path stroke-linecap="round" d="M10 9.5v5l4-2.5-4-2.5z" />
+    </g>
+    <path
+      v-else-if="name === 'heart'"
+      stroke-linejoin="round"
+      d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+    />
+    <path
+      v-else-if="name === 'bolt'"
+      stroke-linejoin="round"
+      d="M13 3 5 13h6l-1 8 8-10h-6l1-8z"
+    />
+    <g v-else-if="name === 'wallet'" stroke-linejoin="round">
+      <path d="M4 7a2 2 0 0 1 2-2h11v4" />
+      <rect x="4" y="7" width="16" height="12" rx="2.5" />
+      <path stroke-linecap="round" d="M16 13h.01" />
+    </g>
+    <path
+      v-else-if="name === 'trend'"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      d="M4 17l5-5 4 3 7-7M15 8h5v5"
+    />
+    <path
+      v-else-if="name === 'transfer'"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      d="M5 8h13l-3-3M19 16H6l3 3"
+    />
+    <g v-else-if="name === 'tag'" stroke-linejoin="round">
+      <path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8-8-8z" />
+      <circle cx="8.5" cy="8.5" r="1" />
+    </g>
+    <g v-else-if="name === 'alert'" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9.5v4M12 17h.01" />
     </g>
   </svg>
 </template>

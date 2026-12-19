@@ -87,13 +87,25 @@ describe('gmail store generated contract behavior', () => {
     const first = generatedExtraction({ id: 'email-1', status: 'pending' })
     const second = generatedExtraction({ id: 'email-2', status: 'pending' })
     vi.mocked(status).mockResolvedValue({ data: generatedStatus({ connected: true }), meta: meta() })
-    vi.mocked(extractions).mockResolvedValue({ data: [first, second], meta: meta() })
+    const hint = {
+      transactionId: 'txn-1',
+      merchantName: 'Grab',
+      amount: '23.5000',
+      currency: 'MYR',
+      occurredAt: '2026-12-10T12:00:00Z',
+      source: 'gmail',
+    }
+    vi.mocked(extractions)
+      .mockResolvedValueOnce({ data: [first, second], meta: meta() })
+      .mockResolvedValueOnce({ data: [{ ...second, possibleDuplicate: hint }], meta: meta() })
     vi.mocked(confirm1).mockResolvedValue({ data: { ...first, status: 'confirmed' }, meta: meta() })
     vi.mocked(skip).mockResolvedValue({ data: { ...second, status: 'skipped' }, meta: meta() })
     const store = useGmailStore()
     await store.initialise()
 
     await store.confirm(first.id, 'category-1')
+    // Confirming reloads the list, so the other email now shows it may be the same purchase.
+    expect(store.extractions.map((item) => item.possibleDuplicate?.transactionId)).toEqual(['txn-1'])
     await store.skip(second.id)
 
     expect(confirm1).toHaveBeenCalledWith(first.id, {
@@ -117,6 +129,20 @@ describe('gmail store generated contract behavior', () => {
     expect(store.status?.connected).toBe(false)
     expect(store.extractions).toEqual([])
     expect(store.lastSync).toBeNull()
+  })
+
+  it('says plainly when to check again, and that nothing was lost when Google fails', async () => {
+    const limited = apiError('ERR_RATE_LIMIT_429', 'Too many requests. Please try again later.', 429)
+    limited.response.headers = { 'retry-after': '295' }
+    vi.mocked(sync).mockRejectedValueOnce(limited)
+    const store = useGmailStore()
+
+    await store.sync()
+    expect(store.error).toBe('Gmail was checked a moment ago. You can check again in 5 minutes.')
+
+    vi.mocked(sync).mockRejectedValueOnce(apiError('ERR_SERVICE_UNAVAILABLE_503', 'External service temporarily unavailable.', 503))
+    await store.sync()
+    expect(store.error).toBe("Gmail or the receipt reader didn't answer. Receipts already found are saved, and you can try again now.")
   })
 
   it('records stable API failure details without throwing from initialisation', async () => {
@@ -167,7 +193,7 @@ function apiError(code: string, message: string, statusCode = 422) {
     response: {
       status: statusCode,
       data: { error: { code, message, requestId: REQUEST_ID } },
-      headers: {},
+      headers: {} as Record<string, string>,
     },
   }
 }

@@ -153,7 +153,7 @@ function closeModal() {
             <h2 id="receipt-dialog-title">
               {{
                 step === 'upload'
-                  ? 'Scan a receipt'
+                  ? 'Scan a Receipt'
                   : step === 'choose'
                     ? 'What would you like to do?'
                     : step === 'reviewing'
@@ -237,7 +237,7 @@ function closeModal() {
             <span aria-hidden="true">
               <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
             </span>
-            <h3>Saved to Activity</h3>
+            <h3>Saved to Expenses</h3>
             <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
           </div>
         </div>

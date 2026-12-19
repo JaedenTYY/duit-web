@@ -28,6 +28,8 @@ const {
 
 const displayName = ref('')
 const selectedItemIds = ref<Set<string>>(new Set())
+// Units claimed per item; an item missing here is shared equally.
+const itemQuantities = ref<Record<string, string>>({})
 
 const shareToken = computed(() => String(route.params.shareToken))
 const currentGuestBill = computed(() =>
@@ -92,6 +94,18 @@ function syncSelectedItems() {
   selectedItemIds.value = new Set(
     guestSummary.value.selectedItems.map((item) => item.itemId)
   )
+  itemQuantities.value = Object.fromEntries(
+    guestSummary.value.selectedItems
+      .filter((item) => item.quantity)
+      .map((item) => [item.itemId, String(Number(item.quantity))])
+  )
+}
+
+function setQuantity(itemId: string, quantity: string | null) {
+  const next = { ...itemQuantities.value }
+  if (quantity) next[itemId] = quantity
+  else delete next[itemId]
+  itemQuantities.value = next
 }
 
 async function joinBill() {
@@ -104,6 +118,7 @@ function toggleItem(itemId: string) {
   const next = new Set(selectedItemIds.value)
   if (next.has(itemId)) {
     next.delete(itemId)
+    setQuantity(itemId, null)
   } else {
     next.add(itemId)
   }
@@ -112,9 +127,11 @@ function toggleItem(itemId: string) {
 
 async function saveSelection() {
   if (isTerminalBill.value || saving.value || !participantToken.value) return
+  const itemIds = Array.from(selectedItemIds.value)
   await billStore.selectGuestItems(
     shareToken.value,
-    Array.from(selectedItemIds.value)
+    itemIds,
+    Object.fromEntries(itemIds.filter((id) => itemQuantities.value[id]).map((id) => [id, itemQuantities.value[id]!]))
   )
 }
 </script>
@@ -134,7 +151,7 @@ async function saveSelection() {
         <div v-if="currentGuestBill" class="guest-bill-intro">
           <span class="guest-kicker">You were invited to split</span>
           <h1 class="guest-title">
-            {{ currentGuestBill.merchantName || 'Shared bill' }}
+            {{ currentGuestBill.merchantName || 'Shared Bill' }}
           </h1>
           <p class="guest-meta">
             {{
@@ -218,8 +235,10 @@ async function saveSelection() {
               :item="item"
               :currency="currentGuestBill.currency"
               :selected="selectedItemIds.has(item.id)"
+              :quantity="itemQuantities[item.id] ?? null"
               :disabled="isTerminalBill || saving"
               @toggle="toggleItem"
+              @quantity="setQuantity"
             />
           </div>
 
@@ -319,7 +338,7 @@ async function saveSelection() {
 
 .guest-join-card {
   padding: 28px 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #ffffff;
   display: flex;
   flex-direction: column;
@@ -344,7 +363,7 @@ async function saveSelection() {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid #d6d1c6;
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background: #ffffff;
   color: #1c1b19;
   font-size: 15px;
@@ -379,7 +398,7 @@ async function saveSelection() {
 
 .guest-items-group {
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   padding: 0 16px;
 }
 

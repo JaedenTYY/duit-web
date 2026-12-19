@@ -169,10 +169,28 @@ describe('bill split mutation integrity', () => {
       {
         participantToken: PARTICIPANT_TOKEN,
         itemIds: [],
+        quantities: {},
         expectedAllocationVersion: 7,
       }
     )
     expect(getGuestBill).toHaveBeenCalledWith(SHARE_TOKEN)
+  })
+
+  it('sends claimed quantities and explains when someone took the last ones first', async () => {
+    vi.mocked(join).mockResolvedValueOnce({
+      data: { participantToken: PARTICIPANT_TOKEN, summary: asGeneratedGuestSummary(guestSummary) },
+      meta: meta(),
+    })
+    vi.mocked(selectItems).mockRejectedValueOnce(apiError('ERR_BILL_ITEM_TAKEN_409', 409, 'Taken'))
+    vi.mocked(getGuestBill).mockResolvedValue({ data: asGeneratedGuestBill(guestBill), meta: meta() })
+    const store = useBillStore()
+
+    await store.joinGuestBill(SHARE_TOKEN, 'Guest')
+    await expect(store.selectGuestItems(SHARE_TOKEN, ['item-1'], { 'item-1': '2' })).rejects.toBeDefined()
+
+    expect(selectItems).toHaveBeenCalledWith(SHARE_TOKEN, expect.objectContaining({ quantities: { 'item-1': '2' } }))
+    expect(store.error).toContain('Someone already claimed some of that')
+    expect(getGuestBill).toHaveBeenCalled()
   })
 
   it('sends owner mutation revisions and refetches for stale bill conflicts', async () => {

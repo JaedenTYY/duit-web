@@ -7,25 +7,33 @@ import { tourCopy } from '@/utils/habitGuide'
 // Targets are marked with data-tour="<key>" in App.vue and DashboardView.vue.
 // Desktop and mobile nav both carry the same key; the visible one is highlighted.
 const STEPS = [
-  { key: 'spend', title: 'Your month at a glance' },
-  { key: 'add', title: 'Add spending in seconds' },
-  { key: 'review', title: 'Things that need you' },
-  { key: 'week', title: 'Your weekly money review' },
-  { key: 'split', title: 'Split bills with friends' },
-  { key: 'you', title: 'Make it yours' },
+  { key: 'spend', title: 'Your Month at a Glance' },
+  { key: 'quick', title: 'Add in One Tap' },
+  { key: 'review', title: 'Things That Need You' },
+  { key: 'week', title: 'Your Weekly Money Review' },
+  { key: 'expenses', title: 'Every Expense, Sorted' },
+  { key: 'split', title: 'Split with Friends' },
+  { key: 'you', title: 'Make It Yours' },
 ] as const
 
 const PAD = 8
+const GAP = 14
+// Share of the remaining distance covered each frame: the spotlight and card glide to a new
+// target and follow scrolling smoothly instead of jumping.
+const EASE = 0.2
 const route = useRoute()
 const router = useRouter()
 const habits = useHabitsStore()
 
 const open = ref(false)
 const index = ref(0)
-const rect = ref<DOMRect | null>(null)
+type Box = { top: number; left: number; width: number; height: number }
+const rect = ref<Box | null>(null)
+const cardAt = ref({ top: 0, left: 0 })
 const card = ref<HTMLElement | null>(null)
 const primary = ref<HTMLButtonElement | null>(null)
 const viewport = ref({ w: window.innerWidth, h: window.innerHeight })
+const cardWidth = computed(() => Math.min(360, viewport.value.w - 32))
 
 const step = computed(() => STEPS[index.value])
 const copy = computed(() => tourCopy(habits.habits)[step.value.key])
@@ -37,9 +45,36 @@ function findTarget(key: string): HTMLElement | null {
   return [...nodes].find((el) => el.getClientRects().length > 0) ?? null
 }
 
-function measure() {
+const approach = (from: number, to: number, ease: number) =>
+  Math.abs(to - from) < 0.5 ? to : from + (to - from) * ease
+
+// Card goes below the target when there is room, otherwise above; centred when there is no target.
+function cardTarget(target: DOMRect | null) {
+  const { w, h } = viewport.value
+  const height = card.value?.offsetHeight ?? 200
+  if (!target) return { top: (h - height) / 2, left: (w - cardWidth.value) / 2 }
+  const left = Math.min(Math.max(target.left, 16), w - cardWidth.value - 16)
+  const below = h - target.bottom > height + PAD + GAP + 16
+  const top = below ? target.bottom + PAD + GAP : target.top - PAD - GAP - height
+  return { top: Math.min(Math.max(top, 16), h - height - 16), left }
+}
+
+function measure(snap = false) {
   viewport.value = { w: window.innerWidth, h: window.innerHeight }
-  rect.value = findTarget(step.value.key)?.getBoundingClientRect() ?? null
+  const target = findTarget(step.value.key)?.getBoundingClientRect() ?? null
+  const ease = snap || reducedMotion ? 1 : EASE
+  const was = rect.value
+  rect.value = target && {
+    top: approach(was?.top ?? target.top, target.top, ease),
+    left: approach(was?.left ?? target.left, target.left, ease),
+    width: approach(was?.width ?? target.width, target.width, ease),
+    height: approach(was?.height ?? target.height, target.height, ease),
+  }
+  const next = cardTarget(target)
+  cardAt.value = {
+    top: approach(cardAt.value.top, next.top, ease),
+    left: approach(cardAt.value.left, next.left, ease),
+  }
 }
 
 async function focusStep() {
@@ -60,18 +95,11 @@ const spotlightStyle = computed(() => {
   }
 })
 
-// Card sits below the target if there is room, otherwise above; centred when there is no target.
-const cardStyle = computed(() => {
-  const r = rect.value
-  const { w, h } = viewport.value
-  const width = Math.min(360, w - 32)
-  if (!r) return { width: `${width}px`, top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
-  const left = Math.min(Math.max(r.left, 16), w - width - 16)
-  const below = h - r.bottom > 240
-  return below
-    ? { width: `${width}px`, left: `${left}px`, top: `${r.bottom + PAD + 12}px` }
-    : { width: `${width}px`, left: `${left}px`, bottom: `${h - r.top + PAD + 12}px` }
-})
+const cardStyle = computed(() => ({
+  width: `${cardWidth.value}px`,
+  top: `${cardAt.value.top}px`,
+  left: `${cardAt.value.left}px`,
+}))
 
 // Re-measure every frame while open: smooth scrolling and late-loading cards shift the
 // target without firing scroll/resize events.
@@ -82,10 +110,13 @@ function track() {
   frame = requestAnimationFrame(track)
 }
 
-function start() {
+async function start() {
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   index.value = 0
+  rect.value = null
   open.value = true
+  await nextTick()
+  measure(true)
   track()
   void focusStep()
 }
@@ -151,6 +182,7 @@ onUnmounted(() => {
 
 <template>
   <Teleport to="body">
+    <Transition name="tour-fade">
     <div
       v-if="open"
       class="tour"
@@ -188,19 +220,23 @@ onUnmounted(() => {
           </ol>
           <span class="num">{{ index + 1 }} / {{ STEPS.length }}</span>
         </div>
-        <h2 id="tour-title">
-          {{ step.title }}
-        </h2>
-        <p id="tour-body">
-          {{ copy }}
-        </p>
+        <Transition name="tour-swap" mode="out-in">
+          <div :key="index" class="tour-copy">
+            <h2 id="tour-title">
+              {{ step.title }}
+            </h2>
+            <p id="tour-body">
+              {{ copy }}
+            </p>
+          </div>
+        </Transition>
         <div class="tour-actions">
           <button
             type="button"
             class="tour-skip"
             @click="close"
           >
-            {{ isLast ? 'Close' : 'Skip tour' }}
+            {{ isLast ? 'Close' : 'Skip' }}
           </button>
           <button
             v-if="index > 0"
@@ -221,6 +257,7 @@ onUnmounted(() => {
         </div>
       </section>
     </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -250,14 +287,29 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
+/* A soft ring breathes out from the highlighted area; opacity and scale only, so it stays cheap. */
+.tour-spotlight::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--saffron);
+  border-radius: 19px;
+  animation: tour-ring 1.8s ease-out infinite;
+}
+
 .tour-card {
   position: fixed;
   display: grid;
   gap: 10px;
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   color: var(--ink);
-  animation: tour-pop 220ms ease;
+  animation: tour-pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+
+.tour-copy {
+  display: grid;
+  gap: 10px;
 }
 
 .tour-meta {
@@ -282,7 +334,9 @@ onUnmounted(() => {
   height: 6px;
   border-radius: 999px;
   background: var(--rule);
-  transition: background-color 200ms ease;
+  transition:
+    width 300ms cubic-bezier(0.2, 0.9, 0.3, 1),
+    background-color 200ms ease;
 }
 
 .tour-dots li.done {
@@ -290,6 +344,7 @@ onUnmounted(() => {
 }
 
 .tour-dots li.on {
+  width: 18px;
   background: var(--accent);
 }
 
@@ -326,7 +381,7 @@ onUnmounted(() => {
   min-height: 40px;
   padding: 0 16px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   color: #fff;
   font-size: 14px;
@@ -350,16 +405,59 @@ onUnmounted(() => {
 @keyframes tour-pop {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(10px) scale(0.96);
   }
 }
 
+@keyframes tour-ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+.tour-fade-enter-active,
+.tour-fade-leave-active {
+  transition: opacity 240ms ease;
+}
+
+.tour-fade-enter-from,
+.tour-fade-leave-to {
+  opacity: 0;
+}
+
+.tour-swap-enter-active,
+.tour-swap-leave-active {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.tour-swap-enter-from {
+  opacity: 0;
+  transform: translateX(12px);
+}
+
+.tour-swap-leave-to {
+  opacity: 0;
+  transform: translateX(-12px);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tour-dots li {
+  .tour-dots li,
+  .tour-fade-enter-active,
+  .tour-fade-leave-active,
+  .tour-swap-enter-active,
+  .tour-swap-leave-active {
     transition: none;
   }
 
-  .tour-card {
+  .tour-card,
+  .tour-spotlight::after {
     animation: none;
   }
 }

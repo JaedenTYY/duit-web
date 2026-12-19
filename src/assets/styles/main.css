@@ -14,6 +14,10 @@
   --paper: #f7f5f0;
   --panel: #ffffff;
   --sunken: #efece5;
+  /* One corner size per kind of thing: cards and sections, buttons (pills), text fields. */
+  --radius-card: 18px;
+  --radius-btn: 14px;
+  --radius-field: 12px;
   --row-hover: #faf9f6;
   --ink: #1c1b19;
   --muted: #57534c;
@@ -25,6 +29,7 @@
   --accent-tint: #e2eeea;
   --saffron: #d9a23a;
   --saffron-tint: #fbf0d9;
+  --saffron-deep: #9a5f0f;
   /* Third accent: reserved for insight / AI moments. */
   --plum: #6a4c93;
   --plum-deep: #4f3770;
@@ -123,11 +128,15 @@ code {
 }
 
 @media (pointer: coarse) {
-  /* iPhones zoom the page when a focused field's text is under 16px. !important beats page styles. */
+  /* iPhones zoom the page when a focused field's text is under 16px. !important beats page styles.
+     Dropdowns are left out so their text matches the 14px of their own list. */
   input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']),
-  select,
   textarea {
     font-size: 16px !important;
+  }
+  /* Zoomed pages need a bigger value to still render at 16px. */
+  .duit-app--with-nav :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']), textarea) {
+    font-size: calc(16px / var(--app-zoom)) !important;
   }
 }
 
@@ -179,13 +188,17 @@ select:disabled {
     appearance: base-select;
   }
 
+  /* The chevron is drawn inside the select here, so the padding the fallback keeps for it goes. */
   select {
     align-items: center;
+    gap: 8px;
+    padding-right: 12px !important;
   }
 
   select::picker-icon {
     content: '';
     flex: none;
+    margin-inline-start: auto;
     width: 16px;
     height: 16px;
     background: var(--chevron) center / contain no-repeat;
@@ -196,7 +209,10 @@ select:disabled {
     rotate: 180deg;
   }
 
+  /* The open list lines up with both edges of its field; long options wrap instead of widening it. */
   ::picker(select) {
+    width: anchor-size(width);
+    min-width: 0;
     max-height: 300px;
     margin-block: 6px;
     padding: 6px;
@@ -320,6 +336,13 @@ h1 {
   min-height: 100svh;
 }
 
+/* Signed-in pages draw 10% smaller. Viewport units ignore zoom, so full-height rules divide by it. */
+.duit-app--with-nav {
+  --app-zoom: 0.9;
+  zoom: var(--app-zoom);
+  min-height: calc(100svh / var(--app-zoom));
+}
+
 /* Brand Wordmark */
 .wordmark {
   display: inline-flex;
@@ -344,11 +367,12 @@ h1 {
 .wordmark-i::after {
   content: '';
   position: absolute;
-  top: 3px;
+  /* em units keep the dot in proportion at any logo size (3px and 6px at 28px). */
+  top: 0.107em;
   left: 50%;
-  width: 6px;
-  height: 6px;
-  margin-left: -3px;
+  width: 0.214em;
+  height: 0.214em;
+  margin-left: -0.107em;
   border-radius: 50%;
   background: var(--saffron);
 }
@@ -357,7 +381,7 @@ h1 {
 .desktop-sidebar {
   position: sticky;
   top: 12px;
-  height: calc(100svh - 24px);
+  height: calc(100svh / var(--app-zoom, 1) - 24px);
   margin: 12px 0 12px 12px;
   align-self: start;
   border-radius: 24px;
@@ -383,7 +407,7 @@ h1 {
   margin-bottom: 20px;
   flex-shrink: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   color: #ffffff;
   font-size: 15px;
@@ -480,7 +504,7 @@ h1 {
 /* Reusable Components from Design Spec */
 .grp {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: 0 16px;
   display: flex;
   flex-direction: column;
@@ -613,7 +637,7 @@ h1 {
 
 .btn {
   height: 52px;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   border: 0;
   font-size: 15px;
   font-weight: 600;
@@ -699,7 +723,7 @@ h1 {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background-color: var(--panel);
   color: var(--ink);
   font-size: 15px;
@@ -733,7 +757,7 @@ details[open] > .disclosure::after {
 
 .card {
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -810,7 +834,7 @@ details[open] > .disclosure::after {
   width: 44px;
   height: 44px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: transparent;
   color: var(--muted);
   font-size: 28px;
@@ -951,8 +975,9 @@ details[open] > .disclosure::after {
     background: rgb(14 90 82 / 12%);
     box-shadow: inset 0 1px 1px rgb(255 255 255 / 70%);
     opacity: 0;
+    /* No spring here: an overshoot on the long Home-Profile jump pushed it past the end of the bar. */
     transition:
-      transform var(--dur-slow) var(--ease-spring),
+      transform 360ms var(--ease-out),
       opacity var(--dur-fast) ease;
   }
 
@@ -1017,6 +1042,9 @@ details[open] > .disclosure::after {
       0 6px 16px -6px rgb(14 90 82 / 60%);
     display: grid;
     place-items: center;
+    /* Taller than the icon-and-label tabs beside it, so centring alone leaves it reading low:
+       lift it until its bottom lines up with the tab labels. */
+    translate: 0 -3px;
   }
 
   .mobile-navigation .mobile-scan svg {
@@ -1048,16 +1076,13 @@ details[open] > .disclosure::after {
   }
 }
 
-/* Deep pandan backdrop with slowly drifting light, for the landing and sign-in pages. */
+/* Pandan backdrop for the landing and sign-in pages: flat green with a paper grain and one faint
+   receipt, torn at the bottom, standing behind the content. Still, so it reads as print, not a render. */
 .aurora {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background:
-    radial-gradient(40rem 30rem at 80% 10%, rgb(106 76 147 / 38%), transparent 70%),
-    linear-gradient(rgb(255 255 255 / 3.5%) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, rgb(255 255 255 / 3.5%) 1px, transparent 1px) 0 0 / 48px 48px,
-    #052824;
+  background: #073029;
   color: #ffffff;
 }
 
@@ -1066,34 +1091,22 @@ details[open] > .disclosure::after {
   content: '';
   position: absolute;
   z-index: -1;
-  width: 70vmax;
-  height: 70vmax;
-  border-radius: 50%;
   pointer-events: none;
-  animation: aurora-drift 20s ease-in-out infinite alternate;
 }
 
 .aurora::before {
-  top: -35vmax;
-  left: -25vmax;
-  background: radial-gradient(circle, rgb(47 179 163 / 55%), rgb(47 179 163 / 18%) 40%, transparent 68%);
+  top: 38%;
+  right: 8%;
+  width: 70%;
+  max-width: 420px;
+  aspect-ratio: 1 / 4;
+  background: url('@/assets/backgrounds/receipt.svg') top / 100% auto no-repeat;
+  transform: rotate(-4deg);
 }
 
 .aurora::after {
-  right: -30vmax;
-  bottom: -40vmax;
-  background: radial-gradient(circle, rgb(242 181 68 / 38%), rgb(242 181 68 / 12%) 40%, transparent 68%);
-  animation-duration: 26s;
-  animation-direction: alternate-reverse;
-}
-
-@keyframes aurora-drift {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(12vmax, 8vmax) scale(1.18);
-  }
+  inset: 0;
+  background: url('@/assets/backgrounds/grain.svg') 0 0 / 160px 160px repeat;
 }
 
 @keyframes caret-blink {
@@ -1116,8 +1129,6 @@ details[open] > .disclosure::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aurora::before,
-  .aurora::after,
   .caret::after {
     animation: none;
   }
@@ -1132,4 +1143,71 @@ details[open] > .disclosure::after {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Round icon buttons and pill buttons used in page headers. */
+.round-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  padding: 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgb(28 27 25 / 6%), 0 4px 14px rgb(28 27 25 / 6%);
+  color: var(--ink);
+  cursor: pointer;
+}
+.round-btn:hover {
+  background: var(--row-hover);
+}
+.round-btn-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.pill-btn:hover {
+  background: var(--accent-deep);
+}
+.pill-btn svg {
+  width: 18px;
+  height: 18px;
+}
+/* Small caps label above a group of cards. */
+.group-label {
+  margin: 0 0 10px 4px;
+  color: var(--caption);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
 }

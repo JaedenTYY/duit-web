@@ -68,6 +68,11 @@ const router = createRouter({
       component: () => import('../views/InsightsView.vue')
     },
     {
+      path: '/review',
+      name: 'review',
+      component: () => import('@/views/ReviewView.vue'),
+    },
+    {
       path: '/anomalies',
       name: 'anomalies',
       redirect: { path: '/insights', hash: '#anomalies' }
@@ -91,6 +96,31 @@ const router = createRouter({
       path: '/split-bill/:id',
       name: 'owner-bill-split',
       component: () => import('../views/OwnerBillSplitView.vue')
+    },
+    {
+      path: '/friends',
+      name: 'split-groups',
+      component: () => import('../views/SplitGroupsView.vue')
+    },
+    {
+      path: '/friends/new',
+      name: 'new-group',
+      component: () => import('../views/NewGroupView.vue')
+    },
+    {
+      path: '/split-groups',
+      redirect: '/friends'
+    },
+    {
+      path: '/split-groups/:id',
+      name: 'split-group',
+      component: () => import('../views/SplitGroupView.vue')
+    },
+    {
+      path: '/guest/groups/:shareToken',
+      name: 'guest-split-group',
+      component: () => import('../views/SplitGroupView.vue'),
+      meta: { hideNav: true }
     },
     {
       path: '/settings',

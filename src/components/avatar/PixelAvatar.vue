@@ -1,37 +1,40 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { PIXEL_AVATARS } from './pixelAvatars'
+import { avatarRuns, type AvatarSpec } from './avatarParts'
 
-const props = withDefaults(defineProps<{ kind: string; bg: string; size?: number }>(), {
+// zoom crops to the part being picked so a 1-pixel change is visible in a small thumbnail.
+const props = withDefaults(defineProps<{ avatar: AvatarSpec; size?: number; zoom?: 'face' | 'head' }>(), {
   size: 56,
+  zoom: undefined,
 })
 
-const avatar = computed(() => PIXEL_AVATARS.find((a) => a.id === props.kind) ?? PIXEL_AVATARS[0]!)
-const background = computed(() => /^#[0-9a-f]{6}$/i.test(props.bg) ? props.bg : avatar.value.bg)
+const VIEW_BOXES = { face: '2.5 4 11 11', head: '0.5 -0.5 15 15' }
+
+const runs = computed(() => avatarRuns(props.avatar))
 </script>
 
 <template>
   <span
     class="pixel-avatar"
-    :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: background }"
+    :style="{ width: `${size}px`, height: `${size}px`, backgroundColor: avatar.bg }"
     aria-hidden="true"
-    :data-avatar="avatar.id"
+    data-avatar
   >
     <!-- 16x16 art in a 20x20 box: a little room around the head inside the circle -->
     <svg
-      viewBox="-2 -1 20 20"
+      :viewBox="zoom ? VIEW_BOXES[zoom] : '-2 -1 20 20'"
       width="100%"
       height="100%"
       shape-rendering="crispEdges"
     >
       <rect
-        v-for="([x, y, w, c], i) in avatar.runs"
+        v-for="([x, y, w, colour], i) in runs"
         :key="i"
         :x="x"
         :y="y"
         :width="w"
         height="1"
-        :fill="avatar.palette[c]"
+        :fill="colour"
       />
     </svg>
   </span>

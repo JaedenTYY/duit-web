@@ -62,7 +62,7 @@ const emit = defineEmits<{
   max-width: 596px;
   margin: auto;
   padding: 16px;
-  border-radius: 28px;
+  border-radius: var(--radius-card);
 }
 .split-total-main {
   display: flex;
@@ -109,7 +109,7 @@ const emit = defineEmits<{
   margin: 0;
 }
 .split-total button {
-  border-radius: 16px;
+  border-radius: var(--radius-btn);
 }
 .split-total p {
   margin: 7px 0 0;

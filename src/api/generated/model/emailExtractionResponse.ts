@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EmailExtractionResponseStatus } from './emailExtractionResponseStatus.ts';
+import type { PossibleDuplicateResponse } from './possibleDuplicateResponse.ts';
 
 export interface EmailExtractionResponse {
   amount: string;
@@ -15,6 +16,7 @@ export interface EmailExtractionResponse {
   id: string;
   merchantName: string;
   occurredAt: string;
+  possibleDuplicate?: PossibleDuplicateResponse;
   receivedAt: string;
   sender: string;
   status: EmailExtractionResponseStatus;

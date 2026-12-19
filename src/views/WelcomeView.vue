@@ -199,7 +199,7 @@ async function finish() {
             ref="heading"
             tabindex="-1"
           >
-            Here’s your Duit plan
+            Here’s Your Duit Plan
           </h1>
           <p class="welcome-sub">
             {{ plan.length ? 'These suggestions are based on your answers.' : 'You can answer these questions later in Settings.' }}
@@ -332,7 +332,7 @@ async function finish() {
 
 .welcome-card {
   padding: 28px 20px;
-  border-radius: 24px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   box-shadow:
     0 1px 2px rgb(28 27 25 / 0.04),
@@ -379,7 +379,7 @@ async function finish() {
   min-height: 64px;
   padding: 12px 14px;
   border: 1.5px solid var(--rule);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 

@@ -2,10 +2,11 @@ import { createPinia, disposePinia, setActivePinia, type Pinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from './auth'
 import { useAvatarStore } from './avatar'
+import { DEFAULT_AVATAR } from '@/components/avatar/avatarParts'
 
-const key = (id: string) => `duit.avatar.v1:${id}`
-const mei = { kind: 'mei', bg: '#fbf0d9' }
-const kai = { kind: 'kai', bg: '#234567' }
+const key = (id: string) => `duit.avatar.v2:${id}`
+const mei = { ...DEFAULT_AVATAR, hair: 'bun', bg: '#fbf0d9' }
+const kai = { ...DEFAULT_AVATAR, hair: 'curly', glasses: 'glasses', bg: '#234567' }
 
 function signIn(id: string) {
   useAuthStore().setSession('test-token', {
@@ -57,13 +58,24 @@ describe('device-local avatar store', () => {
     expect(localStorage.getItem(key('b'))).toBeNull()
   })
 
-  it.each(['{', '{"kind":"unknown","bg":"#ffffff"}', '{"kind":"kai","bg":"red;x"}', '[]'])('rejects corrupted or tampered storage %s', (stored) => {
+  it.each([
+    '{',
+    JSON.stringify({ ...DEFAULT_AVATAR, hair: 'unknown' }),
+    JSON.stringify({ ...DEFAULT_AVATAR, bg: 'red;x' }),
+    '[]',
+  ])('rejects corrupted or tampered storage %s', (stored) => {
     localStorage.setItem(key('a'), stored)
     signIn('a')
     const avatars = useAvatarStore()
     expect(avatars.choice).toBeNull()
-    expect(avatars.save({ kind: 'kai', bg: 'url(example)' })).toBe('invalid')
+    expect(avatars.save({ ...kai, bg: 'url(example)' })).toBe('invalid')
     expect(localStorage.getItem(key('a'))).toBe(stored)
+  })
+
+  it('shows a character saved by the first version as the matching parts', () => {
+    localStorage.setItem(`duit.avatar.v1:a`, JSON.stringify({ kind: 'hafiz', bg: '#dff3e6' }))
+    signIn('a')
+    expect(useAvatarStore().choice).toMatchObject({ headwear: 'songkok', bg: '#dff3e6' })
   })
 
   it('handles denied reads, quota failures and deletion denial without exposing a stale avatar', () => {

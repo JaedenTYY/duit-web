@@ -67,7 +67,7 @@ watch(() => props.shareUrl, renderQr)
 
 <template>
   <section class="share-card">
-    <h2>Invite people</h2>
+    <h2>Invite People</h2>
     <p>Guests can open this link or scan the code. No account needed.</p>
     <div class="share-inner">
       <div class="share-qr">
@@ -99,7 +99,7 @@ watch(() => props.shareUrl, renderQr)
 <style scoped>
 .share-card {
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .share-card h2 {

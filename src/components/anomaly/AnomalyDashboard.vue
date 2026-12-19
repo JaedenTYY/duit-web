@@ -63,10 +63,26 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
         ><b>{{ formatCurrency(alert.amount, alert.currency) }}</b>
       </button>
       <div v-if="expanded === alert.id" class="anomaly-detail">
-        <p>{{ alert.explanation }}</p>
+        <ul class="anomaly-reasons">
+          <li v-for="reason in alert.plainReasons" :key="reason">{{ reason }}</li>
+        </ul>
+        <ul v-if="alert.evidence" class="anomaly-facts">
+          <li v-if="alert.evidence.usualLow && alert.evidence.usualHigh">
+            You usually spend {{ formatCurrency(alert.evidence.usualLow, 'MYR') }} to
+            {{ formatCurrency(alert.evidence.usualHigh, 'MYR') }} on {{ alert.categoryName }}
+            (from your last {{ alert.evidence.basedOn }} purchases there).
+          </li>
+          <li v-if="alert.evidence.biggestRecent">
+            Your biggest {{ alert.categoryName }} purchase in the month before was
+            {{ formatCurrency(alert.evidence.biggestRecent, 'MYR') }}.
+          </li>
+          <li v-if="alert.evidence.forFriends">
+            {{ formatCurrency(alert.evidence.forFriends, 'MYR') }} of it was your friends' share.
+          </li>
+        </ul>
         <p class="anomaly-disclaimer">
-          This is based on your past spending patterns. It is not a fraud
-          determination.
+          Duit only compares this with your own past spending. It can't tell
+          whether something is fraud.
         </p>
         <div v-if="alert.status === 'pending'" class="anomaly-actions">
           <button
@@ -155,6 +171,19 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
   font-size: 13px;
   line-height: 20px;
 }
+.anomaly-reasons,
+.anomaly-facts {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.anomaly-reasons {
+  font-weight: 600;
+}
+.anomaly-facts {
+  color: var(--muted);
+}
 .anomaly-detail .anomaly-disclaimer {
   font-size: 12px;
 }
@@ -167,7 +196,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
   min-height: 42px;
   padding: 0 11px;
   border: 1px solid var(--rule);
-  border-radius: 9px;
+  border-radius: var(--radius-btn);
   background: #fff;
   color: var(--accent);
   font-size: 12px;

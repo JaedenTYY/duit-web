@@ -47,7 +47,7 @@ function submit() {
 
 <template>
   <form class="bill-upload" @submit.prevent="submit">
-    <h2>Add a receipt</h2>
+    <h2>Add a Receipt</h2>
     <p>
       Take a photo or choose an image. You can review the result before sharing.
     </p>
@@ -78,7 +78,7 @@ function submit() {
 <style scoped>
 .bill-upload {
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .bill-upload h2 {

@@ -135,8 +135,8 @@ const importLabel = computed(() => {
 <template>
   <div class="statement-page">
     <PageHeader
-      title="Bank statements"
-      description="Upload a PDF statement, then choose which expenses to add."
+      eyebrow="Import"
+      title="Bank Statements"
     />
 
     <ErrorBanner class="mb-6" :message="store.error" />
@@ -144,7 +144,7 @@ const importLabel = computed(() => {
 
     <section v-if="!store.upload" class="card statement-start">
       <span class="statement-icon"><AppIcon name="receipt" /></span>
-      <h2>Choose a PDF statement</h2>
+      <h2>Choose a PDF Statement</h2>
       <p>Up to 10 MB. Duit reads the transactions, then discards the statement's text.</p>
       <p v-if="fileValidationError" role="alert" class="statement-invalid">{{ fileValidationError }}</p>
       <input
@@ -162,9 +162,9 @@ const importLabel = computed(() => {
 
     <template v-else>
       <section v-if="store.result" class="statement-done" role="status">
-        <h2>Import complete</h2>
+        <h2>Import Complete</h2>
         <p>
-          {{ store.result.importedCount }} added to Activity,
+          {{ store.result.importedCount }} added to Expenses,
           {{ store.result.skippedCount }} skipped.
         </p>
       </section>
@@ -352,7 +352,7 @@ const importLabel = computed(() => {
 .statement-done {
   margin-bottom: var(--space-4);
   padding: 16px 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #e4f1e8;
   color: #24593a;
   font-size: 14px;
@@ -484,13 +484,13 @@ const importLabel = computed(() => {
   gap: var(--space-4);
   margin-top: var(--space-4);
   padding: 12px 12px 12px 20px;
-  border-radius: 26px;
+  border-radius: var(--radius-card);
 }
 .statement-bar .btn {
   width: auto;
   height: 48px;
   padding: 0 20px;
-  border-radius: 16px;
+  border-radius: var(--radius-btn);
 }
 .statement-total {
   font-size: 19px;

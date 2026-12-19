@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { legacyAvatar } from '@/components/avatar/avatarParts'
+import AppIcon from '@/components/shared/AppIcon.vue'
 
 // Example data only: the split adds up to the receipt total (44.08 + 27.84 + 12.18 = 84.10).
 const receiptLines = [
@@ -10,9 +12,9 @@ const receiptLines = [
   ['Service + tax', '11.60'],
 ]
 const people = [
-  { kind: 'mei', name: 'Mei', items: 'Ikan bakar, teh tarik', amount: '44.08', at: 0.58 },
-  { kind: 'arjun', name: 'Arjun', items: 'Nasi lemak ×1, teh tarik', amount: '27.84', at: 0.63 },
-  { kind: 'aiman', name: 'You', items: 'Nasi lemak ×1', amount: '12.18', at: 0.68 },
+  { avatar: legacyAvatar('mei', '#fbf0d9')!, name: 'Mei', items: 'Ikan bakar, teh tarik', amount: '44.08', at: 0.58 },
+  { avatar: legacyAvatar('arjun', '#dcebf7')!, name: 'Arjun', items: 'Nasi lemak ×1, teh tarik', amount: '27.84', at: 0.63 },
+  { avatar: legacyAvatar('aiman', '#e2eeea')!, name: 'You', items: 'Nasi lemak ×1', amount: '12.18', at: 0.68 },
 ]
 
 // The phone leans toward the pointer. Only for a mouse, and never when motion is reduced.
@@ -77,7 +79,7 @@ onUnmounted(() => {
             class="result pop"
             style="--at: 0.32"
           >
-            <span class="result-check">✓</span>
+            <span class="result-check"><AppIcon name="check" :stroke-width="2.25" /></span>
             <span class="result-text">
               <b>Ikan Bakar Pak Din</b>
               <small>Food &amp; Dining · ready to review</small>
@@ -105,8 +107,7 @@ onUnmounted(() => {
             :style="{ '--at': person.at }"
           >
             <PixelAvatar
-              :kind="person.kind"
-              bg=""
+              :avatar="person.avatar"
               :size="34"
             />
             <span class="person-text">
@@ -118,7 +119,7 @@ onUnmounted(() => {
           <span
             class="paid pop"
             style="--at: 0.78"
-          >Mei paid ✓</span>
+          >Mei paid <span class="paid-check"><AppIcon name="check" :stroke-width="2.5" /></span></span>
         </div>
       </div>
 
@@ -273,10 +274,16 @@ small {
   place-items: center;
   width: 30px;
   height: 30px;
+  padding: 7px;
   border-radius: 50%;
   background: #e2eeea;
   color: #0e5a52;
-  font-weight: 700;
+}
+.paid-check {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
 }
 .result-text,
 .person-text {

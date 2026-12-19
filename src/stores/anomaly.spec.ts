@@ -77,6 +77,7 @@ function generatedAnomaly(overrides: Partial<AnomalyAlertResponse> = {}): Anomal
   return {
     id: 'alert-1',
     transactionId: '11111111-1111-4111-8111-111111111111',
+    plainReasons: ['Much more than you usually spend on Food & Dining'],
     amount: '99.9900',
     currency: 'MYR',
     merchantName: 'Coffee House',

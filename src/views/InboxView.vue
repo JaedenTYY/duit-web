@@ -14,8 +14,8 @@ function handleUploadSuccess() {
 <template>
   <div class="import-page">
     <PageHeader
-      title="Import spending"
-      description="Bring spending into Duit and check the details before saving."
+      eyebrow="Import"
+      title="Import Spending"
     />
     <section class="import-group">
       <button type="button" class="import-row" @click="showUpload = true">
@@ -55,7 +55,7 @@ function handleUploadSuccess() {
 }
 .import-group {
   padding: 0 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .import-row {

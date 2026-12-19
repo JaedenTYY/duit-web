@@ -124,12 +124,12 @@ async function handleAccountDeletion(): Promise<void> {
 <template>
   <div class="privacy-page">
     <PageHeader
-      title="Your data and account"
-      description="Download your data, disconnect Gmail or delete your account."
+      eyebrow="Profile"
+      title="Your Data and Account"
     />
 
     <section class="card">
-      <h2>Download my data</h2>
+      <h2>Download My Data</h2>
       <p>
         You get a ZIP of your profile, transactions, receipts, statement imports, Gmail receipt records,
         bills, insights, spending alerts, merchant preferences and payment QR details. It leaves out
@@ -169,7 +169,7 @@ async function handleAccountDeletion(): Promise<void> {
 
     <section class="card">
       <div class="privacy-head">
-        <h2>Gmail connection</h2>
+        <h2>Gmail Connection</h2>
         <span class="tag" :class="gmailStore.status?.connected ? 'privacy-on' : 'privacy-off'">
           {{ gmailStore.status?.connected ? 'Connected' : 'Not connected' }}
         </span>
@@ -197,7 +197,7 @@ async function handleAccountDeletion(): Promise<void> {
           <input v-model="gmailMode" type="radio" value="delete">
           <span>
             <strong>Delete Gmail receipt records</strong>
-            <span>Deletes the records that came from Gmail. Expenses you already added to Activity stay.</span>
+            <span>Deletes the records that came from Gmail. Expenses you already saved stay.</span>
           </span>
         </label>
         <label v-if="gmailMode === 'delete'" class="privacy-check">
@@ -217,7 +217,7 @@ async function handleAccountDeletion(): Promise<void> {
     </section>
 
     <section class="card privacy-delete">
-      <h2>Delete account</h2>
+      <h2>Delete Account</h2>
       <p>
         This permanently deletes your account and your Duit records, and signs you out everywhere.
         Copies in backups or with outside providers may take longer to go.
@@ -345,7 +345,7 @@ legend {
   gap: 12px;
   padding: 14px 16px;
   border: 1px solid var(--rule-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   cursor: pointer;
 }
 .privacy-option.on {

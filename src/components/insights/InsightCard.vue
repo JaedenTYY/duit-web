@@ -95,7 +95,7 @@ function recommendations(insight: Insight) {
       class="mb-8"
     >
       <h3 class="mb-4 text-sm font-bold uppercase tracking-wider text-slate-500">
-        Category breakdown
+        Category Breakdown
       </h3>
       <div class="space-y-4">
         <div

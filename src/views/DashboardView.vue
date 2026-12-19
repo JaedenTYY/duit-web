@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { listReviewItems } from '@/api/generated/review-controller/review-controller'
 import { useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useBillStore } from '@/stores/bill'
@@ -18,6 +19,9 @@ import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { useAvatarStore } from '@/stores/avatar'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const transactions = useTransactionStore()
@@ -25,6 +29,9 @@ const bills = useBillStore()
 const anomalies = useAnomalyStore()
 const insights = useInsightStore()
 const habits = useHabitsStore()
+const avatarStore = useAvatarStore()
+const auth = useAuthStore()
+const userInitial = computed(() => (auth.user?.fullName || 'Y').charAt(0).toUpperCase())
 
 const now = new Date()
 const { year, month } = currentReportingYearMonth(now)
@@ -32,11 +39,6 @@ const period = new Intl.DateTimeFormat('en-MY', {
   month: 'long',
   timeZone: REPORTING_TIME_ZONE,
 }).format(now)
-const dayOfMonth = new Intl.DateTimeFormat('en-MY', {
-  day: 'numeric',
-  timeZone: REPORTING_TIME_ZONE,
-}).format(now)
-const totalDaysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate()
 
 const spentAmount = useCountUp(() => transactions.monthlySummary?.totalSpend)
 const spentDisplay = computed(() => {
@@ -46,19 +48,39 @@ const spentDisplay = computed(() => {
     : null
 })
 
+// Friends' shares of bills you paid: money that left your account but isn't your spending.
+const forFriends = computed(() => {
+  const summary = transactions.monthlySummary
+  const amount = summary ? Number(summary.paidOut) - Number(summary.totalSpend) : 0
+  return amount > 0.005 ? formatCurrency(amount.toFixed(4), summary!.currency) : null
+})
+
 const recent = computed(() => transactions.transactions.slice(0, 5))
-// Shown to new users until they have a handful of records.
+// First-steps checklist: opening a task ticks it, and once every task is ticked the card is gone for good.
+// shortcut: ticks live in this browser only, move them to the preferences API if they must follow the user across devices.
+const stepsKey = `duit.firstSteps.v1:${auth.user?.id ?? 'anon'}`
+const doneSteps = ref<string[]>(JSON.parse(localStorage.getItem(stepsKey) ?? '[]'))
+function tickStep(to: string) {
+  if (doneSteps.value.includes(to)) return
+  doneSteps.value = [...doneSteps.value, to]
+  localStorage.setItem(stepsKey, JSON.stringify(doneSteps.value))
+}
 const plan = computed(() =>
   habits.habits && transactions.transactions.length < 5
     ? recommendedActions(habits.habits)
     : []
 )
+const planDone = computed(() => plan.value.filter((action) => doneSteps.value.includes(action.to)).length)
+const showPlan = computed(() => plan.value.length > 0 && planDone.value < plan.value.length)
 const pendingAnomalies = computed(() =>
   anomalies.anomalies.filter((alert) => alert.status === 'pending')
 )
 const pendingAlert = computed(() => pendingAnomalies.value[0])
+// Recorded-twice and transfer suggestions; failures only hide the row, the page itself shows errors.
+const reviewItems = ref(0)
+void listReviewItems().then((response) => { reviewItems.value = response.data.length }, () => undefined)
 const toReviewCount = computed(
-  () => pendingAnomalies.value.length + Number(Boolean(bills.bill))
+  () => pendingAnomalies.value.length + reviewItems.value + Number(Boolean(bills.bill))
 )
 const latestInsight = computed(() => insights.insights[0])
 const weeklyComparison = computed(() => {
@@ -153,10 +175,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   <div class="duit-home-page">
     <header class="home-header">
       <div>
+        <span class="wordmark home-wordmark" aria-hidden="true">du<span class="wordmark-i">ı</span>t</span>
         <h1>{{ period }}</h1>
-        <p class="home-caption">
-          Day {{ dayOfMonth }} of {{ totalDaysInMonth }} · Calendar month
-        </p>
       </div>
 
       <div class="home-header-actions">
@@ -173,9 +193,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             ref="searchInput"
             v-model="search"
             type="search"
-            aria-label="Search activity"
+            aria-label="Search expenses"
             aria-keyshortcuts="/"
-            placeholder="Search activity  ( / )"
+            placeholder="Search expenses  ( / )"
           />
         </form>
 
@@ -193,6 +213,15 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </svg>
           <span v-if="pendingAlert" aria-hidden="true" />
         </RouterLink>
+
+        <RouterLink to="/settings" class="home-profile" aria-label="Profile">
+          <PixelAvatar
+            v-if="avatarStore.choice"
+            :avatar="avatarStore.choice"
+            :size="40"
+          />
+          <span v-else aria-hidden="true">{{ userInitial }}</span>
+        </RouterLink>
       </div>
     </header>
 
@@ -201,25 +230,36 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
     <div class="home-grid">
       <div class="home-column">
-        <section v-if="plan.length" class="home-plan" aria-labelledby="home-plan-title">
-          <p class="home-plan-eyebrow">Picked for you</p>
-          <h2 id="home-plan-title">Your first steps with Duit</h2>
-          <ol>
-            <li v-for="(action, i) in plan" :key="action.to">
-              <RouterLink :to="action.to" class="home-plan-step">
-                <span class="home-plan-num num">{{ i + 1 }}</span>
+        <section v-if="showPlan" class="home-plan" aria-labelledby="home-plan-title">
+          <p class="home-plan-eyebrow">Picked For You</p>
+          <div class="home-plan-head">
+            <h2 id="home-plan-title">Get Started with Duit</h2>
+            <span class="home-plan-count num">{{ planDone }} of {{ plan.length }} done</span>
+          </div>
+          <ul>
+            <li v-for="action in plan" :key="action.to">
+              <RouterLink
+                :to="action.to"
+                class="home-plan-step"
+                :class="{ done: doneSteps.includes(action.to) }"
+                @click="tickStep(action.to)"
+              >
+                <span class="home-plan-check" aria-hidden="true">
+                  <AppIcon v-if="doneSteps.includes(action.to)" name="check" />
+                </span>
                 <span class="rt">
                   <b>{{ action.title }}</b>
                   <span>{{ action.detail }}</span>
                 </span>
+                <span class="sr-only">{{ doneSteps.includes(action.to) ? 'Done' : 'To do' }}</span>
                 <span class="home-plan-go" aria-hidden="true">→</span>
               </RouterLink>
             </li>
-          </ol>
+          </ul>
         </section>
 
         <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
-          <h2 id="home-spend-title" class="home-caption">Spent so far</h2>
+          <h2 id="home-spend-title" class="home-caption">Spent So Far</h2>
 
           <LoadingSkeleton
             v-if="
@@ -236,6 +276,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               {{ transactions.monthlySummary?.transactionCount }} transactions
               recorded this month
             </p>
+            <p v-if="forFriends" class="home-caption home-friends">
+              Your share only. You also paid {{ forFriends }} for friends.
+            </p>
             <SpendingBreakdown
               :categories="transactions.monthlySummary?.byCategory || []"
               :currency="transactions.monthlySummary?.currency"
@@ -243,9 +286,22 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </template>
         </section>
 
+        <nav class="home-quick" data-tour="quick" aria-label="Quick add">
+          <RouterLink to="/transactions?add=1" class="home-quick-card">
+            <span class="home-quick-icon"><AppIcon name="plus" /></span>
+            <b>Add expense</b>
+            <span class="home-caption">Type it in yourself</span>
+          </RouterLink>
+          <RouterLink :to="{ name: 'new-group' }" class="home-quick-card">
+            <span class="home-quick-icon home-quick-icon--group"><AppIcon name="users" /></span>
+            <b>New group</b>
+            <span class="home-caption">For a trip or day out</span>
+          </RouterLink>
+        </nav>
+
         <section class="home-section" data-tour="review" aria-labelledby="home-review-title">
           <h2 id="home-review-title" class="section-title tone-saffron">
-            To review
+            To Review
             <span v-if="toReviewCount" class="home-count tag num">{{
               toReviewCount
             }}</span>
@@ -253,8 +309,21 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <ErrorBanner :message="anomalies.error" />
           <div v-if="toReviewCount" class="grp">
             <RouterLink
+              v-if="reviewItems"
+              to="/review"
+              class="row"
+            >
+              <span class="av home-alert-icon"><AppIcon name="alert" /></span>
+              <span class="rt">
+                <b>{{ reviewItems }} {{ reviewItems === 1 ? 'thing' : 'things' }} to check</b>
+                <span>Saved twice, or money just moved</span>
+              </span>
+              <span class="home-link">Review</span>
+            </RouterLink>
+
+            <RouterLink
               v-if="pendingAlert"
-              to="/insights#anomalies"
+              to="/review"
               class="row"
             >
               <span class="av home-alert-icon">
@@ -303,7 +372,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <div class="home-section-heading">
             <h2 id="home-recent-title" class="section-title">Recent</h2>
             <RouterLink to="/transactions" class="home-link"
-              >See all activity</RouterLink
+              >See all</RouterLink
             >
           </div>
           <div v-if="recent.length" class="grp">
@@ -341,7 +410,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
       <div class="home-column">
         <section class="home-week" data-tour="week" aria-labelledby="home-week-title">
-          <h2 id="home-week-title">Your week in review</h2>
+          <h2 id="home-week-title">Your Week in Review</h2>
           <ErrorBanner :message="insights.error" />
           <LoadingSkeleton
             v-if="insights.loading && !latestInsight"
@@ -375,12 +444,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         </section>
 
         <section class="home-section" aria-labelledby="home-tools-title">
-          <h2 id="home-tools-title" class="section-title">Money tools</h2>
+          <h2 id="home-tools-title" class="section-title">Money Tools</h2>
           <div class="grp">
             <RouterLink to="/inbox" class="row">
               <span class="av home-tool-icon"><AppIcon name="receipt" /></span>
               <span class="rt">
-                <b>Import spending</b>
+                <b>Import Spending</b>
                 <span>Receipts, bank statements, and Gmail</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
@@ -388,7 +457,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             <RouterLink to="/split-bill" class="row">
               <span class="av home-tool-icon"><AppIcon name="users" /></span>
               <span class="rt">
-                <b>Split a bill</b>
+                <b>Split a Bill</b>
                 <span>Share a receipt and track payments</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
@@ -449,7 +518,66 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   place-items: center;
   width: 44px;
   height: 44px;
+  border-radius: var(--radius-btn);
+}
+
+.home-wordmark {
+  display: inline-flex;
+  margin-bottom: 10px;
+  /* Same on-screen size as the 28px logo on the landing and sign-in pages, which are not zoomed. */
+  font-size: calc(28px / var(--app-zoom, 1));
+  line-height: 1;
+}
+
+.home-profile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-quick-card {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.home-quick-card b {
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.home-quick-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
   border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--accent);
+}
+
+.home-quick-icon--group {
+  background: #fbeedd;
+  color: var(--saffron-deep);
 }
 
 .home-notifications:hover {
@@ -497,7 +625,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 .home-spend {
   gap: 6px;
   padding: 18px 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -585,7 +713,7 @@ a.row:hover .rt b {
   gap: 8px;
   min-height: 56px;
   padding: 0 16px;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
   color: #2e7048;
   font-size: 14px;
@@ -599,7 +727,7 @@ a.row:hover .rt b {
 
 .home-week,
 .home-empty-card {
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 
@@ -670,7 +798,7 @@ a.row:hover .rt b {
   gap: 6px;
   padding: 22px 20px 14px;
   overflow: hidden;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%);
   color: #fff;
 }
@@ -700,7 +828,21 @@ a.row:hover .rt b {
   line-height: 26px;
 }
 
-.home-plan ol {
+.home-plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.home-plan-count {
+  flex: none;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.home-plan ul {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   margin: 8px 0 0;
@@ -737,16 +879,32 @@ a.row:hover .rt b {
   color: rgb(255 255 255 / 0.72);
 }
 
-.home-plan-num {
+.home-plan-check {
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid rgb(255 255 255 / 0.45);
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.14);
-  font-size: 14px;
-  font-weight: 700;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.home-plan-step.done .home-plan-check {
+  border-color: var(--saffron);
+  background: var(--saffron);
+  color: var(--accent-deep);
+}
+
+.home-plan-check :deep(svg) {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.home-plan-step.done .rt b {
+  color: rgb(255 255 255 / 0.6);
+  text-decoration: line-through;
 }
 
 .home-plan-go {
@@ -766,6 +924,11 @@ a.row:hover .rt b {
 }
 
 @media (min-width: 861px) {
+  /* The sidebar already shows the logo on wide screens. */
+  .home-wordmark {
+    display: none;
+  }
+
   .duit-home-page,
   .home-column {
     gap: var(--space-6);
@@ -792,7 +955,7 @@ a.row:hover .rt b {
     min-width: 0;
     height: 44px;
     padding: 0 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-field);
     background: var(--sunken);
     color: var(--muted);
   }

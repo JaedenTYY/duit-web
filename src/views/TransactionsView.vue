@@ -12,6 +12,10 @@ import EmptyState from '@/components/shared/EmptyState.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
+import ExpensesTabs from '@/components/expenses/ExpensesTabs.vue'
+import ExpenseFilterSheet, { type ExpenseFilters } from '@/components/expenses/ExpenseFilterSheet.vue'
+import { currentReportingYearMonth } from '@/utils/localDateTime'
 import type { Transaction } from '@/types'
 import { formatCurrency } from '@/utils/currency'
 import { addDecimalStrings } from '@/utils/financialDecimal'
@@ -20,19 +24,46 @@ const store = useTransactionStore()
 const route = useRoute()
 const router = useRouter()
 const search = ref('')
-const source = ref('all')
-const category = ref('all')
+const noFilters: ExpenseFilters = { category: 'all', source: 'all', minAmount: '', maxAmount: '' }
+const filters = ref<ExpenseFilters>({ ...noFilters })
+const showFilters = ref(false)
+
+const activeFilterCount = computed(
+  () =>
+    Number(filters.value.category !== 'all') +
+    Number(filters.value.source !== 'all') +
+    Number(Boolean(filters.value.minAmount || filters.value.maxAmount))
+)
+
+function inRange(amountMyr: string) {
+  const amount = Number(amountMyr)
+  const min = Number(filters.value.minAmount)
+  const max = Number(filters.value.maxAmount)
+  return (!filters.value.minAmount || amount >= min) && (!filters.value.maxAmount || amount <= max)
+}
 
 const visibleTransactions = computed(() =>
   store.transactions.filter(
     (tx) =>
-      (source.value === 'all' || tx.source === source.value) &&
-      (category.value === 'all' || tx.categoryName === category.value) &&
+      (filters.value.source === 'all' || tx.source === filters.value.source) &&
+      (filters.value.category === 'all' || tx.categoryName === filters.value.category) &&
+      inRange(tx.amountMyr) &&
       `${tx.merchantName || ''} ${tx.description || ''} ${tx.categoryName || ''}`
         .toLowerCase()
         .includes(search.value.toLowerCase())
   )
 )
+
+const monthTotal = computed(() => {
+  const formatted = formatCurrency(store.monthlySummary?.totalSpend ?? '0', 'MYR')
+  const dot = formatted.lastIndexOf('.')
+  return dot < 0 ? { whole: formatted, cents: '' } : { whole: formatted.slice(0, dot), cents: formatted.slice(dot) }
+})
+
+function applyFilters(next: ExpenseFilters) {
+  filters.value = next
+  showFilters.value = false
+}
 
 const groupedTransactions = computed(() => {
   const groups = new Map<string, Transaction[]>()
@@ -64,6 +95,8 @@ const deletingIds = ref<Set<string>>(new Set())
 const selectedTransaction = ref<Transaction | null>(null)
 
 onMounted(async () => {
+  const { year, month } = currentReportingYearMonth()
+  void store.fetchMonthlySummary(year, month)
   await store.fetchCategories()
   await store.fetchTransactions(true)
   if (route.query.add === '1') isModalOpen.value = true
@@ -106,8 +139,7 @@ function handleEdit(transaction: Transaction) {
 
 function clearFilters() {
   search.value = ''
-  category.value = 'all'
-  source.value = 'all'
+  filters.value = { ...noFilters }
 }
 
 function closeTransactionModal() {
@@ -124,99 +156,58 @@ async function handleReceiptClose() {
 
 <template>
   <div class="activity-page">
-    <PageHeader
-      title="Activity"
-      description="Everything you've recorded, newest first."
-    />
-
-    <section class="activity-tools" aria-label="Find transactions">
-      <!-- Search Input -->
-      <div style="position: relative; display: flex; align-items: center">
-        <label class="sr-only" for="ledger-search"
-          >Search loaded transactions</label
-        >
-        <svg
-          style="
-            position: absolute;
-            left: 14px;
-            width: 18px;
-            height: 18px;
-            fill: none;
-            stroke: #6e6a62;
-            stroke-width: 1.75;
-            pointer-events: none;
-          "
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-        <input
-          id="ledger-search"
-          v-model="search"
-          type="search"
-          placeholder="Search merchant, note or category"
-          class="ledger-search"
-          style="padding-left: 42px"
-        />
-      </div>
-
-      <!-- Filter Chips -->
-      <div class="filter-chips" aria-label="Filter by category">
-        <button
-          type="button"
-          class="chipf"
-          :class="{ on: category === 'all' }"
-          :aria-pressed="category === 'all'"
-          @click="category = 'all'"
-        >
-          All
+    <PageHeader eyebrow="History" title="Expenses">
+      <template #actions>
+        <button type="button" class="round-btn" aria-label="Filters" @click="showFilters = true">
+          <AppIcon name="filter" />
+          <span v-if="activeFilterCount" class="round-btn-badge">{{ activeFilterCount }}</span>
         </button>
-
-        <button
-          v-for="option in store.categories.slice(0, 8)"
-          :key="option.id"
-          type="button"
-          class="chipf"
-          :class="{ on: category === option.name }"
-          :aria-pressed="category === option.name"
-          @click="category = option.name"
-        >
-          {{ option.name }}
+        <button type="button" class="round-btn" aria-label="Add an expense" @click="isModalOpen = true">
+          <AppIcon name="plus" />
         </button>
-      </div>
+      </template>
+    </PageHeader>
+    <ExpensesTabs />
 
-      <div
-        style="
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 8px;
-        "
-      >
-        <label class="activity-source">
-          Source
-          <select v-model="source">
-            <option value="all">All sources</option>
-            <option value="manual">Manual</option>
-            <option value="receipt">Receipt</option>
-            <option value="statement">Statement</option>
-            <option value="gmail">Gmail</option>
-          </select>
-        </label>
-
-        <p
-          v-if="search || source !== 'all' || category !== 'all'"
-          role="status"
-          class="activity-count"
-        >
-          Showing {{ visibleTransactions.length }} of
-          {{ store.transactions.length }} loaded transactions
-        </p>
-      </div>
+    <section class="expenses-total" aria-label="Total this month">
+      <p>Total · This month</p>
+      <strong class="num">{{ monthTotal.whole }}<small>{{ monthTotal.cents }}</small></strong>
+      <p v-if="store.monthlySummary">
+        {{ store.monthlySummary.transactionCount }}
+        {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}<template
+          v-if="Number(store.monthlySummary.paidOut) > Number(store.monthlySummary.totalSpend)"
+        > · your share of shared bills</template>
+      </p>
     </section>
+
+    <div class="expenses-search">
+      <label class="sr-only" for="ledger-search">Search loaded transactions</label>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <input
+        id="ledger-search"
+        v-model="search"
+        type="search"
+        placeholder="Search expenses"
+        class="ledger-search"
+      />
+    </div>
+
+    <p v-if="search || activeFilterCount" role="status" class="activity-count">
+      Showing {{ visibleTransactions.length }} of
+      {{ store.transactions.length }} loaded transactions
+      <button type="button" class="btn b3" @click="clearFilters">Clear</button>
+    </p>
+
+    <ExpenseFilterSheet
+      v-if="showFilters"
+      :categories="store.categories"
+      :filters="filters"
+      @apply="applyFilters"
+      @close="showFilters = false"
+    />
 
     <ErrorBanner :message="store.error" />
 
@@ -231,15 +222,15 @@ async function handleReceiptClose() {
     >
       <EmptyState
         v-if="store.transactions.length === 0"
-        title="No activity yet"
-        message="Add an expense or scan a receipt to start tracking spending."
-        action-label="Add an expense"
+        title="No expenses yet"
+        message="Add an expense to get started."
+        action-label="Add Expense"
         @action="isModalOpen = true"
       />
       <EmptyState
         v-else
         title="No transactions found"
-        message="Clear your filters to view all loaded activity."
+        message="Try clearing your filters."
         action-label="Clear filters"
         @action="clearFilters"
       />
@@ -275,7 +266,7 @@ async function handleReceiptClose() {
         :disabled="store.loading"
         @click="store.fetchTransactions()"
       >
-        {{ store.loading ? 'Loading…' : 'Load older activity' }}
+        {{ store.loading ? 'Loading…' : 'Load older expenses' }}
       </button>
     </div>
 
@@ -390,62 +381,70 @@ async function handleReceiptClose() {
 </template>
 
 <style scoped>
-.activity-tools {
+.expenses-total {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.expenses-total p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.expenses-total strong {
+  font-size: 44px;
+  line-height: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.expenses-total small {
+  color: var(--caption);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.expenses-search {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 24px 0 28px;
+  align-items: center;
+}
+
+.expenses-search svg {
+  position: absolute;
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--caption);
+  stroke-width: 1.75;
+  pointer-events: none;
 }
 
 .ledger-search {
   width: 100%;
-  min-height: 44px;
+  min-height: 48px;
+  padding: 0 16px 0 44px;
   border: 0;
-  border-radius: 12px;
-  background: #efece5;
-  color: #1c1b19;
+  border-radius: var(--radius-field);
+  background: var(--panel);
+  color: var(--ink);
   font-size: 15px;
-  padding: 0 14px;
   box-sizing: border-box;
 }
 
-.filter-chips {
-  display: flex;
-  gap: 8px;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Runs to the screen edges, so chips scroll off the side instead of being cut mid-page. */
-  margin-inline: -20px;
-  padding: 2px 20px;
-}
-
-.filter-chips::-webkit-scrollbar {
-  display: none;
-}
-
-.activity-source {
+.activity-count {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #57534c;
+  margin: 10px 0 0 4px;
+  color: var(--muted);
   font-size: 13px;
-}
-
-.activity-source select {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--rule-strong);
-  border-radius: 12px;
-  background: #ffffff;
-  color: #1c1b19;
-  font-size: 13px;
-}
-
-.activity-count {
-  margin: 0;
-  color: #57534c;
-  font-size: 12px;
 }
 
 .activity-group {
@@ -475,7 +474,7 @@ async function handleReceiptClose() {
 
 .activity-group-rows {
   background: #ffffff;
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   padding: 0 16px;
 }
 
@@ -484,7 +483,7 @@ async function handleReceiptClose() {
   min-height: 52px;
   margin-top: 24px;
   border: 1px solid #d6d1c6;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: #ffffff;
   color: #0e5a52;
   font-size: 14px;

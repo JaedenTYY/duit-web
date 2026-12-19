@@ -1,6 +1,21 @@
 {
   "components" : {
     "schemas" : {
+      "AddGroupBillRequest" : {
+        "properties" : {
+          "billId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "paidByMemberId" : {
+            "description" : "Member who paid this bill. Defaults to the group owner.",
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "billId" ],
+        "type" : "object"
+      },
       "AnomalyAlertResponse" : {
         "properties" : {
           "amount" : {
@@ -19,6 +34,9 @@
           "currency" : {
             "type" : "string"
           },
+          "evidence" : {
+            "$ref" : "#/components/schemas/AnomalyEvidenceResponse"
+          },
           "explanation" : {
             "type" : "string"
           },
@@ -31,6 +49,13 @@
           },
           "merchantName" : {
             "type" : "string"
+          },
+          "plainReasons" : {
+            "description" : "Why this was flagged, in everyday words.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
           },
           "reason" : {
             "type" : "string"
@@ -50,7 +75,29 @@
             "type" : "string"
           }
         },
-        "required" : [ "amount", "anomalyScore", "categoryName", "createdAt", "currency", "explanation", "features", "id", "merchantName", "reason", "status", "threshold", "title", "transactionId" ],
+        "required" : [ "amount", "anomalyScore", "categoryName", "createdAt", "currency", "explanation", "features", "id", "merchantName", "plainReasons", "reason", "status", "threshold", "title", "transactionId" ],
+        "type" : "object"
+      },
+      "AnomalyEvidenceResponse" : {
+        "properties" : {
+          "basedOn" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "biggestRecent" : {
+            "type" : "string"
+          },
+          "forFriends" : {
+            "type" : "string"
+          },
+          "usualHigh" : {
+            "type" : "string"
+          },
+          "usualLow" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "basedOn" ],
         "type" : "object"
       },
       "AnomalyFeatureVector" : {
@@ -220,6 +267,18 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseDismissReviewItemResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/DismissReviewItemResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseEmailExtractionResponse" : {
         "properties" : {
           "data" : {
@@ -364,6 +423,18 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseJoinSplitGroupResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/JoinSplitGroupResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseListAnomalyAlertResponse" : {
         "properties" : {
           "data" : {
@@ -469,6 +540,36 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseListReviewItemResponse" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewItemResponse"
+            },
+            "type" : "array"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
+      "ApiResponseListSplitGroupSummaryResponse" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SplitGroupSummaryResponse"
+            },
+            "type" : "array"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseListStatementRowResponse" : {
         "properties" : {
           "data" : {
@@ -544,10 +645,34 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponsePreferencesResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PreferencesResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseReceiptExtractionResponse" : {
         "properties" : {
           "data" : {
             "$ref" : "#/components/schemas/ReceiptExtractionResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
+      "ApiResponseSplitGroupResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/SplitGroupResponse"
           },
           "meta" : {
             "$ref" : "#/components/schemas/ResponseMeta"
@@ -628,6 +753,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "claimedQuantity" : {
+            "description" : "Units of this line taken by claims that name a quantity. Shared claims are not counted here.",
+            "type" : "string"
+          },
           "id" : {
             "format" : "uuid",
             "type" : "string"
@@ -645,7 +774,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "claimantCount", "id", "lineTotal", "name", "quantity", "unitPrice" ],
+        "required" : [ "claimantCount", "claimedQuantity", "id", "lineTotal", "name", "quantity", "unitPrice" ],
         "type" : "object"
       },
       "BillParticipantItemResponse" : {
@@ -658,6 +787,10 @@
             "type" : "string"
           },
           "itemName" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "description" : "How many units this person claimed, or null when they share the line equally.",
             "type" : "string"
           }
         },
@@ -1068,6 +1201,24 @@
         "required" : [ "displayName", "provider" ],
         "type" : "object"
       },
+      "CreateSplitGroupRequest" : {
+        "properties" : {
+          "name" : {
+            "description" : "Group or event name, e.g. Penang trip.",
+            "maxLength" : 120,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "ownerDisplayName" : {
+            "description" : "How the owner appears to the group. Defaults to Owner.",
+            "maxLength" : 120,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "name" ],
+        "type" : "object"
+      },
       "CreateTransactionRequest" : {
         "properties" : {
           "amount" : {
@@ -1151,6 +1302,25 @@
         "required" : [ "deleted" ],
         "type" : "object"
       },
+      "DismissReviewItemRequest" : {
+        "properties" : {
+          "key" : {
+            "pattern" : "^(duplicate:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|transfer:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+            "type" : "string"
+          }
+        },
+        "required" : [ "key" ],
+        "type" : "object"
+      },
+      "DismissReviewItemResponse" : {
+        "properties" : {
+          "dismissed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "dismissed" ],
+        "type" : "object"
+      },
       "EmailExtractionResponse" : {
         "properties" : {
           "amount" : {
@@ -1176,6 +1346,9 @@
           "occurredAt" : {
             "format" : "date-time",
             "type" : "string"
+          },
+          "possibleDuplicate" : {
+            "$ref" : "#/components/schemas/PossibleDuplicateResponse"
           },
           "receivedAt" : {
             "format" : "date-time",
@@ -1209,7 +1382,7 @@
       "ErrorDetail" : {
         "properties" : {
           "code" : {
-            "enum" : [ "ERR_AUTH_001", "ERR_AUTH_002", "ERR_AUTH_003", "ERR_AUTH_REFRESH_401", "ERR_AUTH_CSRF_403", "ERR_AUTH_ORIGIN_403", "ERR_AUTH_SESSION_SERVICE_503", "ERR_VALIDATION_001", "ERR_BAD_REQUEST_001", "ERR_NOT_FOUND_404", "ERR_METHOD_NOT_ALLOWED_405", "ERR_NOT_ACCEPTABLE_406", "ERR_PAYLOAD_TOO_LARGE_413", "ERR_UNSUPPORTED_MEDIA_415", "ERR_TX_001", "ERR_TX_STALE_409", "ERR_IDEMPOTENCY_CONFLICT_409", "ERR_IDEMPOTENCY_IN_PROGRESS_409", "ERR_RECEIPT_001", "ERR_RECEIPT_CONFLICT_409", "ERR_INTEGRITY_CONFLICT_409", "ERR_BILL_001", "ERR_BILL_002", "ERR_BILL_003", "ERR_BILL_004", "ERR_BILL_005", "ERR_BILL_006", "ERR_BILL_STALE_409", "ERR_BILL_PAID_ALLOCATION_CONFLICT_409", "ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409", "ERR_BILL_RECONCILIATION_REQUIRED_409", "ERR_BILL_EXPIRED_410", "ERR_BILL_CLOSED_410", "ERR_INSIGHT_001", "ERR_ANOMALY_001", "ERR_ANOMALY_002", "ERR_STMT_001", "ERR_STMT_002", "ERR_STMT_003", "ERR_GMAIL_001", "ERR_GMAIL_002", "ERR_GMAIL_003", "ERR_GMAIL_004", "ERR_GMAIL_DISCONNECT_500", "ERR_PRIVACY_REAUTH_403", "ERR_PRIVACY_CONFIRMATION_400", "ERR_PRIVACY_CONFLICT_409", "ERR_PRIVACY_EXPORT_TOO_LARGE_413", "ERR_PRIVACY_SERVICE_503", "ERR_MERCHANT_001", "ERR_MERCHANT_002", "ERR_MERCHANT_003", "ERR_RATE_LIMIT_429", "ERR_QUOTA_EXCEEDED_429", "ERR_CONCURRENCY_LIMIT_429", "ERR_RATE_LIMIT_SERVICE_503", "ERR_SERVICE_UNAVAILABLE_503", "ERR_INTERNAL_500" ],
+            "enum" : [ "ERR_AUTH_001", "ERR_AUTH_002", "ERR_AUTH_003", "ERR_AUTH_REFRESH_401", "ERR_AUTH_CSRF_403", "ERR_AUTH_ORIGIN_403", "ERR_AUTH_SESSION_SERVICE_503", "ERR_VALIDATION_001", "ERR_BAD_REQUEST_001", "ERR_NOT_FOUND_404", "ERR_METHOD_NOT_ALLOWED_405", "ERR_NOT_ACCEPTABLE_406", "ERR_PAYLOAD_TOO_LARGE_413", "ERR_UNSUPPORTED_MEDIA_415", "ERR_TX_001", "ERR_TX_STALE_409", "ERR_IDEMPOTENCY_CONFLICT_409", "ERR_IDEMPOTENCY_IN_PROGRESS_409", "ERR_RECEIPT_001", "ERR_RECEIPT_CONFLICT_409", "ERR_INTEGRITY_CONFLICT_409", "ERR_BILL_001", "ERR_BILL_002", "ERR_BILL_003", "ERR_BILL_004", "ERR_BILL_005", "ERR_BILL_006", "ERR_BILL_STALE_409", "ERR_BILL_PAID_ALLOCATION_CONFLICT_409", "ERR_BILL_ITEM_TAKEN_409", "ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409", "ERR_BILL_RECONCILIATION_REQUIRED_409", "ERR_BILL_EXPIRED_410", "ERR_BILL_CLOSED_410", "ERR_INSIGHT_001", "ERR_ANOMALY_001", "ERR_ANOMALY_002", "ERR_STMT_001", "ERR_STMT_002", "ERR_STMT_003", "ERR_GMAIL_001", "ERR_GMAIL_002", "ERR_GMAIL_003", "ERR_GMAIL_004", "ERR_GMAIL_DISCONNECT_500", "ERR_PRIVACY_REAUTH_403", "ERR_PRIVACY_CONFIRMATION_400", "ERR_PRIVACY_CONFLICT_409", "ERR_PRIVACY_EXPORT_TOO_LARGE_413", "ERR_PRIVACY_SERVICE_503", "ERR_MERCHANT_001", "ERR_MERCHANT_002", "ERR_MERCHANT_003", "ERR_RATE_LIMIT_429", "ERR_QUOTA_EXCEEDED_429", "ERR_CONCURRENCY_LIMIT_429", "ERR_RATE_LIMIT_SERVICE_503", "ERR_SERVICE_UNAVAILABLE_503", "ERR_INTERNAL_500" ],
             "type" : "string"
           },
           "fields" : {
@@ -1697,6 +1870,18 @@
         "required" : [ "participantToken", "summary" ],
         "type" : "object"
       },
+      "JoinSplitGroupResponse" : {
+        "properties" : {
+          "group" : {
+            "$ref" : "#/components/schemas/SplitGroupResponse"
+          },
+          "memberToken" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "group", "memberToken" ],
+        "type" : "object"
+      },
       "LineItemResponse" : {
         "properties" : {
           "lineTotal" : {
@@ -1809,6 +1994,9 @@
           "currency" : {
             "type" : "string"
           },
+          "paidOut" : {
+            "type" : "string"
+          },
           "totalSpend" : {
             "type" : "string"
           },
@@ -1817,7 +2005,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "byCategory", "currency", "totalSpend", "transactionCount" ],
+        "required" : [ "byCategory", "currency", "paidOut", "totalSpend", "transactionCount" ],
         "type" : "object"
       },
       "PaymentQrProfileResponse" : {
@@ -1863,6 +2051,41 @@
           }
         },
         "required" : [ "service", "status", "timestamp" ],
+        "type" : "object"
+      },
+      "PossibleDuplicateResponse" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "merchantName" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "transactionId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "currency", "occurredAt", "source", "transactionId" ],
+        "type" : "object"
+      },
+      "PreferencesResponse" : {
+        "properties" : {
+          "preferredCurrency" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "preferredCurrency" ],
         "type" : "object"
       },
       "PrivacyExportRequest" : {
@@ -1983,6 +2206,56 @@
         "required" : [ "requestId", "timestamp" ],
         "type" : "object"
       },
+      "ReviewItemResponse" : {
+        "properties" : {
+          "key" : {
+            "description" : "Stable id for dismissing this suggestion.",
+            "type" : "string"
+          },
+          "transactions" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewTransactionResponse"
+            },
+            "type" : "array"
+          },
+          "type" : {
+            "enum" : [ "same_purchase", "maybe_transfer" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "key", "transactions", "type" ],
+        "type" : "object"
+      },
+      "ReviewTransactionResponse" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "version" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "amount", "currency", "id", "label", "occurredAt", "source", "version" ],
+        "type" : "object"
+      },
       "ReviewedBillItem" : {
         "properties" : {
           "name" : {
@@ -2088,12 +2361,29 @@
             "maxLength" : 128,
             "minLength" : 1,
             "type" : "string"
+          },
+          "quantities" : {
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Optional units per selected item, as decimal strings. An item left out is shared equally with the other sharers.",
+            "type" : "object"
           }
         },
-        "required" : [ "expectedAllocationVersion", "itemIds", "participantToken" ],
+        "required" : [ "expectedAllocationVersion", "itemIds", "participantToken", "quantities" ],
         "type" : "object"
       },
       "ServerSentEventString" : { },
+      "SetGroupBillPayerRequest" : {
+        "properties" : {
+          "paidByMemberId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "paidByMemberId" ],
+        "type" : "object"
+      },
       "SpendingTrend" : {
         "properties" : {
           "changePercentage" : {
@@ -2111,6 +2401,186 @@
           }
         },
         "required" : [ "changePercentage", "currentTotal", "direction", "previousTotal" ],
+        "type" : "object"
+      },
+      "SplitGroupBalanceResponse" : {
+        "properties" : {
+          "memberId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "net" : {
+            "description" : "Positive: the group owes this member. Negative: this member owes the group.",
+            "type" : "string"
+          },
+          "owed" : {
+            "type" : "string"
+          },
+          "paid" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "memberId", "net", "owed", "paid" ],
+        "type" : "object"
+      },
+      "SplitGroupBillResponse" : {
+        "properties" : {
+          "billId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "claimedTotal" : {
+            "description" : "Value members have claimed so far. Only this part counts in settle-up.",
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "merchantName" : {
+            "type" : "string"
+          },
+          "paidByMemberId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "shareToken" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "totalAmount" : {
+            "type" : "string"
+          },
+          "viewerParticipantToken" : {
+            "description" : "The viewer's participant token for this bill, used with the guest bill item routes.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "billId", "claimedTotal", "createdAt", "expiresAt", "shareToken", "status", "totalAmount" ],
+        "type" : "object"
+      },
+      "SplitGroupMemberResponse" : {
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "isOwner" : {
+            "type" : "boolean"
+          },
+          "isViewer" : {
+            "description" : "True for the member this response was built for (the owner, or the guest holding X-Member-Token).",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "displayName", "id", "isOwner", "isViewer" ],
+        "type" : "object"
+      },
+      "SplitGroupResponse" : {
+        "properties" : {
+          "balances" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SplitGroupBalanceResponse"
+            },
+            "type" : "array"
+          },
+          "bills" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SplitGroupBillResponse"
+            },
+            "type" : "array"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "members" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SplitGroupMemberResponse"
+            },
+            "type" : "array"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "shareToken" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "transfers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SplitGroupTransferResponse"
+            },
+            "type" : "array"
+          },
+          "unclaimedTotal" : {
+            "description" : "Sum of every bill total not yet claimed by anyone. Settle-up ignores it until it is claimed.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "balances", "bills", "currency", "id", "members", "name", "shareToken", "status", "transfers", "unclaimedTotal" ],
+        "type" : "object"
+      },
+      "SplitGroupSummaryResponse" : {
+        "properties" : {
+          "billCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "memberCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "billCount", "createdAt", "currency", "id", "memberCount", "name", "status" ],
+        "type" : "object"
+      },
+      "SplitGroupTransferResponse" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "fromMemberId" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "toMemberId" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "fromMemberId", "toMemberId" ],
         "type" : "object"
       },
       "StatementImportResponse" : {
@@ -2364,6 +2834,16 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "UpdatePreferencesRequest" : {
+        "properties" : {
+          "preferredCurrency" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "preferredCurrency" ],
         "type" : "object"
       },
       "UpdateTransactionRequest" : {
@@ -6941,6 +7421,291 @@
         "tags" : [ "guest-bill-controller" ]
       }
     },
+    "/guest/split-groups/{shareToken}" : {
+      "get" : {
+        "operationId" : "getGuestSplitGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shareToken",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Optional guest member capability token. Treat it as sensitive bearer material.",
+          "in" : "header",
+          "name" : "X-Member-Token",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 128,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "guest-split-group-controller" ]
+      }
+    },
+    "/guest/split-groups/{shareToken}/join" : {
+      "post" : {
+        "operationId" : "joinSplitGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shareToken",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Required opaque join operation key. Same group + same key + same display name returns the same member.",
+          "in" : "header",
+          "name" : "Idempotency-Key",
+          "required" : true,
+          "schema" : {
+            "maxLength" : 128,
+            "minLength" : 1,
+            "pattern" : "[A-Za-z0-9._:-]+",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JoinBillRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseJoinSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ ],
+        "tags" : [ "guest-split-group-controller" ]
+      }
+    },
     "/insights" : {
       "get" : {
         "operationId" : "list",
@@ -8590,6 +9355,134 @@
         "tags" : [ "payment-qr-profile-controller" ]
       }
     },
+    "/preferences" : {
+      "put" : {
+        "operationId" : "updatePreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdatePreferencesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePreferencesResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "user-preferences-controller" ]
+      }
+    },
     "/privacy/delete-account" : {
       "post" : {
         "description" : "Requires bearer authentication, current-password confirmation, the exact deletion phrase, CSRF, and an approved Origin or Referer.",
@@ -9222,6 +10115,1159 @@
         },
         "summary" : "Upload a receipt image for OCR and AI extraction",
         "tags" : [ "receipt-controller" ]
+      }
+    },
+    "/review" : {
+      "get" : {
+        "operationId" : "listReviewItems",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListReviewItemResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      }
+    },
+    "/review/dismissals" : {
+      "post" : {
+        "operationId" : "dismissReviewItem",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DismissReviewItemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDismissReviewItemResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "review-controller" ]
+      }
+    },
+    "/split-groups" : {
+      "get" : {
+        "operationId" : "listSplitGroups",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListSplitGroupSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
+      },
+      "post" : {
+        "operationId" : "createSplitGroup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateSplitGroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
+      }
+    },
+    "/split-groups/{id}" : {
+      "get" : {
+        "operationId" : "getSplitGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
+      }
+    },
+    "/split-groups/{id}/bills" : {
+      "post" : {
+        "operationId" : "addSplitGroupBill",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddGroupBillRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
+      }
+    },
+    "/split-groups/{id}/bills/{billId}" : {
+      "patch" : {
+        "operationId" : "setSplitGroupBillPayer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "billId",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetGroupBillPayerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
+      }
+    },
+    "/split-groups/{id}/close" : {
+      "post" : {
+        "operationId" : "closeSplitGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
+      }
+    },
+    "/split-groups/{id}/reopen" : {
+      "post" : {
+        "operationId" : "reopenSplitGroup",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSplitGroupResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "split-group-controller" ]
       }
     },
     "/statements/upload" : {

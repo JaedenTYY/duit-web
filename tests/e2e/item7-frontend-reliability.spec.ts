@@ -50,7 +50,7 @@ test('cross-user category summary cache is cleared before a second user sees del
   await expect(page.getByText('USER_A_PRIVATE_CATEGORY', { exact: true })).toBeVisible()
 
   await spaNavigate(page, '/settings')
-  await page.getByRole('button', { name: /Sign out/ }).click()
+  await page.getByRole('button', { name: /Sign out/i }).click()
   await expect(page).toHaveURL(/\/login/)
 
   await submitLogin(page, userB.email)
@@ -120,7 +120,7 @@ test('in-flight user A category summary response cannot commit after user B logs
   await expect(page.getByText('USER_A_PRIVATE_CATEGORY')).toHaveCount(0)
 
   await spaNavigate(page, '/settings')
-  await page.getByRole('button', { name: /Sign out/ }).click()
+  await page.getByRole('button', { name: /Sign out/i }).click()
   await expect(page).toHaveURL(/\/login/)
 
   await submitLogin(page, userB.email)

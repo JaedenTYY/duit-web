@@ -6,6 +6,7 @@ import { useBillStore } from '@/stores/bill'
 import { useAuthStore } from '@/stores/auth'
 import { observeOwnerBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
+import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import EmptyState from '@/components/bill/EmptyState.vue'
@@ -94,6 +95,15 @@ onUnmounted(() => {
   if (refreshTimer) window.clearInterval(refreshTimer)
 })
 
+const reminderNote = ref('')
+async function remind(participantId: string) {
+  const current = currentBill.value
+  const participant = current?.participants.find((p) => p.id === participantId)
+  if (!current || !participant || !shareUrl.value) return
+  const text = payReminder(participant.displayName, 'me', formatCurrency(participant.totalOwed, current.currency), current.merchantName ?? 'our bill')
+  reminderNote.value = (await shareMessage(text, shareUrl.value)) === 'copied' ? 'Reminder copied. Paste it into a chat.' : ''
+}
+
 async function togglePaid(participantId: string, nextPaid: boolean) {
   if (!currentBill.value || isClosed.value) return
   await billStore.markPaid(currentBill.value.id, participantId, nextPaid)
@@ -126,12 +136,9 @@ async function applyPaymentProfile() {
 <template>
   <div>
     <PageHeader
-      :title="currentBill?.merchantName || 'Receipt split'"
-      :description="
-        currentBill
-          ? formatExpiry(currentBill.expiresAt, new Date(now))
-          : 'Review items, share the link, and track payments.'
-      "
+      eyebrow="Bill Split"
+      :title="currentBill?.merchantName || 'Receipt Split'"
+      :description="currentBill ? formatExpiry(currentBill.expiresAt, new Date(now)) : undefined"
     />
     <ErrorBanner :message="error" /><ErrorBanner
       :message="terminalMessage"
@@ -198,11 +205,13 @@ async function applyPaymentProfile() {
                 :currency="currentBill.currency"
                 :saving="saving || isClosed"
                 @toggle-paid="togglePaid"
+                @remind="remind"
               />
             </div>
+            <p v-if="reminderNote" role="status" class="owner-note">{{ reminderNote }}</p>
           </section>
           <section class="owner-section owner-items">
-            <h2 class="section-title">Receipt items</h2>
+            <h2 class="section-title">Receipt Items</h2>
             <div class="owner-list">
               <BillItemCard
                 v-for="item in currentBill.items"
@@ -253,7 +262,7 @@ async function applyPaymentProfile() {
               </button>
             </div>
             <form @submit.prevent="savePaymentProfile">
-              <h3>Add your payment details</h3>
+              <h3>Add Your Payment Details</h3>
               <label for="owner-qr-name">Display name</label
               ><input
                 id="owner-qr-name"
@@ -303,7 +312,7 @@ async function applyPaymentProfile() {
 }
 .owner-summary {
   padding: 24px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
   color: var(--ink);
 }
@@ -340,6 +349,10 @@ async function applyPaymentProfile() {
 .owner-summary .owner-adjusted {
   margin: 12px 0 0;
 }
+.owner-note {
+  color: var(--muted);
+  font-size: 13px;
+}
 .owner-section {
   margin-top: var(--space-6);
 }
@@ -362,13 +375,13 @@ async function applyPaymentProfile() {
 }
 .owner-list {
   padding: 0 16px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .owner-payment {
   margin-top: var(--space-4);
   padding: 0 20px;
-  border-radius: 20px;
+  border-radius: var(--radius-card);
   background: #fff;
 }
 .owner-payment[open] {
@@ -400,7 +413,7 @@ async function applyPaymentProfile() {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background-color: #fff;
   font-size: 14px;
 }
@@ -413,7 +426,7 @@ async function applyPaymentProfile() {
   min-height: 48px;
   padding: 0 20px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-btn);
   background: var(--accent);
   color: #fff;
   font-size: 15px;

@@ -120,6 +120,21 @@ describe('LoginView validation and submission', () => {
     expect(mocks.login).not.toHaveBeenCalled()
   })
 
+  it('waits for Sign in before showing field errors', async () => {
+    const wrapper = mount(LoginView)
+    await wrapper.get('input[type="email"]').setValue('aina@example.com')
+    await wrapper.get('input[type="email"]').setValue('')
+    await wrapper.get('input[type="password"]').setValue('secret')
+    await wrapper.get('input[type="password"]').setValue('')
+    await flushPromises()
+    expect(wrapper.findAll('.auth-error')).toHaveLength(0)
+    expect(wrapper.get('input[type="password"]').attributes('aria-invalid')).toBe('false')
+
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Password is required.'))
+    expect(wrapper.text()).toContain('Enter a valid email address.')
+  })
+
   it('requires a login password', async () => {
     const wrapper = await submit('aina@example.com', '')
     expect(wrapper.text()).toContain('Password is required.')

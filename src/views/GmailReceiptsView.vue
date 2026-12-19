@@ -43,6 +43,22 @@ function money(extraction: EmailExtraction) {
   return formatCurrency(extraction.amount, extraction.currency)
 }
 
+const sourceNames: Record<string, string> = {
+  receipt: 'a receipt photo',
+  statement: 'a bank statement',
+  gmail: 'another email',
+  manual: 'added by you',
+  import: 'an import',
+}
+
+function duplicateNote(extraction: EmailExtraction) {
+  const match = extraction.possibleDuplicate
+  if (!match) return ''
+  const name = match.merchantName ? `${match.merchantName}, ` : ''
+  const from = sourceNames[match.source] ?? match.source
+  return `${name}${formatCurrency(match.amount, match.currency)} on ${formatDate(match.occurredAt)}, from ${from}.`
+}
+
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' })
 }
@@ -72,8 +88,8 @@ async function confirmExtraction(extraction: EmailExtraction) {
 <template>
   <div class="gmail-page">
     <PageHeader
-      title="Gmail receipts"
-      description="Find receipt emails and check each one before it becomes an expense."
+      eyebrow="Import"
+      title="Gmail Receipts"
     />
 
     <ErrorBanner
@@ -99,7 +115,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           aria-hidden="true"
         ><AppIcon name="mail" /></span>
         <div class="gmail-connection-text">
-          <h2>{{ store.status?.connected ? 'Gmail connected' : 'Connect Gmail' }}</h2>
+          <h2>{{ store.status?.connected ? 'Gmail Connected' : 'Connect Gmail' }}</h2>
           <p
             v-if="store.status?.providerEmail"
             class="gmail-account"
@@ -164,7 +180,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           id="gmail-review-title"
           class="section-title tone-saffron"
         >
-          To review
+          To Review
           <span
             v-if="store.extractions.length"
             class="gmail-count num"
@@ -200,6 +216,18 @@ async function confirmExtraction(extraction: EmailExtraction) {
             <p class="gmail-meta">
               From {{ extraction.sender }}
             </p>
+
+            <div
+              v-if="extraction.possibleDuplicate"
+              class="gmail-duplicate"
+              role="note"
+            >
+              <AppIcon name="alert" />
+              <p>
+                <b>You may already have this one.</b>
+                {{ duplicateNote(extraction) }} Skip it if it's the same purchase.
+              </p>
+            </div>
 
             <label class="gmail-field">
               Category
@@ -260,7 +288,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
 }
 .gmail-card {
   padding: var(--space-5);
-  border-radius: 16px;
+  border-radius: var(--radius-card);
   background: var(--panel);
 }
 .gmail-connection {
@@ -360,6 +388,28 @@ async function confirmExtraction(extraction: EmailExtraction) {
   font-size: 17px;
   font-weight: 600;
 }
+.gmail-duplicate {
+  display: flex;
+  gap: 10px;
+  margin-top: var(--space-4);
+  padding: 12px 14px;
+  border-radius: var(--radius-field);
+  background: var(--saffron-tint);
+  font-size: 14px;
+  line-height: 20px;
+}
+.gmail-duplicate svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+.gmail-duplicate p {
+  margin: 0;
+}
+.gmail-duplicate b {
+  display: block;
+}
 .gmail-field {
   display: grid;
   gap: var(--space-2);
@@ -373,7 +423,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
   height: 48px;
   padding: 0 12px;
   border: 1px solid var(--rule-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-field);
   background-color: var(--panel);
   color: var(--ink);
   font-size: 15px;

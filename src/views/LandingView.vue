@@ -3,10 +3,16 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { legacyAvatar } from '@/components/avatar/avatarParts'
 import MoneyStoryDemo from '@/components/landing/MoneyStoryDemo.vue'
 import { useTypewriter } from '@/composables/useTypewriter'
 
 const router = useRouter()
+const splitAvatars = [
+  legacyAvatar('mei', '#fbf0d9')!,
+  legacyAvatar('arjun', '#dcebf7')!,
+  legacyAvatar('siti', '#efe8f5')!,
+]
 
 const typed = useTypewriter([
   'scans your receipts.',
@@ -95,7 +101,6 @@ onUnmounted(() => observer?.disconnect())
 
       <div class="hero-grid">
         <div class="hero-copy">
-          <span class="hero-kicker"><span class="hero-pulse" />AI spending companion for Southeast Asia</span>
           <h1>See where your <span class="hero-shine">money goes</span>.</h1>
           <p class="hero-typed">
             <span aria-hidden="true">Duit <span class="hero-typed-word caret">{{ typed }}</span></span>
@@ -237,14 +242,13 @@ onUnmounted(() => observer?.disconnect())
               aria-hidden="true"
             >
               <span
-                v-for="(kind, i) in ['mei', 'arjun', 'siti']"
-                :key="kind"
+                v-for="(avatar, i) in splitAvatars"
+                :key="i"
                 class="split-person"
                 :style="{ '--i': i }"
               >
                 <PixelAvatar
-                  :kind="kind"
-                  bg=""
+                  :avatar="avatar"
                   :size="48"
                 />
                 <b>{{ ['RM 44.08', 'RM 27.84', 'RM 12.18'][i] }}</b>
@@ -344,7 +348,7 @@ onUnmounted(() => observer?.disconnect())
   align-items: center;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
   color: #ffffff;
   font-size: 14px;
   font-weight: 600;
@@ -381,33 +385,6 @@ onUnmounted(() => observer?.disconnect())
 .hero-copy > :nth-child(4) { animation-delay: 240ms; }
 .hero-copy > :nth-child(5) { animation-delay: 320ms; }
 
-.hero-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 86%);
-  font-size: 13px;
-  font-weight: 500;
-}
-.hero-pulse {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #5fd3c0;
-}
-.hero-pulse::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: #5fd3c0;
-  animation: pulse 2s ease-out infinite;
-}
 .hero-copy h1 {
   margin: 22px 0 0;
   color: #ffffff;
@@ -456,7 +433,7 @@ onUnmounted(() => observer?.disconnect())
   min-height: 54px;
   padding: 0 26px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-btn);
   font-size: 16px;
   font-weight: 600;
   text-decoration: none;
@@ -772,12 +749,6 @@ onUnmounted(() => observer?.disconnect())
     background-position: 100% 0;
   }
 }
-@keyframes pulse {
-  to {
-    opacity: 0;
-    transform: scale(3);
-  }
-}
 @keyframes ticker {
   to {
     transform: translateX(-50%);
@@ -837,9 +808,6 @@ onUnmounted(() => observer?.disconnect())
   .hero-grid {
     padding-top: 8px;
   }
-  .hero-kicker {
-    font-size: 12px;
-  }
   .hero-copy h1 {
     margin-top: 18px;
   }
@@ -873,7 +841,6 @@ onUnmounted(() => observer?.disconnect())
 
 @media (prefers-reduced-motion: reduce) {
   .hero-shine,
-  .hero-pulse::after,
   .ticker-track,
   .mini-beam,
   .spark-ring,

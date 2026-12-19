@@ -29,19 +29,45 @@ interface NavItem {
 
 const navItems = computed<NavItem[]>(() => [
   { to: '/dashboard', label: 'Home', icon: 'home' },
-  { to: '/transactions', label: 'Activity', icon: 'list' },
+  { to: '/transactions', label: 'Expenses', icon: 'receipt', tour: 'expenses' },
   {
-    to: '/split-bill',
-    label: 'Split',
+    to: '/friends',
+    label: 'Friends',
     icon: 'users',
     badge: billStore.bill ? 1 : undefined,
     tour: 'split',
   },
-  { to: '/settings', label: 'You', icon: 'user', tour: 'you' },
+  { to: '/settings', label: 'Profile', icon: 'user', tour: 'you' },
 ])
 
+// The tab highlight follows the tap at once instead of waiting for the next page to load;
+// afterEach puts it back if that navigation is cancelled or fails.
+const navPath = ref(route.path)
+router.beforeEach(async (to, from) => {
+  navPath.value = to.path
+  // Let the highlight start gliding before the next page renders, or that render stalls the glide.
+  // Capped at 50ms because throttled or hidden pages may not run animation frames.
+  if (to.path !== from.path) {
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+      setTimeout(resolve, 50)
+    })
+  }
+})
+router.afterEach(() => {
+  navPath.value = router.currentRoute.value.path
+})
+// Moves the highlight on the tap itself, before the router's own guards run. Modified clicks open a new tab.
+function tapNav(to: string, event: MouseEvent) {
+  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) navPath.value = to
+}
+
 const active = (path: string) =>
-  route.path === path || route.path.startsWith(`${path}/`)
+  navPath.value === path ||
+  navPath.value.startsWith(`${path}/`) ||
+  // Insights sit inside Expenses; bill splits and group tabs sit inside Friends.
+  (path === '/transactions' && navPath.value.startsWith('/insights')) ||
+  (path === '/friends' && /^\/split-(bill|groups)/.test(navPath.value))
 
 function retryConnection() {
   window.location.reload()
@@ -92,7 +118,6 @@ function openSplit() {
       <button
         type="button"
         class="sidebar-add"
-        data-tour="add"
         aria-label="Add spending"
         @click="showAddSheet = true"
       >
@@ -118,8 +143,7 @@ function openSplit() {
       <div class="sidebar-user">
         <PixelAvatar
           v-if="avatarStore.choice"
-          :kind="avatarStore.choice.kind"
-          :bg="avatarStore.choice.bg"
+          :avatar="avatarStore.choice"
           :size="32"
         />
         <span>{{ auth.user?.fullName || 'Your account' }}</span>
@@ -132,10 +156,11 @@ function openSplit() {
       <RouterView />
     </main>
 
-    <!-- Mobile Navigation (5 Slots: Home, Activity, Add, Split, You) -->
+    <!-- Mobile Navigation (5 Slots: Home, Expenses, Add, Friends, Profile) -->
     <nav v-if="!hideNav" class="mobile-navigation glass" aria-label="Main navigation">
       <RouterLink
         :to="navItems[0].to"
+        @click="tapNav(navItems[0].to, $event)"
         :class="{ selected: active(navItems[0].to) }"
         :aria-current="active(navItems[0].to) ? 'page' : undefined"
       >
@@ -145,6 +170,8 @@ function openSplit() {
 
       <RouterLink
         :to="navItems[1].to"
+        @click="tapNav(navItems[1].to, $event)"
+        :data-tour="navItems[1].tour"
         :class="{ selected: active(navItems[1].to) }"
         :aria-current="active(navItems[1].to) ? 'page' : undefined"
       >
@@ -155,7 +182,6 @@ function openSplit() {
       <button
         type="button"
         class="mobile-scan"
-        data-tour="add"
         aria-label="Add spending"
         @click="showAddSheet = true"
       >
@@ -164,6 +190,7 @@ function openSplit() {
 
       <RouterLink
         :to="navItems[2].to"
+        @click="tapNav(navItems[2].to, $event)"
         :data-tour="navItems[2].tour"
         :class="{ selected: active(navItems[2].to) }"
         :aria-current="active(navItems[2].to) ? 'page' : undefined"
@@ -174,6 +201,7 @@ function openSplit() {
 
       <RouterLink
         :to="navItems[3].to"
+        @click="tapNav(navItems[3].to, $event)"
         :data-tour="navItems[3].tour"
         :class="{ selected: active(navItems[3].to) }"
         :aria-current="active(navItems[3].to) ? 'page' : undefined"
