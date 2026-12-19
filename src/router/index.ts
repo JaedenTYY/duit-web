@@ -68,6 +68,11 @@ const router = createRouter({
       component: () => import('../views/InsightsView.vue')
     },
     {
+      path: '/review',
+      name: 'review',
+      component: () => import('@/views/ReviewView.vue'),
+    },
+    {
       path: '/anomalies',
       name: 'anomalies',
       redirect: { path: '/insights', hash: '#anomalies' }

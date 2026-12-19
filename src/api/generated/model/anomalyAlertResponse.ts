@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AnomalyAlertResponseStatus } from './anomalyAlertResponseStatus.ts';
+import type { AnomalyEvidenceResponse } from './anomalyEvidenceResponse.ts';
 import type { AnomalyFeatureVector } from './anomalyFeatureVector.ts';
 
 export interface AnomalyAlertResponse {
@@ -14,10 +15,13 @@ export interface AnomalyAlertResponse {
   categoryName: string;
   createdAt: string;
   currency: string;
+  evidence?: AnomalyEvidenceResponse;
   explanation: string;
   features: AnomalyFeatureVector;
   id: string;
   merchantName: string;
+  /** Why this was flagged, in everyday words. */
+  plainReasons: string[];
   reason: string;
   status: AnomalyAlertResponseStatus;
   threshold: number;

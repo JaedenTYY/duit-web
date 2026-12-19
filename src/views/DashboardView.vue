@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { listReviewItems } from '@/api/generated/review-controller/review-controller'
 import { useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useBillStore } from '@/stores/bill'
@@ -75,8 +76,11 @@ const pendingAnomalies = computed(() =>
   anomalies.anomalies.filter((alert) => alert.status === 'pending')
 )
 const pendingAlert = computed(() => pendingAnomalies.value[0])
+// Recorded-twice and transfer suggestions; failures only hide the row, the page itself shows errors.
+const reviewItems = ref(0)
+void listReviewItems().then((response) => { reviewItems.value = response.data.length }, () => undefined)
 const toReviewCount = computed(
-  () => pendingAnomalies.value.length + Number(Boolean(bills.bill))
+  () => pendingAnomalies.value.length + reviewItems.value + Number(Boolean(bills.bill))
 )
 const latestInsight = computed(() => insights.insights[0])
 const weeklyComparison = computed(() => {
@@ -305,8 +309,21 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <ErrorBanner :message="anomalies.error" />
           <div v-if="toReviewCount" class="grp">
             <RouterLink
+              v-if="reviewItems"
+              to="/review"
+              class="row"
+            >
+              <span class="av home-alert-icon"><AppIcon name="alert" /></span>
+              <span class="rt">
+                <b>{{ reviewItems }} {{ reviewItems === 1 ? 'thing' : 'things' }} to check</b>
+                <span>Saved twice, or money just moved</span>
+              </span>
+              <span class="home-link">Review</span>
+            </RouterLink>
+
+            <RouterLink
               v-if="pendingAlert"
-              to="/insights#anomalies"
+              to="/review"
               class="row"
             >
               <span class="av home-alert-icon">
