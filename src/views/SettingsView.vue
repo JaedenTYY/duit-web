@@ -75,8 +75,7 @@ async function handleLogout() {
     <section class="you-person" aria-label="Your profile">
       <PixelAvatar
         v-if="avatarStore.choice"
-        :kind="avatarStore.choice.kind"
-        :bg="avatarStore.choice.bg"
+        :avatar="avatarStore.choice"
       />
       <span v-else class="you-avatar" aria-hidden="true">{{ userInitial }}</span>
       <div class="you-person-details">

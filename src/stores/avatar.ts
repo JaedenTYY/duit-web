@@ -1,41 +1,37 @@
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
-import { PIXEL_AVATARS } from '@/components/avatar/pixelAvatars'
+import { legacyAvatar, validAvatar, type AvatarSpec } from '@/components/avatar/avatarParts'
 import { useAuthStore } from '@/stores/auth'
 
-interface AvatarChoice {
-  kind: string
-  bg: string
-}
+const avatarKey = (userId: string) => `duit.avatar.v2:${userId}`
+// The first version saved one of 12 ready-made characters as { kind, bg }.
+const legacyKey = (userId: string) => `duit.avatar.v1:${userId}`
 
-const avatarKey = (userId: string) => `duit.avatar.v1:${userId}`
-
-function validChoice(value: unknown): AvatarChoice | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-  const { kind, bg } = value as Partial<AvatarChoice>
-  if (typeof bg !== 'string' || !/^#[0-9a-f]{6}$/i.test(bg)) return null
-  if (typeof kind !== 'string' || !PIXEL_AVATARS.some((avatar) => avatar.id === kind)) return null
-  return { kind, bg: bg.toLowerCase() }
+function readLegacy(id: string): AvatarSpec | null {
+  const old: unknown = JSON.parse(localStorage.getItem(legacyKey(id)) ?? 'null')
+  if (!old || typeof old !== 'object') return null
+  const { kind, bg } = old as { kind?: unknown; bg?: unknown }
+  return typeof kind === 'string' && typeof bg === 'string' ? legacyAvatar(kind, bg) : null
 }
 
 export const useAvatarStore = defineStore('avatar', () => {
   const auth = useAuthStore()
   const ownerId = computed(() => (auth.isAuthenticated ? auth.user?.id ?? null : null))
-  const current = shallowRef<AvatarChoice | null>(null)
+  const current = shallowRef<AvatarSpec | null>(null)
 
   watch(ownerId, (id) => {
     current.value = null
     if (!id) return
     try {
-      current.value = validChoice(JSON.parse(localStorage.getItem(avatarKey(id)) ?? 'null'))
+      current.value = validAvatar(JSON.parse(localStorage.getItem(avatarKey(id)) ?? 'null')) ?? readLegacy(id)
     } catch {
       // A missing, corrupted or inaccessible preference leaves the initials in place.
     }
   }, { immediate: true, flush: 'sync' })
 
-  function save(next: AvatarChoice): 'saved' | 'session-only' | 'invalid' {
+  function save(next: AvatarSpec): 'saved' | 'session-only' | 'invalid' {
     const id = ownerId.value
-    const choice = validChoice(next)
+    const choice = validAvatar(next)
     if (!id || !choice) return 'invalid'
     current.value = choice
     try {
@@ -50,6 +46,7 @@ export const useAvatarStore = defineStore('avatar', () => {
     if (ownerId.value === userId) current.value = null
     try {
       localStorage.removeItem(avatarKey(userId))
+      localStorage.removeItem(legacyKey(userId))
     } catch {
       // Browser policy can deny cleanup. A deleted account cannot load its preference again.
     }

@@ -206,8 +206,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
         <RouterLink to="/settings" class="home-profile" aria-label="Profile">
           <PixelAvatar
             v-if="avatarStore.choice"
-            :kind="avatarStore.choice.kind"
-            :bg="avatarStore.choice.bg"
+            :avatar="avatarStore.choice"
             :size="40"
           />
           <span v-else aria-hidden="true">{{ userInitial }}</span>

@@ -143,8 +143,7 @@ function openSplit() {
       <div class="sidebar-user">
         <PixelAvatar
           v-if="avatarStore.choice"
-          :kind="avatarStore.choice.kind"
-          :bg="avatarStore.choice.bg"
+          :avatar="avatarStore.choice"
           :size="32"
         />
         <span>{{ auth.user?.fullName || 'Your account' }}</span>

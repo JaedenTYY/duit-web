@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { completedHabits } from './support/financialHabits'
 
 function key(id: string) {
-  return `duit.avatar.v1:${id}`
+  return `duit.avatar.v2:${id}`
 }
 
 async function useAvatarTestSession(page: Page) {
@@ -48,6 +48,10 @@ async function login(page: Page, id: string) {
   await page.waitForURL(/\/dashboard$/)
 }
 
+async function openTab(page: Page, name: string) {
+  await page.getByRole('group', { name: 'Customise' }).getByRole('button', { name, exact: true }).click()
+}
+
 async function select(page: Page, name: string | RegExp) {
   const radio = page.getByRole('radio', { name, exact: typeof name === 'string' })
   await page.locator('label').filter({ has: radio }).click()
@@ -62,57 +66,67 @@ test('avatar picks survive navigation and reload, isolate users and delete only 
   await page.goto('/settings')
   await page.getByRole('link', { name: 'Pick an avatar' }).click()
   const preview = page.locator('.avatar-preview [data-avatar]')
-  await select(page, 'Mei')
+  await openTab(page, 'Hair')
+  await select(page, 'Bun')
+  await openTab(page, 'Background')
   await select(page, 'Background #dcebf7')
   await expect(preview).toHaveCSS('background-color', 'rgb(220, 235, 247)')
   await page.getByLabel('Custom background colour').fill('#234567')
   await expect(preview).toHaveCSS('background-color', 'rgb(35, 69, 103)')
   await page.getByRole('button', { name: 'Save avatar' }).click()
-  await expect(page.getByRole('region', { name: 'Your profile' }).locator('[data-avatar=mei]')).toBeVisible()
+  const profileAvatar = page.getByRole('region', { name: 'Your profile' }).locator('[data-avatar]')
+  await expect(profileAvatar).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('region', { name: 'Your profile' }).locator('[data-avatar=mei]')).toHaveCSS('background-color', 'rgb(35, 69, 103)')
+  await expect(profileAvatar).toHaveCSS('background-color', 'rgb(35, 69, 103)')
   await page.getByRole('link', { name: 'Change avatar' }).click()
-  await expect(page.getByRole('radio', { name: 'Mei', exact: true })).toBeChecked()
-  await page.getByRole('link', { name: 'Back to You' }).click()
+  await openTab(page, 'Hair')
+  await expect(page.getByRole('radio', { name: 'Bun', exact: true })).toBeChecked()
+  await page.getByRole('link', { name: 'Back to Profile' }).click()
   await page.getByRole('button', { name: /Sign out/i }).click()
-  await expect(page.locator('[data-avatar=mei]')).toHaveCount(0)
+  await expect(page.locator('.sidebar-user [data-avatar]')).toHaveCount(0)
 
   await login(page, 'bob')
   await page.goto('/settings')
   await expect(page.getByRole('link', { name: 'Pick an avatar' })).toBeVisible()
-  await expect(page.locator('[data-avatar=mei]')).toHaveCount(0)
+  await expect(profileAvatar).toHaveCount(0)
   await page.getByRole('link', { name: 'Pick an avatar' }).click()
-  await select(page, 'Kai')
+  await openTab(page, 'Extras')
+  await select(page, 'Glasses')
   await page.getByRole('button', { name: 'Save avatar' }).click()
   await page.getByRole('button', { name: /Sign out/i }).click()
 
   await login(page, 'alice')
-  await expect(page.locator('.sidebar-user [data-avatar=mei]')).toBeAttached()
+  await expect(page.locator('.sidebar-user [data-avatar]')).toBeAttached()
   await page.goto('/settings/privacy')
   await page.getByTestId('delete-account-password').fill('example-test-password')
   await page.getByTestId('delete-account-phrase').fill('DELETE MY ACCOUNT')
   await page.getByTestId('delete-account-acknowledgement').check()
   await page.getByTestId('delete-account-submit').click()
   await expect(page).toHaveURL('/')
-  expect(await page.evaluate(([a, b]) => [localStorage.getItem(a!), JSON.parse(localStorage.getItem(b!)!).kind], [key('alice'), key('bob')])).toEqual([null, 'kai'])
+  expect(await page.evaluate(([a, b]) => [localStorage.getItem(a!), JSON.parse(localStorage.getItem(b!)!).glasses], [key('alice'), key('bob')])).toEqual([null, 'glasses'])
 })
 
-test('all 12 designs and accessible controls render across viewports with reduced motion', async ({ page }) => {
+test('every part and accessible control renders across viewports with reduced motion', async ({ page }) => {
   await useAvatarTestSession(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await login(page, 'design')
   await page.goto('/settings/avatar')
-  const designs = page.getByRole('group', { name: 'Choose a buddy' })
-  const sprites = designs.locator('[data-avatar]')
-  await expect(designs.getByRole('radio')).toHaveCount(12)
-  const shapes = await sprites.evaluateAll(nodes => nodes.map(node => ({ id: node.getAttribute('data-avatar'), rects: node.querySelectorAll('svg > rect').length })))
-  expect(new Set(shapes.map(shape => shape.id)).size).toBe(12)
-  expect(shapes.every(shape => shape.rects > 0)).toBe(true)
-  await designs.getByRole('radio').first().focus()
+  // Radios per tab: Face 6 tones + 4 eyes + 3 mouths, Hair 8 + 8 + 4, Headwear 6 (colour shows once one is on),
+  // Extras 3 glasses, Clothes 4 tops + 10 colours.
+  for (const [tab, radios] of [['Face', 13], ['Hair', 20], ['Headwear', 6], ['Extras', 3], ['Clothes', 14]] as const) {
+    await openTab(page, tab)
+    await expect(page.getByRole('radio')).toHaveCount(radios)
+    const rects = await page.locator('.parts [data-avatar]').evaluateAll(nodes => nodes.map(node => node.querySelectorAll('svg > rect').length))
+    expect(rects.every(count => count > 0)).toBe(true)
+  }
+  await openTab(page, 'Face')
+  const eyes = page.getByRole('group', { name: 'Eyes' }).getByRole('radio')
+  await eyes.first().focus()
   await page.keyboard.press('ArrowRight')
-  await expect(designs.getByRole('radio').nth(1)).toBeChecked()
+  await expect(eyes.nth(1)).toBeChecked()
+  await expect(page.locator('.part-ring').first()).toHaveCSS('transition-property', 'none')
+  await openTab(page, 'Background')
   await expect(page.getByLabel('Custom background colour')).toHaveAttribute('type', 'color')
-  await expect(designs.locator('.buddy-ring').first()).toHaveCSS('transition-property', 'none')
   for (const width of [320, 375, 390, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 720 })
     await expect(page.getByRole('heading', { name: 'Your avatar' })).toBeVisible()
@@ -142,11 +156,12 @@ test('corrupt data falls back to initials and quota-denied saves give an honest 
   await page.goto('/settings')
   await expect(page.getByRole('link', { name: 'Pick an avatar' })).toBeVisible()
   await page.getByRole('link', { name: 'Pick an avatar' }).click()
-  await select(page, 'Kai')
+  await openTab(page, 'Hair')
+  await select(page, 'Curly')
   await page.getByRole('button', { name: 'Save avatar' }).click()
   await expect(page.getByRole('status')).toContainText('This browser could not save it')
-  await page.getByRole('link', { name: 'Back to You' }).click()
-  await expect(page.getByRole('region', { name: 'Your profile' }).locator('[data-avatar=kai]')).toBeVisible()
+  await page.getByRole('link', { name: 'Back to Profile' }).click()
+  await expect(page.getByRole('region', { name: 'Your profile' }).locator('[data-avatar]')).toBeVisible()
   await page.reload()
   await expect(page.getByRole('link', { name: 'Pick an avatar' })).toBeVisible()
 })

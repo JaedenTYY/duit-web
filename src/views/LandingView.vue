@@ -3,10 +3,16 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
+import { legacyAvatar } from '@/components/avatar/avatarParts'
 import MoneyStoryDemo from '@/components/landing/MoneyStoryDemo.vue'
 import { useTypewriter } from '@/composables/useTypewriter'
 
 const router = useRouter()
+const splitAvatars = [
+  legacyAvatar('mei', '#fbf0d9')!,
+  legacyAvatar('arjun', '#dcebf7')!,
+  legacyAvatar('siti', '#efe8f5')!,
+]
 
 const typed = useTypewriter([
   'scans your receipts.',
@@ -236,14 +242,13 @@ onUnmounted(() => observer?.disconnect())
               aria-hidden="true"
             >
               <span
-                v-for="(kind, i) in ['mei', 'arjun', 'siti']"
-                :key="kind"
+                v-for="(avatar, i) in splitAvatars"
+                :key="i"
                 class="split-person"
                 :style="{ '--i': i }"
               >
                 <PixelAvatar
-                  :kind="kind"
-                  bg=""
+                  :avatar="avatar"
                   :size="48"
                 />
                 <b>{{ ['RM 44.08', 'RM 27.84', 'RM 12.18'][i] }}</b>
