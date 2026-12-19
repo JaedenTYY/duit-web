@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 1200">
+  <!-- A faint thermal receipt for the landing and sign-in backdrop: shop name, item rows, total, torn edge. -->
+  <path d="M0 0H300V1180 L290 1190 L280 1180 L270 1190 L260 1180 L250 1190 L240 1180 L230 1190 L220 1180 L210 1190 L200 1180 L190 1190 L180 1180 L170 1190 L160 1180 L150 1190 L140 1180 L130 1190 L120 1180 L110 1190 L100 1180 L90 1190 L80 1180 L70 1190 L60 1180 L50 1190 L40 1180 L30 1190 L20 1180 L10 1190 L0 1180Z" fill="#fff" fill-opacity=".06"/>
+  <path d="M90 52h120" stroke="#e8b04a" stroke-opacity=".3" stroke-width="7" stroke-linecap="round"/>
+  <path d="M110 82h80" stroke="#fff" stroke-opacity=".08" stroke-width="4" stroke-linecap="round"/>
+  <g stroke="#fff" stroke-opacity=".08" stroke-width="4" stroke-linecap="round">
+    <path d="M28 150h120M232 150h40"/>
+    <path d="M28 190h96M232 190h40"/>
+    <path d="M28 230h150M224 230h48"/>
+    <path d="M28 270h84M240 270h32"/>
+    <path d="M28 310h132M232 310h40"/>
+    <path d="M28 350h110M224 350h48"/>
+    <path d="M28 390h70M240 390h32"/>
+    <path d="M28 430h140M232 430h40"/>
+    <path d="M28 470h92M232 470h40"/>
+    <path d="M28 510h124M224 510h48"/>
+    <path d="M28 550h100M240 550h32"/>
+    <path d="M28 590h150M232 590h40"/>
+  </g>
+  <path d="M28 630H272" stroke="#fff" stroke-opacity=".1" stroke-width="2" stroke-dasharray="4 6"/>
+  <path d="M28 670h70M212 670h60" stroke="#fff" stroke-opacity=".12" stroke-width="6" stroke-linecap="round"/>
+</svg>

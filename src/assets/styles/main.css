@@ -1076,17 +1076,13 @@ details[open] > .disclosure::after {
   }
 }
 
-/* Deep pandan backdrop for the landing and sign-in pages: warm gold light on the left,
-   soft teal waves flowing across, and a few slowly glowing specks. */
+/* Pandan backdrop for the landing and sign-in pages: flat green with a paper grain and one faint
+   receipt, torn at the bottom, standing behind the content. Still, so it reads as print, not a render. */
 .aurora {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background:
-    radial-gradient(36rem 30rem at 0% 18%, rgb(242 181 68 / 34%), transparent 70%),
-    radial-gradient(30rem 26rem at 8% 78%, rgb(242 181 68 / 22%), transparent 70%),
-    radial-gradient(42rem 34rem at 92% 38%, rgb(47 179 163 / 26%), transparent 70%),
-    linear-gradient(165deg, #0c3d36 0%, #072d28 48%, #041f1b 100%);
+  background: #073029;
   color: #ffffff;
 }
 
@@ -1098,39 +1094,19 @@ details[open] > .disclosure::after {
   pointer-events: none;
 }
 
-/* Two layers of flowing lines and bands, stretched to the page and drifting sideways. */
 .aurora::before {
-  inset: 0 -20%;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 800' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%237fe0cf' stroke-width='1.2'%3E%3Cpath stroke-opacity='.46' d='M-20 290C260 210 520 110 820 190S1160 350 1240 250'/%3E%3Cpath stroke-opacity='.34' d='M-20 330C280 250 540 160 830 230S1160 390 1240 290'/%3E%3Cpath stroke-opacity='.24' d='M-20 370C300 290 560 210 840 270S1160 430 1240 330'/%3E%3Cpath stroke-opacity='.4' d='M-20 610C240 540 470 450 760 500S1080 640 1240 540'/%3E%3Cpath stroke-opacity='.28' d='M-20 650C260 580 490 500 770 545S1090 680 1240 585'/%3E%3C/g%3E%3Cpath fill='%232fb3a3' fill-opacity='.11' d='M0 520C300 420 520 300 760 360S1100 520 1200 420V800H0Z'/%3E%3Cpath fill='%237fe0cf' fill-opacity='.08' d='M0 650C260 570 500 480 760 530S1080 670 1200 570V800H0Z'/%3E%3C/svg%3E")
-      center / 100% 100% no-repeat;
-  animation: aurora-flow 28s ease-in-out infinite alternate;
+  top: 38%;
+  right: 8%;
+  width: 70%;
+  max-width: 420px;
+  aspect-ratio: 1 / 4;
+  background: url('@/assets/backgrounds/receipt.svg') top / 100% auto no-repeat;
+  transform: rotate(-4deg);
 }
 
 .aurora::after {
   inset: 0;
-  background:
-    radial-gradient(circle at 18% 32%, rgb(242 181 68 / 70%) 0 2px, transparent 3px),
-    radial-gradient(circle at 84% 14%, rgb(127 224 207 / 60%) 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 72% 58%, rgb(127 224 207 / 50%) 0 2px, transparent 3px),
-    radial-gradient(circle at 12% 70%, rgb(242 181 68 / 55%) 0 2.5px, transparent 4px),
-    radial-gradient(circle at 92% 82%, rgb(127 224 207 / 45%) 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 40% 88%, rgb(255 255 255 / 35%) 0 1.5px, transparent 2.5px),
-    radial-gradient(circle at 58% 22%, rgb(255 255 255 / 30%) 0 1px, transparent 2px);
-  filter: blur(0.6px);
-  animation: aurora-glow 7s ease-in-out infinite alternate;
-}
-
-@keyframes aurora-flow {
-  to {
-    transform: translateX(-8%) translateY(2%);
-  }
-}
-
-@keyframes aurora-glow {
-  from {
-    opacity: 0.45;
-  }
+  background: url('@/assets/backgrounds/grain.svg') 0 0 / 160px 160px repeat;
 }
 
 @keyframes caret-blink {
@@ -1153,8 +1129,6 @@ details[open] > .disclosure::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aurora::before,
-  .aurora::after,
   .caret::after {
     animation: none;
   }
