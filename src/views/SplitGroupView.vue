@@ -14,6 +14,7 @@ import {
 import type { SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
+import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -51,6 +52,22 @@ const names = computed(
 const viewer = computed(() => group.value?.members.find(member => member.isViewer) ?? null)
 const ownerMemberId = computed(() => group.value?.members.find(member => member.isOwner)?.id ?? '')
 const hasUnclaimed = computed(() => Number(group.value?.unclaimedTotal ?? '0') > 0)
+
+const reminderNote = ref('')
+// "You" in the member list is the viewer; reminders speak in the first person for them.
+function who(memberId: string) {
+  return memberId === viewer.value?.id ? 'I' : names.value.get(memberId) ?? 'Someone'
+}
+
+async function remind(kind: 'pay' | 'collect', transfer: SplitGroupResponse['transfers'][number]) {
+  if (!group.value) return
+  const amount = money(transfer.amount)
+  const creditor = who(transfer.toMemberId)
+  const text = kind === 'pay'
+    ? payReminder(names.value.get(transfer.fromMemberId) ?? 'there', creditor === 'I' ? 'me' : creditor, amount, group.value.name)
+    : collectReminder(names.value.get(transfer.toMemberId) ?? 'there', who(transfer.fromMemberId), amount, group.value.name)
+  reminderNote.value = (await shareMessage(text, shareUrl.value)) === 'copied' ? 'Reminder copied. Paste it into a chat.' : ''
+}
 
 function count(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`
@@ -181,9 +198,26 @@ function toggleOpen() {
                 <b>{{ names.get(transfer.fromMemberId) }}</b> pays <b>{{ names.get(transfer.toMemberId) }}</b>
               </span>
               <b class="num">{{ money(transfer.amount) }}</b>
+              <span class="group-remind">
+                <button
+                  v-if="transfer.fromMemberId !== viewer?.id"
+                  type="button"
+                  @click="remind('pay', transfer)"
+                >
+                  Remind {{ names.get(transfer.fromMemberId) }} to pay
+                </button>
+                <button
+                  v-if="transfer.toMemberId !== viewer?.id"
+                  type="button"
+                  @click="remind('collect', transfer)"
+                >
+                  Remind {{ names.get(transfer.toMemberId) }} to collect
+                </button>
+              </span>
             </li>
           </ul>
           <p v-else>Everyone is even so far.</p>
+          <p v-if="reminderNote" role="status" class="group-note">{{ reminderNote }}</p>
           <p v-if="hasUnclaimed" class="group-warning">
             {{ money(group.unclaimedTotal) }} isn't claimed by anyone yet, so it isn't counted.
           </p>
@@ -312,6 +346,27 @@ main {
   justify-content: space-between;
   gap: 12px;
   min-width: 0;
+}
+.group-remind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  width: 100%;
+}
+.group-remind button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.group-note {
+  color: var(--muted);
+  font-size: 13px;
 }
 .group-add,
 .group-pick {

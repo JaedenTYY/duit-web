@@ -10,6 +10,7 @@ defineProps<{
 
 const emit = defineEmits<{
   (event: 'toggle-paid', participantId: string, isPaid: boolean): void
+  (event: 'remind', participantId: string): void
 }>()
 </script>
 
@@ -58,6 +59,12 @@ const emit = defineEmits<{
         @click="emit('toggle-paid', participant.id, !participant.isPaid)"
       >
         {{ participant.isPaid ? 'Mark unpaid' : 'Mark paid' }}
+      </button><button
+        v-if="!participant.isPaid && Number(participant.totalOwed) > 0"
+        type="button"
+        @click="emit('remind', participant.id)"
+      >
+        Remind
       </button>
     </div>
   </article>
@@ -139,7 +146,9 @@ const emit = defineEmits<{
   font-variant-numeric: tabular-nums;
 }
 .participant-end button {
-  min-height: 44px;
+  display: block;
+  margin-left: auto;
+  min-height: 36px;
   padding: 0;
   border: 0;
   background: transparent;

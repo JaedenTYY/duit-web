@@ -6,6 +6,7 @@ import { useBillStore } from '@/stores/bill'
 import { useAuthStore } from '@/stores/auth'
 import { observeOwnerBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
+import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import EmptyState from '@/components/bill/EmptyState.vue'
@@ -93,6 +94,15 @@ onMounted(() => {
 onUnmounted(() => {
   if (refreshTimer) window.clearInterval(refreshTimer)
 })
+
+const reminderNote = ref('')
+async function remind(participantId: string) {
+  const current = currentBill.value
+  const participant = current?.participants.find((p) => p.id === participantId)
+  if (!current || !participant || !shareUrl.value) return
+  const text = payReminder(participant.displayName, 'me', formatCurrency(participant.totalOwed, current.currency), current.merchantName ?? 'our bill')
+  reminderNote.value = (await shareMessage(text, shareUrl.value)) === 'copied' ? 'Reminder copied. Paste it into a chat.' : ''
+}
 
 async function togglePaid(participantId: string, nextPaid: boolean) {
   if (!currentBill.value || isClosed.value) return
@@ -195,8 +205,10 @@ async function applyPaymentProfile() {
                 :currency="currentBill.currency"
                 :saving="saving || isClosed"
                 @toggle-paid="togglePaid"
+                @remind="remind"
               />
             </div>
+            <p v-if="reminderNote" role="status" class="owner-note">{{ reminderNote }}</p>
           </section>
           <section class="owner-section owner-items">
             <h2 class="section-title">Receipt Items</h2>
@@ -336,6 +348,10 @@ async function applyPaymentProfile() {
 }
 .owner-summary .owner-adjusted {
   margin: 12px 0 0;
+}
+.owner-note {
+  color: var(--muted);
+  font-size: 13px;
 }
 .owner-section {
   margin-top: var(--space-6);
