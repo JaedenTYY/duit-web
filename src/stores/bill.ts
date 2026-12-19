@@ -365,7 +365,8 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
-  async function selectGuestItems(shareToken: string, itemIds: string[]): Promise<void> {
+  // quantities: units per item ("2" of 3); an item left out is shared equally.
+  async function selectGuestItems(shareToken: string, itemIds: string[], quantities: Record<string, string> = {}): Promise<void> {
     const generation = guestBillFetchGeneration
     if (!isCurrentGuestBillRequest(shareToken, generation)) return
     if (!participantToken.value) {
@@ -382,6 +383,7 @@ export const useBillStore = defineStore('bill', () => {
       const response = await selectGuestItemsContract(shareToken, {
         participantToken: requestParticipantToken,
         itemIds,
+        quantities,
         expectedAllocationVersion
       })
       if (!isCurrentGuestBillRequest(shareToken, generation) || participantToken.value !== requestParticipantToken) return
@@ -513,6 +515,9 @@ export const useBillStore = defineStore('bill', () => {
     const failure = extractApiFailure(requestError)
     if (failure.code === 'ERR_BILL_STALE_409') {
       await fetchGuestBill(shareToken).catch(() => undefined)
+    } else if (failure.code === 'ERR_BILL_ITEM_TAKEN_409') {
+      // Only the item list, so "2 of 3 taken" updates while the guest keeps their picks and sees why.
+      await refreshGuestBillSnapshot(shareToken).catch(() => undefined)
     }
   }
 
@@ -520,6 +525,9 @@ export const useBillStore = defineStore('bill', () => {
     const failure = extractApiFailure(requestError)
     if (failure.code === 'ERR_BILL_STALE_409') {
       return 'This bill changed before your update was saved. Review the latest split, then try again.'
+    }
+    if (failure.code === 'ERR_BILL_ITEM_TAKEN_409') {
+      return 'Someone already claimed some of that. The list now shows what is left, so pick a smaller number.'
     }
     if (failure.code === 'ERR_BILL_PAID_ALLOCATION_CONFLICT_409') {
       return 'This split includes a participant already marked paid. Mark them unpaid before changing allocations.'

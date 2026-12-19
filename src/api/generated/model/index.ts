@@ -152,6 +152,7 @@ export * from './saveFinancialHabitsRequestSplitFrequency.ts';
 export * from './saveFinancialHabitsRequestTopSpendArea.ts';
 export * from './searchParams.ts';
 export * from './selectBillItemsRequest.ts';
+export * from './selectBillItemsRequestQuantities.ts';
 export * from './serverSentEventString.ts';
 export * from './setGroupBillPayerRequest.ts';
 export * from './spendingTrend.ts';

@@ -5,6 +5,7 @@
  * Backend API for Duit, an AI-powered personal finance and receipt-based bill splitting app.
  * OpenAPI spec version: 0.1.0
  */
+import type { SelectBillItemsRequestQuantities } from './selectBillItemsRequestQuantities.ts';
 
 export interface SelectBillItemsRequest {
   expectedAllocationVersion: number;
@@ -16,4 +17,6 @@ export interface SelectBillItemsRequest {
      * @maxLength 128
      */
   participantToken: string;
+  /** Optional units per selected item, as decimal strings. An item left out is shared equally with the other sharers. */
+  quantities: SelectBillItemsRequestQuantities;
 }
