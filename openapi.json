@@ -1908,6 +1908,9 @@
           "currency" : {
             "type" : "string"
           },
+          "paidOut" : {
+            "type" : "string"
+          },
           "totalSpend" : {
             "type" : "string"
           },
@@ -1916,7 +1919,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "byCategory", "currency", "totalSpend", "transactionCount" ],
+        "required" : [ "byCategory", "currency", "paidOut", "totalSpend", "transactionCount" ],
         "type" : "object"
       },
       "PaymentQrProfileResponse" : {

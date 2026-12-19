@@ -286,6 +286,7 @@ describe('transaction mutation integrity', () => {
     vi.mocked(getMonthlySummary).mockResolvedValue({
       data: {
         totalSpend: '12.3400',
+        paidOut: '12.3400',
         currency: 'MYR',
         transactionCount: 1,
         byCategory: [],
@@ -315,6 +316,7 @@ describe('transaction mutation integrity', () => {
     const oldSummary = createDeferred<{
       data: {
         totalSpend: string
+        paidOut: string
         currency: 'MYR'
         transactionCount: number
         byCategory: never[]
@@ -326,6 +328,7 @@ describe('transaction mutation integrity', () => {
       .mockResolvedValueOnce({
         data: {
           totalSpend: '22.0000',
+          paidOut: '22.0000',
           currency: 'MYR',
           transactionCount: 2,
           byCategory: [],
@@ -339,6 +342,7 @@ describe('transaction mutation integrity', () => {
     oldSummary.resolve({
       data: {
         totalSpend: '11.0000',
+        paidOut: '11.0000',
         currency: 'MYR',
         transactionCount: 1,
         byCategory: [],
@@ -349,6 +353,7 @@ describe('transaction mutation integrity', () => {
 
     expect(store.monthlySummary).toMatchObject({
       totalSpend: '22.0000',
+      paidOut: '22.0000',
       transactionCount: 2,
     })
     expect(store.monthlySummaryStatus).toBe('loaded')

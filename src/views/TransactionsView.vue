@@ -174,7 +174,9 @@ async function handleReceiptClose() {
       <strong class="num">{{ monthTotal.whole }}<small>{{ monthTotal.cents }}</small></strong>
       <p v-if="store.monthlySummary">
         {{ store.monthlySummary.transactionCount }}
-        {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
+        {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}<template
+          v-if="Number(store.monthlySummary.paidOut) > Number(store.monthlySummary.totalSpend)"
+        > · your share of shared bills</template>
       </p>
     </section>
 

@@ -47,6 +47,13 @@ const spentDisplay = computed(() => {
     : null
 })
 
+// Friends' shares of bills you paid: money that left your account but isn't your spending.
+const forFriends = computed(() => {
+  const summary = transactions.monthlySummary
+  const amount = summary ? Number(summary.paidOut) - Number(summary.totalSpend) : 0
+  return amount > 0.005 ? formatCurrency(amount.toFixed(4), summary!.currency) : null
+})
+
 const recent = computed(() => transactions.transactions.slice(0, 5))
 // First-steps checklist: opening a task ticks it, and once every task is ticked the card is gone for good.
 // shortcut: ticks live in this browser only, move them to the preferences API if they must follow the user across devices.
@@ -264,6 +271,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             <p class="home-caption">
               {{ transactions.monthlySummary?.transactionCount }} transactions
               recorded this month
+            </p>
+            <p v-if="forFriends" class="home-caption home-friends">
+              Your share only. You also paid {{ forFriends }} for friends.
             </p>
             <SpendingBreakdown
               :categories="transactions.monthlySummary?.byCategory || []"

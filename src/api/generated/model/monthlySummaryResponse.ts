@@ -10,6 +10,7 @@ import type { CategorySummary } from './categorySummary.ts';
 export interface MonthlySummaryResponse {
   byCategory: CategorySummary[];
   currency: string;
+  paidOut: string;
   totalSpend: string;
   transactionCount: number;
 }

@@ -39,6 +39,7 @@ describe('resetUserScopedFrontendState', () => {
     transactionStore.categories = [{ id: 'cat-user-a', name: 'Dining' }]
     transactionStore.monthlySummary = {
       totalSpend: '99.0000',
+      paidOut: '99.0000',
       currency: 'MYR',
       transactionCount: 1,
       byCategory: [],
