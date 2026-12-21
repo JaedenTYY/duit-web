@@ -35,6 +35,7 @@ import type {
   ApiResponseBillParticipantResponse,
   ApiResponseBillResponse,
   ApiResponseListBillParticipantResponse,
+  ApiResponseListBillSummaryResponse,
   BillPaymentQrProfileRequest,
   MarkPaidRequest,
   ReceiptImageUploadRequest,
@@ -43,6 +44,76 @@ import type {
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
+
+
+
+
+/**
+ * @summary List your split bills outside groups, newest first (at most 50)
+ */
+export const listBills = (
+
+ signal?: AbortSignal
+) => {
+
+
+      return orvalMutator<ApiResponseListBillSummaryResponse>(
+      {url: `/bills`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getListBillsQueryKey = () => {
+    return [
+    'bills'
+    ] as const;
+    }
+
+
+export const getListBillsQueryOptions = <TData = Awaited<ReturnType<typeof listBills>>, TError = ApiError>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBills>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getListBillsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBills>>> = ({ signal }) => listBills(signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBills>>, TError, TData>
+}
+
+export type ListBillsQueryResult = NonNullable<Awaited<ReturnType<typeof listBills>>>
+export type ListBillsQueryError = ApiError
+
+
+/**
+ * @summary List your split bills outside groups, newest first (at most 50)
+ */
+
+export function useListBills<TData = Awaited<ReturnType<typeof listBills>>, TError = ApiError>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBills>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBillsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
 
 
 

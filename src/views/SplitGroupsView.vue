@@ -1,18 +1,22 @@
 <script lang="ts">
-import type { SplitGroupSummaryResponse } from '@/api/generated/model'
+import type { BillSummaryResponse, SplitGroupSummaryResponse } from '@/api/generated/model'
 import { captureUserScopeEpoch, isCurrentUserScope, registerUserScopedCacheResetter } from '@/stores/resetUserScopedState'
 
 // The last list loaded, so coming back to Friends shows the groups at once instead of flashing
 // "No groups yet" while the page fades in. The server list still replaces it on every visit.
 let lastGroups: SplitGroupSummaryResponse[] | null = null
+let lastBills: BillSummaryResponse[] = []
 registerUserScopedCacheResetter(() => {
   lastGroups = null
+  lastBills = []
 })
 </script>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { listSplitGroups } from '@/api/generated/split-group-controller/split-group-controller'
+import { listBills } from '@/api/generated/bill-controller/bill-controller'
+import { formatCurrency } from '@/utils/currency'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -21,6 +25,7 @@ import PaymentQrFrame from '@/components/bill/PaymentQrFrame.vue'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 
 const groups = ref<SplitGroupSummaryResponse[]>(lastGroups ?? [])
+const bills = ref<BillSummaryResponse[]>(lastBills)
 const loaded = ref(lastGroups !== null)
 const error = ref<string | null>(null)
 const showQr = ref(false)
@@ -48,8 +53,26 @@ async function invite() {
   }
 }
 
+function splitDate(value: string) {
+  return new Date(value).toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })
+}
+
+function whoPaid(bill: BillSummaryResponse) {
+  if (!bill.participantCount) return 'No one has joined yet'
+  const people = `${bill.participantCount} ${bill.participantCount === 1 ? 'person' : 'people'}`
+  return bill.paidCount === bill.participantCount ? `${people} · all paid` : `${people} · ${bill.paidCount} paid`
+}
+
 onMounted(async () => {
   const epoch = captureUserScopeEpoch()
+  // Splits load on their own, so a failure there never hides the groups.
+  void listBills()
+    .then(({ data }) => {
+      if (isCurrentUserScope(epoch)) bills.value = lastBills = data
+    })
+    .catch((failure: unknown) => {
+      if (isCurrentUserScope(epoch)) error.value = apiFailureMessage(extractApiFailure(failure), 'Could not load your splits')
+    })
   try {
     const data = (await listSplitGroups()).data
     if (!isCurrentUserScope(epoch)) return
@@ -104,6 +127,22 @@ onMounted(async () => {
             <AppIcon name="plus" /> Create a group
           </RouterLink>
         </div>
+
+        <template v-if="bills.length">
+          <h2 id="friends-splits-title" class="group-label friends-splits-label">Recent Splits</h2>
+          <ul class="friends-card group-list" aria-labelledby="friends-splits-title">
+            <li v-for="bill in bills" :key="bill.id">
+              <RouterLink :to="{ name: 'owner-bill-split', params: { id: bill.id } }" class="group-list-item">
+                <span class="friends-icon"><AppIcon name="receipt" /></span>
+                <span class="group-list-text">
+                  <b>{{ bill.merchantName || 'Receipt' }}</b>
+                  <span>{{ splitDate(bill.createdAt) }} · {{ whoPaid(bill) }}</span>
+                </span>
+                <b class="split-total num">{{ formatCurrency(bill.totalAmount, bill.currency) }}</b>
+              </RouterLink>
+            </li>
+          </ul>
+        </template>
       </section>
 
       <div class="friends-side">
@@ -199,6 +238,13 @@ onMounted(async () => {
 .group-list-text span {
   color: var(--muted);
   font-size: 13px;
+}
+.friends-splits-label {
+  margin-top: 24px;
+}
+.split-total {
+  flex: none;
+  font-size: 15px;
 }
 .group-status {
   flex: none;
