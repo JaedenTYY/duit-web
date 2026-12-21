@@ -11,7 +11,13 @@ const mocks = vi.hoisted(() => ({
   gmailInitialise: vi.fn(),
   gmailDisconnect: vi.fn(),
   cooldownStart: vi.fn(),
+  startDriveExport: vi.fn(),
+  routerReplace: vi.fn(),
+  route: { query: {} as Record<string, string> },
 }))
+
+vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ replace: mocks.routerReplace }) }))
+vi.mock('@/api/generated/drive-export-controller/drive-export-controller', () => ({ startDriveExport: mocks.startDriveExport }))
 
 vi.mock('@/lib/privacyTransport', () => ({
   ACCOUNT_DELETION_PHRASE: 'DELETE MY ACCOUNT',
@@ -47,6 +53,7 @@ describe('PrivacySettingsView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.auth.user = { id: 'owner' }
+    mocks.route.query = {}
     mocks.downloadPersonalData.mockResolvedValue('duit-personal-data.zip')
     mocks.deleteAccount.mockResolvedValue(undefined)
     mocks.gmailDisconnect.mockResolvedValue(true)
@@ -145,5 +152,37 @@ describe('PrivacySettingsView', () => {
     expect(mocks.cooldownStart).toHaveBeenCalledWith(30)
     expect(wrapper.text()).toContain('f64651f2-c852-4dd7-869a-c20a5a434534')
     expect(wrapper.text()).toContain('Too many requests.')
+  })
+
+  it('sends the user to Google to save a Drive export', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    mocks.startDriveExport.mockResolvedValue({ data: { authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' } })
+    const wrapper = mount(PrivacySettingsView)
+
+    await wrapper.get('[data-testid="privacy-drive-export"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.startDriveExport).toHaveBeenCalledOnce()
+    expect(assign).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?x=1')
+    vi.unstubAllGlobals()
+  })
+
+  it('links the saved Sheet and clears the result from the address bar', async () => {
+    mocks.route.query = { drive: 'saved', file: '1AbC_def-456' }
+    const wrapper = mount(PrivacySettingsView)
+    await flushPromises()
+
+    expect(wrapper.get('a[href="https://docs.google.com/spreadsheets/d/1AbC_def-456"]').text()).toBe('Open it')
+    expect(mocks.routerReplace).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('never builds a link from a file id that is not a Drive id', async () => {
+    mocks.route.query = { drive: 'saved', file: '//evil.example/x' }
+    const wrapper = mount(PrivacySettingsView)
+    await flushPromises()
+
+    expect(wrapper.find('a[href*="docs.google.com"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain("Your Sheet wasn't saved")
   })
 })

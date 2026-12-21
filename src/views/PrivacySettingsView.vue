@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { startDriveExport } from '@/api/generated/drive-export-controller/drive-export-controller'
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
@@ -28,6 +30,18 @@ const exportFailure = ref<VisibleFailure | null>(null)
 const exportStatus = ref('')
 const exportCooldown = useRetryAfterCooldown()
 
+const route = useRoute()
+const router = useRouter()
+// Google redirects back here after the Sheet is made; a Drive file id is only letters, digits, - and _.
+const driveFileId = typeof route.query.file === 'string' && /^[\w-]{10,200}$/.test(route.query.file)
+  ? route.query.file
+  : null
+const driveResult = ref<'saved' | 'failed' | null>(
+  route.query.drive === 'saved' && driveFileId ? 'saved' : route.query.drive ? 'failed' : null
+)
+const drivePending = ref(false)
+const driveFailure = ref<VisibleFailure | null>(null)
+
 const gmailMode = ref<'retain' | 'delete'>('retain')
 const gmailDeletionConfirmed = ref(false)
 const gmailFailure = ref<VisibleFailure | null>(null)
@@ -54,7 +68,26 @@ const gmailDisconnectReady = computed(() =>
 
 onMounted(() => {
   void gmailStore.initialise()
+  if (route.query.drive) void router.replace({ query: {} })
 })
+
+async function handleDriveExport(): Promise<void> {
+  if (drivePending.value) return
+  drivePending.value = true
+  driveFailure.value = null
+  driveResult.value = null
+  try {
+    const response = await startDriveExport()
+    window.location.assign(response.data.authorizationUrl)
+  } catch (error: unknown) {
+    const failure = extractApiFailure(error)
+    driveFailure.value = {
+      message: apiFailureMessage(failure, 'Google Drive could not be opened.'),
+      requestId: failure.requestId,
+    }
+    drivePending.value = false
+  }
+}
 
 async function handleExport(): Promise<void> {
   if (exportPending.value || exportCooldown.active.value || !exportPassword.value) return
@@ -166,6 +199,36 @@ async function handleAccountDeletion(): Promise<void> {
         </button>
       </form>
       <p class="privacy-live" aria-live="polite">{{ exportCooldown.accessibleMessage.value }}</p>
+    </section>
+
+    <section class="card">
+      <h2>Save to Google Drive</h2>
+      <p>
+        Duit puts your transactions in a new Google Sheet in your Drive. Duit can only see the files it makes,
+        and it keeps no access to your Drive afterwards.
+      </p>
+      <ApiErrorAlert
+        v-if="driveFailure"
+        :message="driveFailure.message"
+        :reference-id="driveFailure.requestId"
+      />
+      <ApiErrorAlert
+        v-if="driveResult === 'failed'"
+        message="Your Sheet wasn't saved. Try again, and choose Continue on each Google screen."
+      />
+      <p v-if="driveResult === 'saved'" class="privacy-ok" role="status">
+        Your Sheet is saved in Google Drive.
+        <a :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`" target="_blank" rel="noopener noreferrer">Open it</a>
+      </p>
+      <button
+        type="button"
+        data-testid="privacy-drive-export"
+        class="btn b1"
+        :disabled="drivePending"
+        @click="handleDriveExport"
+      >
+        {{ drivePending ? 'Opening Google…' : 'Save to Google Drive' }}
+      </button>
     </section>
 
     <section class="card">
