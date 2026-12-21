@@ -80,6 +80,8 @@ function reset() {
 </script>
 
 <template>
+  <!-- In <body>, outside the app's 90% zoom: iOS Safari mispositions fixed sheets inside a zoomed parent. -->
+  <Teleport to="body">
   <div class="filter-layer" @click.self="emit('close')">
     <form
       class="filter-sheet"
@@ -180,6 +182,7 @@ function reset() {
       </footer>
     </form>
   </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -199,7 +202,7 @@ function reset() {
   max-width: 560px;
   max-height: 92dvh;
   overflow: auto;
-  padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 20px 0;
   border-radius: 28px 28px 0 0;
   background: var(--paper);
 }
@@ -353,10 +356,17 @@ fieldset {
   }
 }
 .filter-foot {
+  position: sticky;
+  /* Above the Source wheel's band, which sits at z-index 1. */
+  z-index: 2;
+  bottom: 0;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;
-  padding-top: 8px;
+  margin: 0 -20px;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--rule);
+  background: var(--paper);
 }
 .filter-reset {
   height: 52px;

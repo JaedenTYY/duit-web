@@ -189,7 +189,7 @@ async function handleLogout() {
             </RouterLink>
             <RouterLink to="/gmail" class="row">
               <span class="av"><AppIcon name="mail" /></span>
-              <div class="rt"><b>Gmail eReceipts</b></div>
+              <div class="rt"><b>Gmail Receipts</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
           </div>

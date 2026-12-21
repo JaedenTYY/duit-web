@@ -98,6 +98,7 @@ async function submitSplit() {
     <PageHeader
       eyebrow="Friends"
       :title="groupId ? 'Add a Receipt to the Group' : 'Split a Bill'"
+      :back="groupId ? { name: 'split-group', params: { id: groupId } } : { name: 'split-groups' }"
     />
 
     <div class="split-start-grid">

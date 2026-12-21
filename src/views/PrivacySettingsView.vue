@@ -126,6 +126,7 @@ async function handleAccountDeletion(): Promise<void> {
     <PageHeader
       eyebrow="Profile"
       title="Your Data and Account"
+      :back="{ name: 'settings' }"
     />
 
     <section class="card">

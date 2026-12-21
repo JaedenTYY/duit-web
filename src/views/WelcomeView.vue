@@ -230,7 +230,7 @@ async function finish() {
               :aria-label="`Change answer: ${q.title}`"
               @click="goTo(i)"
             >
-              {{ answers[q.key] ? optionLabel(q.key, answers[q.key]!) : 'Not answered' }}
+              {{ answers[q.key] ? optionLabel(q.key, answers[q.key]!) : `${q.topic}: skipped` }}
             </button>
           </div>
 

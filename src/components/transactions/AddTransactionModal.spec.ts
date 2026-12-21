@@ -1,6 +1,9 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AddTransactionModal from './AddTransactionModal.vue'
+
+// The sheet teleports to <body>; render it in place so the wrapper can find its fields.
+config.global.stubs = { ...config.global.stubs, teleport: true }
 
 const { store, merchantActions, auth } = vi.hoisted(() => ({
   auth: { user: null as { preferredCurrency: string } | null },

@@ -273,7 +273,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               {{ spentDisplay.split(' ').slice(1).join(' ') }}
             </p>
             <p class="home-caption">
-              {{ transactions.monthlySummary?.transactionCount }} transactions
+              {{ transactions.monthlySummary?.transactionCount }}
+              {{ transactions.monthlySummary?.transactionCount === 1 ? 'expense' : 'expenses' }}
               recorded this month
             </p>
             <p v-if="forFriends" class="home-caption home-friends">
@@ -400,7 +401,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
           <LoadingSkeleton v-else-if="transactions.loading" :rows="2" />
           <div v-else-if="!transactions.error" class="home-empty-card">
-            <p class="home-caption">No transactions recorded yet.</p>
+            <p class="home-caption">No expenses recorded yet.</p>
             <RouterLink to="/transactions?add=1" class="home-link"
               >Add your first expense</RouterLink
             >

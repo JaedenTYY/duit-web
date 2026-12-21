@@ -230,6 +230,8 @@ function requestClose() {
 </script>
 
 <template>
+  <!-- In <body>, outside the app's 90% zoom: iOS Safari mispositions fixed sheets inside a zoomed parent. -->
+  <Teleport to="body">
   <div class="transaction-layer" @click.self="requestClose">
     <section
       ref="dialogRef"
@@ -382,6 +384,7 @@ function requestClose() {
       </form>
     </section>
   </div>
+  </Teleport>
 </template>
 <style scoped>
 .transaction-layer {
@@ -400,7 +403,7 @@ function requestClose() {
   max-width: 580px;
   max-height: 92dvh;
   overflow: auto;
-  padding: 8px 20px calc(20px + env(safe-area-inset-bottom));
+  padding: 8px 20px 20px;
   border-radius: 28px 28px 0 0;
 }
 .transaction-sheet-head {
@@ -446,6 +449,7 @@ function requestClose() {
 .transaction-fields input:not([type='checkbox']),
 .transaction-fields select {
   width: 100%;
+  min-width: 0;
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid #d2cec5;

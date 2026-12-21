@@ -16,6 +16,8 @@ export interface HabitOption<V extends string = string> {
 export interface HabitQuestion {
   key: HabitKey
   title: string
+  /** Names the question on the summary chip when it was skipped. */
+  topic: string
   subtitle: string
   options: HabitOption[]
 }
@@ -25,17 +27,19 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
   {
     key: 'paymentMethod',
     title: 'How do you usually pay?',
+    topic: 'Paying',
     subtitle: 'So Duit knows where your spending will come from.',
     options: [
       { value: 'CASH', label: 'Mostly cash', hint: 'Kopitiam, pasar, hawker stalls', icon: 'receipt' },
       { value: 'CARD', label: 'Debit or credit card', hint: 'Tap, online banking, card statements', icon: 'card' },
-      { value: 'EWALLET', label: 'E-wallets', hint: 'Touch ’n Go, GrabPay, ShopeePay', icon: 'mail' },
+      { value: 'EWALLET', label: 'E-wallets', hint: 'Touch ’n Go, GrabPay, ShopeePay', icon: 'wallet' },
       { value: 'MIXED', label: 'A bit of everything', hint: 'Whatever is closest to hand', icon: 'list' },
     ],
   },
   {
     key: 'incomeCycle',
     title: 'How does money come in?',
+    topic: 'Income',
     subtitle: 'Helps us frame your month around your real cash flow.',
     options: [
       { value: 'MONTHLY', label: 'Monthly salary', hint: 'Gaji once a month', icon: 'card' },
@@ -47,6 +51,7 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
   {
     key: 'topSpendArea',
     title: 'Where does most of it go?',
+    topic: 'Spending',
     subtitle: 'We’ll keep a closer eye on this in your weekly review.',
     options: [
       { value: 'FOOD', label: 'Food & drinks', hint: 'Makan, coffee, delivery', icon: 'receipt' },
@@ -59,6 +64,7 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
   {
     key: 'splitFrequency',
     title: 'How often do you split bills?',
+    topic: 'Splitting',
     subtitle: 'Group dinners, shared rides, house expenses.',
     options: [
       { value: 'RARELY', label: 'Rarely', hint: 'Mostly just me', icon: 'user' },
@@ -69,6 +75,7 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
   {
     key: 'primaryGoal',
     title: 'What do you want Duit to help with most?',
+    topic: 'Goal',
     subtitle: 'We’ll put this front and centre on your home screen.',
     options: [
       { value: 'TRACK', label: 'See where my money goes', hint: 'No more month-end surprises', icon: 'list' },
@@ -89,7 +96,7 @@ export interface HabitAction {
 const CAPTURE_ACTION: Record<NonNullable<FinancialHabitsResponse['paymentMethod']>, HabitAction> = {
   CASH: { title: 'Scan your next receipt', detail: 'Cash leaves no trail, so a quick photo keeps it on record.', to: '/inbox', icon: 'camera' },
   CARD: { title: 'Import a bank statement', detail: 'Upload a PDF statement to bring in a month of card spending at once.', to: '/statements', icon: 'card' },
-  EWALLET: { title: 'Connect Gmail eReceipts', detail: 'Pull e-wallet and online-order receipts in automatically.', to: '/gmail', icon: 'mail' },
+  EWALLET: { title: 'Connect Gmail Receipts', detail: 'Pull e-wallet and online-order receipts in automatically.', to: '/gmail', icon: 'mail' },
   MIXED: { title: 'Set up your imports', detail: 'Receipts, statements and Gmail all land in one place.', to: '/inbox', icon: 'receipt' },
 }
 
