@@ -139,6 +139,7 @@ async function applyPaymentProfile() {
       eyebrow="Bill Split"
       :title="currentBill?.merchantName || 'Receipt Split'"
       :description="currentBill ? formatExpiry(currentBill.expiresAt, new Date(now)) : undefined"
+      :back="{ name: 'split-groups' }"
     />
     <ErrorBanner :message="error" /><ErrorBanner
       :message="terminalMessage"
