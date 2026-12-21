@@ -51,7 +51,10 @@ function onWheelScroll() {
   wheelTop.value = wheel.value?.scrollTop ?? 0
   clearTimeout(settle)
   settle = setTimeout(() => {
-    const index = Math.round((wheel.value?.scrollTop ?? 0) / ROW)
+    const top = wheel.value?.scrollTop ?? 0
+    const index = Math.round(top / ROW)
+    // A smooth scroll can pause mid-way on a slow device; only a wheel resting on a row is a choice.
+    if (Math.abs(top - index * ROW) > 2) return
     const option = sources[Math.min(Math.max(index, 0), sources.length - 1)]
     if (option) draft.source = option.value
   }, 120)
