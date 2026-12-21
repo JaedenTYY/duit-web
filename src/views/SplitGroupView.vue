@@ -88,7 +88,11 @@ async function load() {
       group.value = (await getGuestSplitGroup(guestShareToken.value, headers)).data
     }
   } catch (failure) {
-    error.value = apiFailureMessage(extractApiFailure(failure), 'Could not load this group')
+    const details = extractApiFailure(failure)
+    // A mistyped link gives 400 (not an id) or 404; neither API message means anything to a person.
+    error.value = details.status === 400 || details.status === 404
+      ? "This group doesn't exist. Check the link."
+      : apiFailureMessage(details, 'Could not load this group')
   }
 }
 

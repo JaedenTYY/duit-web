@@ -16,6 +16,7 @@ function handleUploadSuccess() {
     <PageHeader
       eyebrow="Import"
       title="Import Spending"
+      :back="{ name: 'settings' }"
     />
     <section class="import-group">
       <button type="button" class="import-row" @click="showUpload = true">
@@ -33,7 +34,7 @@ function handleUploadSuccess() {
       ><RouterLink to="/gmail" class="import-row"
         ><span class="import-icon"><AppIcon name="mail" /></span
         ><span
-          ><strong>Gmail eReceipts</strong
+          ><strong>Gmail Receipts</strong
           ><small>Review receipt emails before adding them.</small></span
         ><b aria-hidden="true">›</b></RouterLink
       >

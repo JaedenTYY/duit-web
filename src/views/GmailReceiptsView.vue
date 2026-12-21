@@ -90,6 +90,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
     <PageHeader
       eyebrow="Import"
       title="Gmail Receipts"
+      :back="{ name: 'settings' }"
     />
 
     <ErrorBanner

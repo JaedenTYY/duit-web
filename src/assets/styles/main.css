@@ -138,6 +138,25 @@ code {
   .duit-app--with-nav :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']), textarea) {
     font-size: calc(16px / var(--app-zoom)) !important;
   }
+  /* Native dropdowns (Safari) zoom the page too; custom ones keep their 14px list. */
+  @supports not (appearance: base-select) {
+    select {
+      font-size: 16px !important;
+    }
+    .duit-app--with-nav select {
+      font-size: calc(16px / var(--app-zoom)) !important;
+    }
+  }
+}
+
+/* iOS draws its own date control, which ignores width: 100% and centres its text. */
+input[type='datetime-local'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+input[type='datetime-local']::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 button,

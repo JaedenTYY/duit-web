@@ -137,6 +137,7 @@ const importLabel = computed(() => {
     <PageHeader
       eyebrow="Import"
       title="Bank Statements"
+      :back="{ name: 'settings' }"
     />
 
     <ErrorBanner class="mb-6" :message="store.error" />

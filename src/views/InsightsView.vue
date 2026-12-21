@@ -204,7 +204,8 @@ watch(() => route.hash, focusAlerts)
                 }}
               </strong>
               <small style="color: #6e6a62; font-size: 12px">
-                {{ store.monthlySummary.transactionCount }} transactions
+                {{ store.monthlySummary.transactionCount }}
+                {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
                 recorded
               </small>
             </div>

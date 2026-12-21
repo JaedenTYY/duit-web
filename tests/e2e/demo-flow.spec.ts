@@ -208,7 +208,7 @@ test.describe('FYP Demo Flow Smoke Tests', () => {
     await expect(page).toHaveURL(/.*\/inbox/);
     await expect(page.locator('text=Scan receipt').first()).toBeVisible();
     await expect(page.getByRole('link', { name: /Import statement/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Gmail eReceipts/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Gmail Receipts/ })).toBeVisible();
 
     // 4. Gmail sync
     await page.goto('/gmail');

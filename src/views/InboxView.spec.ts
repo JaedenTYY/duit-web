@@ -18,7 +18,7 @@ describe('InboxView import hub', () => {
     })
 
     expect(wrapper.get('a[href="/statements"]').text()).toContain('Import statement')
-    expect(wrapper.get('a[href="/gmail"]').text()).toContain('Gmail eReceipts')
+    expect(wrapper.get('a[href="/gmail"]').text()).toContain('Gmail Receipts')
     expect(wrapper.text()).not.toContain('Tax')
     expect(wrapper.text()).not.toContain('Goal')
   })
