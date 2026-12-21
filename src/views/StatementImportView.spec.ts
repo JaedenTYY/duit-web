@@ -1,6 +1,15 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import StatementImportView from './StatementImportView.vue'
+
+// jsdom has no Blob.text(); every browser Duit supports does.
+Blob.prototype.text ??= function (this: Blob) {
+  return new Promise<string>(resolve => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsText(this)
+  })
+}
 
 const { statementStore, transactionStore } = vi.hoisted(() => ({
   statementStore: {
@@ -112,6 +121,40 @@ describe('StatementImportView', () => {
     expect(statementStore.uploadStatement).not.toHaveBeenCalled()
   })
 
+  it('stops a file renamed to .pdf before it is uploaded', async () => {
+    statementStore.upload = null
+    const wrapper = mount(StatementImportView, {
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
+    })
+
+    await triggerFile(
+      wrapper.get('input[type="file"]').element as HTMLInputElement,
+      new File(['Date,Description,Amount\n'], 'statement.pdf', { type: 'application/pdf' }),
+    )
+
+    expect(wrapper.get('[role="alert"]').text()).toContain("This file isn't a PDF")
+    expect(statementStore.uploadStatement).not.toHaveBeenCalled()
+  })
+
+  it('leaves out a purchase that was refunded in full on the same statement', async () => {
+    const rows = statementStore.upload!.rows as Array<Record<string, string>>
+    rows.push(
+      { ...rows[0], id: 'debit-2', merchantName: 'LAZADA MALAYSIA', amount: '45.9000', occurredAt: '2026-07-04T04:00:00Z' },
+      { ...rows[1], id: 'credit-2', merchantName: 'LAZADA', amount: '45.9000', occurredAt: '2026-07-09T04:00:00Z' },
+    )
+    const wrapper = mount(StatementImportView, {
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
+    })
+
+    const lazada = wrapper.get('input[aria-label="Import LAZADA MALAYSIA"]').element as HTMLInputElement
+    expect(lazada.checked).toBe(false)
+    expect(lazada.disabled).toBe(false)
+    // The table (wide screens) and the cards (phones) both say why.
+    expect(wrapper.findAll('.statement-note').filter(note => note.text().includes("so it's left out"))).toHaveLength(2)
+    await wrapper.findAll('button').find(button => button.text() === 'Import 1 expense')!.trigger('click')
+    expect(statementStore.confirmRows).toHaveBeenCalledWith([{ rowId: 'debit-1', categoryId: undefined }])
+  })
+
   it('accepts a PDF with empty browser MIME', async () => {
     statementStore.uploadStatement.mockResolvedValue(statementStore.upload)
     statementStore.upload = null
@@ -145,11 +188,15 @@ async function triggerFile(input: HTMLInputElement, file: File): Promise<void> {
     value: [file],
   })
   input.dispatchEvent(new Event('change'))
-  await Promise.resolve()
+  // The PDF signature check reads the file, which finishes a few timer ticks later.
+  for (let tick = 0; tick < 5; tick++) await new Promise(resolve => setTimeout(resolve, 0))
+  await flushPromises()
 }
 
 function fileWithEmptyMime(name: string, size: number): File {
-  const file = new File([new Uint8Array(size)], name, { type: '' })
+  const bytes = new Uint8Array(size)
+  bytes.set(new TextEncoder().encode('%PDF-'))
+  const file = new File([bytes], name, { type: '' })
   Object.defineProperty(file, 'type', {
     configurable: true,
     value: '',
