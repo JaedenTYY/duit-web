@@ -39,6 +39,15 @@ describe('refundedPurchases', () => {
     expect(refundedPurchases(rows).size).toBe(0)
   })
 
+  it.each([
+    ['DuitNow Transfer Ali', 'DuitNow Transfer Siti'],
+    ['DuitNow Transfer', 'DuitNow Transfer'],
+    ['The Coffee Bean', 'The Body Shop'],
+    ['Kedai Mamak Sri Murni', 'Kedai Runcit Ah Seng'],
+  ])('never takes money in from %s for a refund from %s', (paid, received) => {
+    expect(refundedPurchases([row('debit', paid, '50.0000', '03'), row('credit', received, '50.0000', '10')]).size).toBe(0)
+  })
+
   it('uses one refund for one purchase, the latest one before it', () => {
     const first = row('debit', 'KEDAI MAMAK SRI MURNI', '14.3000', '04')
     const second = row('debit', 'KEDAI MAMAK SRI MURNI', '14.3000', '05')

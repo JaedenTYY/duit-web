@@ -136,6 +136,20 @@ describe('StatementImportView', () => {
     expect(statementStore.uploadStatement).not.toHaveBeenCalled()
   })
 
+  it('says so when the browser cannot read the chosen file', async () => {
+    statementStore.upload = null
+    const wrapper = mount(StatementImportView, {
+      global: { stubs: { PageHeader: true, ErrorBanner: true } },
+    })
+    const file = new File(['%PDF-1.7'], 'statement.pdf', { type: 'application/pdf' })
+    vi.spyOn(file, 'slice').mockReturnValue({ text: () => Promise.reject(new Error('NotReadableError')) } as unknown as Blob)
+
+    await triggerFile(wrapper.get('input[type="file"]').element as HTMLInputElement, file)
+
+    expect(wrapper.get('[role="alert"]').text()).toContain("couldn't read this file")
+    expect(statementStore.uploadStatement).not.toHaveBeenCalled()
+  })
+
   it('leaves out a purchase that was refunded in full on the same statement', async () => {
     const rows = statementStore.upload!.rows as Array<Record<string, string>>
     rows.push(

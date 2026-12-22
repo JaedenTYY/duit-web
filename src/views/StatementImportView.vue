@@ -113,7 +113,9 @@ async function validateStatementPdf(file: File): Promise<string | null> {
     return 'Choose a PDF statement up to 10 MB.'
   }
   // A renamed file is caught here, before it uses one of the hourly statement uploads.
-  if (await file.slice(0, 5).text() !== '%PDF-') {
+  const start = await file.slice(0, 5).text().catch(() => null)
+  if (start === null) return "Duit couldn't read this file. Choose it again."
+  if (start !== '%PDF-') {
     return "This file isn't a PDF. Download the statement as a PDF from your online banking."
   }
   return null
@@ -222,7 +224,7 @@ const importLabel = computed(() => {
                   <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
                 </label>
                 <p v-if="refunds.has(row.id) && row.status === 'pending'" class="statement-note">
-                  Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}, so it's left out. Tick it to add it anyway.
+                  Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}<template v-if="!selectedIds.has(row.id)">, so it's left out. Tick it to add it anyway</template>.
                 </p>
               </td>
               <td>
@@ -281,7 +283,7 @@ const importLabel = computed(() => {
             <p v-if="row.direction === 'credit'" class="statement-note">Money in. Only spending can be added.</p>
             <template v-else>
               <p v-if="refunds.has(row.id) && row.status === 'pending'" class="statement-note">
-                Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}, so it's left out. Tick it to add it anyway.
+                Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}<template v-if="!selectedIds.has(row.id)">, so it's left out. Tick it to add it anyway</template>.
               </p>
               <label v-if="row.currency !== 'MYR' && row.status === 'pending'" class="field statement-rate">
                 Exchange rate that day (MYR for 1 {{ row.currency }})
