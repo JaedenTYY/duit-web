@@ -88,7 +88,6 @@ async function handleReceiptPhotos(): Promise<void> {
     if (receiptPhotosOn.value) {
       await disconnectDrive()
       receiptPhotosOn.value = false
-      drivePending.value = false
     } else {
       window.location.assign((await connectDrive()).data.authorizationUrl)
     }
@@ -98,6 +97,7 @@ async function handleReceiptPhotos(): Promise<void> {
       message: apiFailureMessage(failure, 'Google Drive could not be changed.'),
       requestId: failure.requestId,
     }
+  } finally {
     drivePending.value = false
   }
 }
