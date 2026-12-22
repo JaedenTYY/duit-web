@@ -9,6 +9,7 @@ import type { BillParticipantItemResponse } from './billParticipantItemResponse.
 
 export interface BillParticipantResponse {
   allocationVersion: number;
+  discountShare: string;
   displayName: string;
   id: string;
   isPaid: boolean;

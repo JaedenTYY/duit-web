@@ -8,6 +8,7 @@ import { observeOwnerBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
 import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
+import BillDiscount from '@/components/bill/BillDiscount.vue'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import EmptyState from '@/components/bill/EmptyState.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
@@ -171,6 +172,9 @@ async function applyPaymentProfile() {
                     currentBill.currency
                   )
                 }}</span
+              ><span v-if="currentBill.discountAmount !== '0.0000'"
+                >Discount
+                {{ formatCurrency(`-${currentBill.discountAmount}`, currentBill.currency) }}</span
               >
             </div>
             <p v-if="currentBill.unallocatedTotal !== '0.0000'" class="owner-unclaimed">
@@ -181,6 +185,15 @@ async function applyPaymentProfile() {
               {{ formatCurrency(currentBill.lineAdjustment, currentBill.currency) }} on items and
               {{ formatCurrency(currentBill.totalAdjustment, currentBill.currency) }} on the total.
             </p>
+            <BillDiscount
+              v-if="!isClosed"
+              class="owner-discount"
+              :currency="currentBill.currency"
+              :total="currentBill.totalAmount"
+              :discount="currentBill.discountAmount"
+              :disabled="saving"
+              @save="billStore.setDiscount(currentBill.id, $event)"
+            />
           </section>
           <section class="owner-section owner-people">
             <div class="owner-heading">
@@ -330,7 +343,7 @@ async function applyPaymentProfile() {
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.owner-summary div {
+.owner-summary > div {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 18px;
@@ -349,6 +362,9 @@ async function applyPaymentProfile() {
 }
 .owner-summary .owner-adjusted {
   margin: 12px 0 0;
+}
+.owner-discount {
+  margin-top: 8px;
 }
 .owner-note {
   color: var(--muted);

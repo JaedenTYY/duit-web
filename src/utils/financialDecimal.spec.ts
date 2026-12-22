@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDecimalStrings, roundDecimalForDisplay, validateAmountInput, validateFxRateInput } from './financialDecimal'
+import { addDecimalStrings, percentOf, roundDecimalForDisplay, validateAmountInput, validateFxRateInput } from './financialDecimal'
 import { formatCurrency } from './currency'
 
 describe('financial decimal helpers', () => {
@@ -23,6 +23,13 @@ describe('financial decimal helpers', () => {
   it('adds exact decimal strings without Number', () => {
     expect(addDecimalStrings(['0.1000', '0.2000'])).toBe('0.3000')
     expect(addDecimalStrings(['99999999.9999', '-0.0001'])).toBe('99999999.9998')
+  })
+
+  it('takes a percentage without floating point drift', () => {
+    expect(percentOf('116.0000', 25, 2)).toBe('29.00')
+    expect(percentOf('84.1000', 15, 2)).toBe('12.62') // 12.615 rounds half up
+    expect(percentOf('0.0500', 10, 2)).toBe('0.01')
+    expect(percentOf('150000.0000', 20, 0)).toBe('30000')
   })
 
   it('formats every supported currency without mutating the input', () => {

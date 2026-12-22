@@ -130,6 +130,7 @@ test('privacy export, Gmail disconnect, account deletion, and guest access lifec
         taxAmount: '0.0000',
         serviceCharge: '0.0000',
         totalAmount: '12.0000',
+        discountAmount: '0.0000',
         expiresAt: '2099-08-01T00:00:00Z',
         paymentQrProfile: null,
         items: [{

@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SplitGroupView from './SplitGroupView.vue'
 
-const { route, router, api, guestApi } = vi.hoisted(() => ({
+const { route, router, api, billApi, guestApi } = vi.hoisted(() => ({
   route: { params: {} as Record<string, string> },
   router: { push: vi.fn() },
   api: {
@@ -11,11 +11,13 @@ const { route, router, api, guestApi } = vi.hoisted(() => ({
     closeSplitGroup: vi.fn(),
     reopenSplitGroup: vi.fn(),
   },
+  billApi: { getBill: vi.fn(), setBillDiscount: vi.fn() },
   guestApi: { getGuestSplitGroup: vi.fn(), joinSplitGroup: vi.fn() },
 }))
 
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
 vi.mock('@/api/generated/split-group-controller/split-group-controller', () => api)
+vi.mock('@/api/generated/bill-controller/bill-controller', () => billApi)
 vi.mock('@/api/generated/guest-split-group-controller/guest-split-group-controller', () => guestApi)
 
 function group(viewerParticipantToken: string | null = 'participant-alex') {
@@ -36,6 +38,7 @@ function group(viewerParticipantToken: string | null = 'participant-alex') {
         merchantName: 'Hotel',
         status: 'active',
         totalAmount: '600.0000',
+        discountAmount: '0.0000',
         claimedTotal: '550.0000',
         paidByMemberId: 'jae',
         expiresAt: '2026-12-25T00:00:00Z',
@@ -101,6 +104,24 @@ describe('SplitGroupView', () => {
     )
     expect(localStorage.getItem('duit_group_member_group-share')).toBe('member-new')
     expect(wrapper.find('#group-member-name').exists()).toBe(false)
+  })
+
+  it('takes a discount off a receipt using its latest version', async () => {
+    route.params = { id: 'group-1' }
+    api.getSplitGroup.mockResolvedValue({ data: group() })
+    billApi.getBill.mockResolvedValue({ data: { allocationVersion: 9 } })
+    const wrapper = mount(SplitGroupView, { global: { stubs: { QRShareCard: true } } })
+    await flushPromises()
+
+    const discounted = group()
+    discounted.bills[0]!.totalAmount = '450.0000'
+    discounted.bills[0]!.discountAmount = '150.0000'
+    api.getSplitGroup.mockResolvedValue({ data: discounted })
+    wrapper.getComponent({ name: 'BillDiscount' }).vm.$emit('save', '150.00')
+    await flushPromises()
+
+    expect(billApi.setBillDiscount).toHaveBeenCalledWith('bill-1', { discountAmount: '150.00', expectedAllocationVersion: 9 })
+    expect(wrapper.text()).toContain('After RM 150.00 off')
   })
 
   it('lets the owner change who paid a receipt', async () => {

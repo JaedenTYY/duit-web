@@ -68,6 +68,7 @@ const totalBarValues = computed(() => ({
   subtotal: guestSummary.value?.subtotalShare ?? selectedSubtotal.value,
   tax: guestSummary.value?.taxShare ?? '0.00',
   service: guestSummary.value?.serviceChargeShare ?? '0.00',
+  discount: guestSummary.value?.discountShare ?? '0.0000',
   total: guestSummary.value?.totalOwed ?? selectedSubtotal.value,
 }))
 
@@ -160,7 +161,9 @@ async function saveSelection() {
                 currentGuestBill.currency
               )
             }}
-            total · {{ formatExpiry(currentGuestBill.expiresAt) }}
+            total<template v-if="currentGuestBill.discountAmount !== '0.0000'">
+              after {{ formatCurrency(currentGuestBill.discountAmount, currentGuestBill.currency) }} off</template>
+            · {{ formatExpiry(currentGuestBill.expiresAt) }}
           </p>
         </div>
       </header>
@@ -264,6 +267,7 @@ async function saveSelection() {
             :subtotal="totalBarValues.subtotal"
             :tax="totalBarValues.tax"
             :service="totalBarValues.service"
+            :discount="totalBarValues.discount"
             :total="totalBarValues.total"
             :disabled="saving || isTerminalBill || !participantToken"
             :loading="saving"

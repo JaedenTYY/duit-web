@@ -11,6 +11,7 @@ import type { GuestPaymentQrProfileResponse } from './guestPaymentQrProfileRespo
 export interface GuestBillSummaryResponse {
   allocationVersion: number;
   currency: string;
+  discountShare: string;
   displayName: string;
   isPaid: boolean;
   lineAdjustmentShare: string;

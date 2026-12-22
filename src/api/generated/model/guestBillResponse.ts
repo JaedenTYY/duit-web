@@ -11,6 +11,7 @@ import type { GuestPaymentQrProfileResponse } from './guestPaymentQrProfileRespo
 export interface GuestBillResponse {
   allocationVersion: number;
   currency: string;
+  discountAmount: string;
   expiresAt: string;
   items: BillItemResponse[];
   lineAdjustment: string;
@@ -21,6 +22,7 @@ export interface GuestBillResponse {
   subtotal: string;
   taxAmount: string;
   totalAdjustment: string;
+  /** What was paid, after discountAmount. */
   totalAmount: string;
   unallocatedServiceCharge: string;
   unallocatedSubtotal: string;

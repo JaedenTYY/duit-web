@@ -6,6 +6,7 @@ import {
   getParticipants as getParticipantsContract,
   markPaid as markPaidContract,
   renewGuestLink as renewGuestLinkContract,
+  setBillDiscount as setBillDiscountContract,
   setPaymentQrProfile as setPaymentQrProfileContract,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
@@ -225,6 +226,29 @@ export const useBillStore = defineStore('bill', () => {
       if (!isCurrentOwnerBill(scope, billId)) return
       error.value = billMutationError(requestError, 'Failed to update payment QR')
       throw requestError
+    } finally {
+      if (isCurrentOwnerBill(scope, billId)) saving.value = false
+    }
+  }
+
+  async function setDiscount(billId: string, discountAmount: string): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    const ownerGeneration = ownerBillFetchGeneration
+    const expectedAllocationVersion = bill.value?.allocationVersion
+    if (expectedAllocationVersion === undefined) {
+      throw new Error('Load the latest bill before changing its discount')
+    }
+    saving.value = true
+    error.value = null
+    try {
+      const response = await setBillDiscountContract(billId, { discountAmount, expectedAllocationVersion })
+      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
+      bill.value = response.data
+    } catch (requestError: unknown) {
+      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
+      await refetchOnStaleBill(billId, requestError)
+      if (!isCurrentOwnerBill(scope, billId)) return
+      error.value = billMutationError(requestError, 'Could not save the discount')
     } finally {
       if (isCurrentOwnerBill(scope, billId)) saving.value = false
     }
@@ -602,6 +626,7 @@ export const useBillStore = defineStore('bill', () => {
     renewGuestLink,
     markPaid,
     setBillPaymentProfile,
+    setDiscount,
     fetchPaymentProfiles,
     createPaymentProfile,
     updatePaymentProfile,

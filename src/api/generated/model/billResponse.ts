@@ -12,6 +12,7 @@ import type { PaymentQrProfileResponse } from './paymentQrProfileResponse.ts';
 export interface BillResponse {
   allocationVersion: number;
   currency: string;
+  discountAmount: string;
   expiresAt: string;
   id: string;
   items: BillItemResponse[];
@@ -27,6 +28,7 @@ export interface BillResponse {
   subtotal: string;
   taxAmount: string;
   totalAdjustment: string;
+  /** What was paid, after discountAmount. */
   totalAmount: string;
   unallocatedServiceCharge: string;
   unallocatedSubtotal: string;

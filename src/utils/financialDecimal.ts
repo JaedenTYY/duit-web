@@ -39,6 +39,12 @@ export function addDecimalStrings(values: string[], scale = 4): string {
   return `${negative ? '-' : ''}${integer}.${fraction}`
 }
 
+/** A whole percentage of an amount, rounded half up to `scale` places. */
+export function percentOf(value: string, percent: number, scale: number): string {
+  const digits = (decimalToScaledInteger(value, 4) * BigInt(percent)).toString().padStart(7, '0')
+  return roundDecimalForDisplay(`${digits.slice(0, -6)}.${digits.slice(-6)}`, scale)
+}
+
 export function roundDecimalForDisplay(value: string, scale: number): string {
   const normalized = value.trim()
   if (!displayDecimal.test(normalized)) throw new Error('Invalid decimal display value')
