@@ -34,7 +34,10 @@ import type {
   ApiResponseAuthResponse,
   ApiResponseCsrfBootstrapResponse,
   ApiResponseLogoutResponse,
+  ApiResponsePasswordResetResponse,
   LoginRequest,
+  PasswordResetLinkRequest,
+  PasswordResetRequest,
   RefreshHeaders,
   RegisterRequest
 } from '../model';
@@ -242,6 +245,136 @@ export const useLogout = <TError = ApiError,
         TContext
       > => {
       return useMutation(getLogoutMutationOptions(options), queryClient);
+    }
+    /**
+ * The link works once. Every existing session is signed out, and the user signs in again.
+ * @summary Set a new password with a reset link
+ */
+export const resetPassword = (
+    passwordResetRequest: MaybeRefOrGetter<PasswordResetRequest>,
+ signal?: AbortSignal
+) => {
+      passwordResetRequest = toValue(passwordResetRequest);
+
+      return orvalMutator<ApiResponsePasswordResetResponse>(
+      {url: `/auth/password-reset/confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordResetRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getResetPasswordMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,{data: PasswordResetRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,{data: PasswordResetRequest}, TContext> => {
+
+const mutationKey = ['resetPassword'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetPassword>>, {data: PasswordResetRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  resetPassword(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof resetPassword>>>
+    export type ResetPasswordMutationBody = PasswordResetRequest
+    export type ResetPasswordMutationError = ApiError
+
+    /**
+ * @summary Set a new password with a reset link
+ */
+export const useResetPassword = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetPassword>>, TError,{data: PasswordResetRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof resetPassword>>,
+        TError,
+        {data: PasswordResetRequest},
+        TContext
+      > => {
+      return useMutation(getResetPasswordMutationOptions(options), queryClient);
+    }
+    /**
+ * Gives the same answer whether or not the email has an account.
+ * @summary Email a password reset link
+ */
+export const requestPasswordReset = (
+    passwordResetLinkRequest: MaybeRefOrGetter<PasswordResetLinkRequest>,
+ signal?: AbortSignal
+) => {
+      passwordResetLinkRequest = toValue(passwordResetLinkRequest);
+
+      return orvalMutator<ApiResponsePasswordResetResponse>(
+      {url: `/auth/password-reset/request`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordResetLinkRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getRequestPasswordResetMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPasswordReset>>, TError,{data: PasswordResetLinkRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof requestPasswordReset>>, TError,{data: PasswordResetLinkRequest}, TContext> => {
+
+const mutationKey = ['requestPasswordReset'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestPasswordReset>>, {data: PasswordResetLinkRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestPasswordReset(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestPasswordResetMutationResult = NonNullable<Awaited<ReturnType<typeof requestPasswordReset>>>
+    export type RequestPasswordResetMutationBody = PasswordResetLinkRequest
+    export type RequestPasswordResetMutationError = ApiError
+
+    /**
+ * @summary Email a password reset link
+ */
+export const useRequestPasswordReset = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPasswordReset>>, TError,{data: PasswordResetLinkRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof requestPasswordReset>>,
+        TError,
+        {data: PasswordResetLinkRequest},
+        TContext
+      > => {
+      return useMutation(getRequestPasswordResetMutationOptions(options), queryClient);
     }
     /**
  * Requires the host-only refresh cookie, the CSRF header obtained from /auth/csrf, an approved Origin or Referer, and a canonical X-Refresh-Request-ID. A successful response rotates the refresh cookie and returns a new short-lived access token.

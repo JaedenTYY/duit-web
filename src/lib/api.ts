@@ -34,7 +34,8 @@ api.interceptors.request.use(
       return Promise.reject(new Error('Refusing credentialed request to an untrusted origin'))
     }
     config.withCredentials = true
-    if (config.url === '/auth/login' || config.url === '/auth/register' || config.url === '/financial-habits') {
+    if (config.url === '/auth/login' || config.url === '/auth/register' || config.url === '/financial-habits' ||
+        config.url?.startsWith('/auth/password-reset/')) {
       config.timeout ||= AUTH_REQUEST_TIMEOUT_MS
       config.adapter = ['fetch', 'xhr']
     }
