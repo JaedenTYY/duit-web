@@ -40,7 +40,8 @@ import type {
   MarkPaidRequest,
   ReceiptImageUploadRequest,
   ReviewedBillRequest,
-  ServerSentEventString
+  ServerSentEventString,
+  SetBillDiscountRequest
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -363,6 +364,73 @@ export function useGetBill<TData = Awaited<ReturnType<typeof getBill>>, TError =
 
 
 /**
+ * Everyone's share drops in proportion. A recorded expense linked to the bill follows the new total.
+ * @summary Take a discount off the whole bill, such as Grab Dine Out
+ */
+export const setBillDiscount = (
+    id: MaybeRefOrGetter<string>,
+    setBillDiscountRequest: MaybeRefOrGetter<SetBillDiscountRequest>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+setBillDiscountRequest = toValue(setBillDiscountRequest);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/${id}/discount`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: setBillDiscountRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getSetBillDiscountMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setBillDiscount>>, TError,{id: string;data: SetBillDiscountRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof setBillDiscount>>, TError,{id: string;data: SetBillDiscountRequest}, TContext> => {
+
+const mutationKey = ['setBillDiscount'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setBillDiscount>>, {id: string;data: SetBillDiscountRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setBillDiscount(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetBillDiscountMutationResult = NonNullable<Awaited<ReturnType<typeof setBillDiscount>>>
+    export type SetBillDiscountMutationBody = SetBillDiscountRequest
+    export type SetBillDiscountMutationError = ApiError
+
+    /**
+ * @summary Take a discount off the whole bill, such as Grab Dine Out
+ */
+export const useSetBillDiscount = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setBillDiscount>>, TError,{id: string;data: SetBillDiscountRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof setBillDiscount>>,
+        TError,
+        {id: string;data: SetBillDiscountRequest},
+        TContext
+      > => {
+      return useMutation(getSetBillDiscountMutationOptions(options), queryClient);
+    }
+    /**
  * @summary Subscribe to owner-only bill snapshot invalidation events
  */
 export const billEvents = (

@@ -11,6 +11,7 @@ export interface SplitGroupBillResponse {
   /** Value members have claimed so far. Only this part counts in settle-up. */
   claimedTotal: string;
   createdAt: string;
+  discountAmount: string;
   expiresAt: string;
   merchantName?: string;
   paidByMemberId?: string;

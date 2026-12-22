@@ -5,6 +5,7 @@ import { useBillStore } from './bill'
 import {
   getBill,
   markPaid,
+  setBillDiscount,
   setPaymentQrProfile,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
@@ -24,6 +25,7 @@ vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
   getBill: vi.fn(),
   getParticipants: vi.fn(),
   markPaid: vi.fn(),
+  setBillDiscount: vi.fn(),
   setPaymentQrProfile: vi.fn(),
 }))
 vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => ({
@@ -52,6 +54,7 @@ const guestSummary: GuestBillSummary = {
   totalOwed: '0.0000',
   lineAdjustmentShare: '0.0000',
   totalAdjustmentShare: '0.0000',
+  discountShare: '0.0000',
   allocationVersion: 7,
   unallocatedSubtotal: '10.0000',
   unallocatedTax: '0.0000',
@@ -74,6 +77,7 @@ const ownerBill: Bill = {
   allocationVersion: 4,
   lineAdjustment: '0.0000',
   totalAdjustment: '0.0000',
+  discountAmount: '0.0000',
   unallocatedSubtotal: '10.0000',
   unallocatedTax: '0.0000',
   unallocatedServiceCharge: '0.0000',
@@ -94,6 +98,7 @@ const guestBill: GuestBill = {
   allocationVersion: 7,
   lineAdjustment: '0.0000',
   totalAdjustment: '0.0000',
+  discountAmount: '0.0000',
   unallocatedSubtotal: '10.0000',
   unallocatedTax: '0.0000',
   unallocatedServiceCharge: '0.0000',
@@ -473,6 +478,26 @@ describe('bill split mutation integrity', () => {
     expect(store.bill?.id).toBe('bill-b')
     expect(store.bill?.merchantName).toBe('BILL_B')
     expect(store.error).toBeNull()
+    expect(store.saving).toBe(false)
+  })
+
+  it('saves a discount against the loaded version and explains a paid participant', async () => {
+    vi.mocked(getBill).mockResolvedValue({ data: asGeneratedBill(ownerBill), meta: meta() })
+    vi.mocked(setBillDiscount).mockResolvedValueOnce({
+      data: asGeneratedBill({ ...ownerBill, totalAmount: '7.5000', discountAmount: '2.5000' }),
+      meta: meta(),
+    })
+    const store = useBillStore()
+    await store.fetchBill('bill-id')
+
+    await store.setDiscount('bill-id', '2.50')
+    expect(setBillDiscount).toHaveBeenCalledWith('bill-id', { discountAmount: '2.50', expectedAllocationVersion: 4 })
+    expect(store.bill?.totalAmount).toBe('7.5000')
+
+    vi.mocked(setBillDiscount).mockRejectedValueOnce(apiError('ERR_BILL_PAID_ALLOCATION_CONFLICT_409', 409, 'Paid'))
+    await store.setDiscount('bill-id', '1.00')
+    expect(store.error).toContain('Mark them unpaid')
+    expect(store.bill?.totalAmount).toBe('7.5000')
     expect(store.saving).toBe(false)
   })
 })

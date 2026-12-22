@@ -6,6 +6,7 @@ defineProps<{
   subtotal: string
   tax: string
   service: string
+  discount: string
   total: string
   disabled?: boolean
   loading?: boolean
@@ -37,6 +38,10 @@ const emit = defineEmits<{
         <div>
           <dt>Service</dt>
           <dd>{{ formatCurrency(service, currency) }}</dd>
+        </div>
+        <div v-if="discount !== '0.0000'">
+          <dt>Discount</dt>
+          <dd>{{ formatCurrency(`-${discount}`, currency) }}</dd>
         </div>
       </dl>
     </details>

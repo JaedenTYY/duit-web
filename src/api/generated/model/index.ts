@@ -173,6 +173,7 @@ export * from './searchParams.ts';
 export * from './selectBillItemsRequest.ts';
 export * from './selectBillItemsRequestQuantities.ts';
 export * from './serverSentEventString.ts';
+export * from './setBillDiscountRequest.ts';
 export * from './setGroupBillPayerRequest.ts';
 export * from './spendingTrend.ts';
 export * from './spendingTrendDirection.ts';

@@ -7,6 +7,7 @@ import {
   reopenSplitGroup,
   setSplitGroupBillPayer,
 } from '@/api/generated/split-group-controller/split-group-controller'
+import { getBill, setBillDiscount } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestSplitGroup,
   joinSplitGroup,
@@ -15,6 +16,7 @@ import type { SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
 import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage'
+import BillDiscount from '@/components/bill/BillDiscount.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -142,6 +144,17 @@ function pickItems(bill: SplitGroupBillResponse) {
   void router.push({ name: 'guest-bill-split', params: { shareToken: bill.shareToken } })
 }
 
+function setDiscount(bill: SplitGroupBillResponse, discountAmount: string) {
+  const id = ownerGroupId.value
+  if (!id) return
+  void run(async () => {
+    // Friends picking items move the version on, and this page is not live, so read it now.
+    const { allocationVersion } = (await getBill(bill.billId)).data
+    await setBillDiscount(bill.billId, { discountAmount, expectedAllocationVersion: allocationVersion })
+    return getSplitGroup(id)
+  }, 'Could not save the discount')
+}
+
 function setPayer(bill: SplitGroupBillResponse, paidByMemberId: string) {
   const id = ownerGroupId.value
   if (!id || paidByMemberId === bill.paidByMemberId) return
@@ -252,6 +265,17 @@ function toggleOpen() {
                 <span v-else>Paid by {{ names.get(bill.paidByMemberId ?? '') }}</span>
                 <span>{{ money(bill.claimedTotal) }} claimed</span>
               </div>
+              <span v-if="bill.discountAmount !== '0.0000'" class="group-sub">
+                After {{ money(bill.discountAmount) }} off
+              </span>
+              <BillDiscount
+                v-if="isOwner && isOpen"
+                :currency="group.currency"
+                :total="bill.totalAmount"
+                :discount="bill.discountAmount"
+                :disabled="busy"
+                @save="setDiscount(bill, $event)"
+              />
               <button
                 v-if="bill.viewerParticipantToken && isOpen"
                 type="button"

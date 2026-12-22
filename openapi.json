@@ -869,6 +869,9 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "discountShare" : {
+            "type" : "string"
+          },
           "displayName" : {
             "type" : "string"
           },
@@ -923,7 +926,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "allocationVersion", "displayName", "id", "isPaid", "joinedAt", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "updatedAt" ],
+        "required" : [ "allocationVersion", "discountShare", "displayName", "id", "isPaid", "joinedAt", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "updatedAt" ],
         "type" : "object"
       },
       "BillPaymentQrProfileRequest" : {
@@ -947,6 +950,9 @@
             "type" : "integer"
           },
           "currency" : {
+            "type" : "string"
+          },
+          "discountAmount" : {
             "type" : "string"
           },
           "expiresAt" : {
@@ -1005,6 +1011,7 @@
             "type" : "string"
           },
           "totalAmount" : {
+            "description" : "What was paid, after discountAmount.",
             "type" : "string"
           },
           "unallocatedServiceCharge" : {
@@ -1020,7 +1027,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "allocationVersion", "currency", "expiresAt", "id", "items", "lineAdjustment", "participants", "serviceCharge", "shareToken", "status", "subtotal", "taxAmount", "totalAdjustment", "totalAmount", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
+        "required" : [ "allocationVersion", "currency", "discountAmount", "expiresAt", "id", "items", "lineAdjustment", "participants", "serviceCharge", "shareToken", "status", "subtotal", "taxAmount", "totalAdjustment", "totalAmount", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
         "type" : "object"
       },
       "BillSplitSettlementSummary" : {
@@ -1715,6 +1722,9 @@
           "currency" : {
             "type" : "string"
           },
+          "discountAmount" : {
+            "type" : "string"
+          },
           "expiresAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -1750,6 +1760,7 @@
             "type" : "string"
           },
           "totalAmount" : {
+            "description" : "What was paid, after discountAmount.",
             "type" : "string"
           },
           "unallocatedServiceCharge" : {
@@ -1765,7 +1776,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "allocationVersion", "currency", "expiresAt", "items", "lineAdjustment", "serviceCharge", "status", "subtotal", "taxAmount", "totalAdjustment", "totalAmount", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
+        "required" : [ "allocationVersion", "currency", "discountAmount", "expiresAt", "items", "lineAdjustment", "serviceCharge", "status", "subtotal", "taxAmount", "totalAdjustment", "totalAmount", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
         "type" : "object"
       },
       "GuestBillSummaryResponse" : {
@@ -1775,6 +1786,9 @@
             "type" : "integer"
           },
           "currency" : {
+            "type" : "string"
+          },
+          "discountShare" : {
             "type" : "string"
           },
           "displayName" : {
@@ -1834,7 +1848,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "allocationVersion", "currency", "displayName", "isPaid", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
+        "required" : [ "allocationVersion", "currency", "discountShare", "displayName", "isPaid", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
         "type" : "object"
       },
       "GuestPaymentQrProfileResponse" : {
@@ -2508,6 +2522,21 @@
         "type" : "object"
       },
       "ServerSentEventString" : { },
+      "SetBillDiscountRequest" : {
+        "properties" : {
+          "discountAmount" : {
+            "description" : "Taken off the whole bill after tax and service. Replaces any earlier discount; 0 removes it.",
+            "pattern" : "^[0-9]{1,8}([.][0-9]{1,4})?$",
+            "type" : "string"
+          },
+          "expectedAllocationVersion" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "discountAmount", "expectedAllocationVersion" ],
+        "type" : "object"
+      },
       "SetGroupBillPayerRequest" : {
         "properties" : {
           "paidByMemberId" : {
@@ -2571,6 +2600,9 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "discountAmount" : {
+            "type" : "string"
+          },
           "expiresAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -2596,7 +2628,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "billId", "claimedTotal", "createdAt", "expiresAt", "shareToken", "status", "totalAmount" ],
+        "required" : [ "billId", "claimedTotal", "createdAt", "discountAmount", "expiresAt", "shareToken", "status", "totalAmount" ],
         "type" : "object"
       },
       "SplitGroupMemberResponse" : {
@@ -5138,6 +5170,145 @@
             "description" : "Service Unavailable"
           }
         },
+        "tags" : [ "bill-controller" ]
+      }
+    },
+    "/bills/{id}/discount" : {
+      "patch" : {
+        "description" : "Everyone's share drops in proportion. A recorded expense linked to the bill follows the new total.",
+        "operationId" : "setBillDiscount",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetBillDiscountRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseBillResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Take a discount off the whole bill, such as Grab Dine Out",
         "tags" : [ "bill-controller" ]
       }
     },
