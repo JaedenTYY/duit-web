@@ -116,6 +116,8 @@ async function handleDriveExport(): Promise<void> {
       message: apiFailureMessage(failure, 'Google Drive could not be opened.'),
       requestId: failure.requestId,
     }
+  } finally {
+    // Google can open outside this page (the phone app, or Back), so the button must work again.
     drivePending.value = false
   }
 }
