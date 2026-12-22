@@ -10,6 +10,7 @@ import type { StatementRow } from '@/types'
 import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 import { formatCurrency } from '@/utils/currency'
 import { formatShortDate } from '@/utils/localDateTime'
+import { refundedPurchases } from '@/utils/statementRefunds'
 
 const store = useStatementStore()
 const transactionStore = useTransactionStore()
@@ -22,11 +23,14 @@ const MAX_STATEMENT_BYTES = 10 * 1024 * 1024
 
 onMounted(() => transactionStore.fetchCategories())
 
+const refunds = computed(() => refundedPurchases(store.upload?.rows ?? []))
+
 watch(
   () => store.upload,
   (upload) => {
+    // A purchase refunded in full on the same statement is left out, so it does not count as spending.
     selectedIds.value = new Set(
-      upload?.rows.filter(isImportableExpense).map((row) => row.id) ?? []
+      upload?.rows.filter(row => isImportableExpense(row) && !refunds.value.has(row.id)).map((row) => row.id) ?? []
     )
     for (const row of upload?.rows ?? []) {
       categoryOverrides[row.id] = row.suggestedCategoryId ?? ''
@@ -59,7 +63,7 @@ async function handleFile(event: Event) {
   const file = target.files?.[0]
   fileValidationError.value = ''
   if (!file) return
-  const validationError = validateStatementPdf(file)
+  const validationError = await validateStatementPdf(file)
   if (validationError) {
     fileValidationError.value = validationError
     target.value = ''
@@ -97,7 +101,7 @@ async function confirmImport() {
   }
 }
 
-function validateStatementPdf(file: File): string | null {
+async function validateStatementPdf(file: File): Promise<string | null> {
   const explicitType = file.type.trim().toLowerCase()
   const hasPdfExtension = file.name.toLowerCase().endsWith('.pdf')
   if (explicitType && explicitType !== 'application/pdf') {
@@ -108,6 +112,12 @@ function validateStatementPdf(file: File): string | null {
   }
   if (file.size > MAX_STATEMENT_BYTES) {
     return 'Choose a PDF statement up to 10 MB.'
+  }
+  // A renamed file is caught here, before it uses one of the hourly statement uploads.
+  const start = await file.slice(0, 5).text().catch(() => null)
+  if (start === null) return "Duit couldn't read this file. Choose it again."
+  if (start !== '%PDF-') {
+    return "This file isn't a PDF. Download the statement as a PDF from your online banking."
   }
   return null
 }
@@ -215,6 +225,9 @@ const importLabel = computed(() => {
                   Exchange rate that day (MYR for 1 {{ row.currency }})
                   <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
                 </label>
+                <p v-if="refunds.has(row.id) && row.status === 'pending'" class="statement-note">
+                  Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}<template v-if="!selectedIds.has(row.id)">, so it's left out. Tick it to add it anyway</template>.
+                </p>
               </td>
               <td>
                 <div v-if="row.direction === 'debit'" class="field">
@@ -271,6 +284,9 @@ const importLabel = computed(() => {
             <p class="statement-sub">{{ row.description }}</p>
             <p v-if="row.direction === 'credit'" class="statement-note">Money in. Only spending can be added.</p>
             <template v-else>
+              <p v-if="refunds.has(row.id) && row.status === 'pending'" class="statement-note">
+                Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}<template v-if="!selectedIds.has(row.id)">, so it's left out. Tick it to add it anyway</template>.
+              </p>
               <label v-if="row.currency !== 'MYR' && row.status === 'pending'" class="field statement-rate">
                 Exchange rate that day (MYR for 1 {{ row.currency }})
                 <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
