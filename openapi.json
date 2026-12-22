@@ -636,6 +636,21 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseListUsageResponse" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/UsageResponse"
+            },
+            "type" : "array"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseLogoutResponse" : {
         "properties" : {
           "data" : {
@@ -3015,6 +3030,33 @@
           }
         },
         "required" : [ "categoryId" ],
+        "type" : "object"
+      },
+      "UsageResponse" : {
+        "properties" : {
+          "dayLeft" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "dayLimit" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "dayResetsAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "feature" : {
+            "enum" : [ "receipt", "statement", "insight" ],
+            "type" : "string"
+          },
+          "nextAt" : {
+            "description" : "Set only while the hourly limit is used up: when the next one is allowed.",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "dayLeft", "dayLimit", "dayResetsAt", "feature" ],
         "type" : "object"
       },
       "UserResponse" : {
@@ -13814,6 +13856,126 @@
           }
         },
         "tags" : [ "transaction-controller" ]
+      }
+    },
+    "/usage" : {
+      "get" : {
+        "description" : "Reading this uses none of them.",
+        "operationId" : "getUsage",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListUsageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "How many AI and OCR uses the user has left",
+        "tags" : [ "usage-controller" ]
       }
     }
   },

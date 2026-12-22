@@ -4,6 +4,9 @@ import { useAuthStore } from '@/stores/auth'
 import { useLogoutMutation } from '@/composables/useAuthMutations'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 import { updatePreferences } from '@/api/generated/user-preferences-controller/user-preferences-controller'
+import { getUsage } from '@/api/generated/usage-controller/usage-controller'
+import type { UsageResponse } from '@/api/generated/model'
+import { clockTime, usageText } from '@/lib/usage'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { CURRENCY_CATALOGUE } from '@/utils/financialDecimal'
 import AppIcon from '@/components/shared/AppIcon.vue'
@@ -30,7 +33,17 @@ const reading = ref(false)
 const currencySaving = ref(false)
 const currencyError = ref<string | null>(null)
 
+const usage = ref<UsageResponse[]>([])
+const usageNames = { receipt: 'Receipt Scans', statement: 'Statement Imports', insight: 'Weekly Reviews' }
+
 onMounted(() => paymentQr.load())
+onMounted(async () => {
+  try {
+    usage.value = (await getUsage()).data
+  } catch {
+    // Only a hint, so the section stays hidden.
+  }
+})
 
 async function pickQr(event: Event) {
   const input = event.target as HTMLInputElement
@@ -195,6 +208,19 @@ async function handleLogout() {
           </div>
         </section>
 
+        <section v-if="usage.length" class="you-section" aria-labelledby="you-usage-title">
+          <h2 id="you-usage-title" class="group-label">AI &amp; Scan Allowance</h2>
+          <div class="grp">
+            <div v-for="item in usage" :key="item.feature" class="row">
+              <div class="rt">
+                <b>{{ usageNames[item.feature] }}</b>
+                <span>{{ usageText(item) }}</span>
+              </div>
+            </div>
+          </div>
+          <p class="you-usage-reset">Daily allowances reset at {{ clockTime(usage[0]!.dayResetsAt) }}.</p>
+        </section>
+
         <section class="you-section" aria-labelledby="you-account-title">
           <h2 id="you-account-title" class="group-label">Account</h2>
           <div class="grp">
@@ -213,6 +239,12 @@ async function handleLogout() {
 </template>
 
 <style scoped>
+.you-usage-reset {
+  margin: 8px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .you-person {
   display: flex;
   align-items: center;

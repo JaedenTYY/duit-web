@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: { template: '<a><slot /></a>' } }))
 vi.mock('@/lib/driveReceipts', () => ({ saveReceiptPhoto: mocks.saveReceiptPhoto }))
+vi.mock('@/api/generated/usage-controller/usage-controller', () => ({ getUsage: vi.fn().mockResolvedValue({ data: [] }) }))
 vi.mock('@/stores/receipt', () => ({ useReceiptStore: () => mocks.receipt }))
 vi.mock('@/stores/bill', () => ({ useBillStore: () => mocks.bill }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => mocks.transaction }))

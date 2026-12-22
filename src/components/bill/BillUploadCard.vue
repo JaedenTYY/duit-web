@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import UsageLeft from '@/components/shared/UsageLeft.vue'
 import {
   RECEIPT_IMAGE_ACCEPT,
   validateReceiptImageFile,
@@ -51,6 +52,7 @@ function submit() {
     <p>
       Take a photo or choose an image. You can review the result before sharing.
     </p>
+    <UsageLeft :key="String(uploading)" feature="receipt" />
     <label class="bill-drop"
       ><input
         type="file"
