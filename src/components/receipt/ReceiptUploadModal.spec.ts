@@ -5,6 +5,7 @@ import ReceiptUploadModal from './ReceiptUploadModal.vue'
 
 const mocks = vi.hoisted(() => ({
   saveReceiptPhoto: vi.fn(),
+  noteMissedPhoto: vi.fn(),
   push: vi.fn(),
   receipt: {
     uploading: false, confirming: false, error: null, extraction: { extractionId: 'extraction-1' },
@@ -18,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: { template: '<a><slot /></a>' } }))
-vi.mock('@/lib/driveReceipts', () => ({ saveReceiptPhoto: mocks.saveReceiptPhoto }))
+vi.mock('@/lib/driveReceipts', () => ({ saveReceiptPhoto: mocks.saveReceiptPhoto, noteMissedPhoto: mocks.noteMissedPhoto }))
 vi.mock('@/api/generated/usage-controller/usage-controller', () => ({ getUsage: vi.fn().mockResolvedValue({ data: [] }) }))
 vi.mock('@/stores/receipt', () => ({ useReceiptStore: () => mocks.receipt }))
 vi.mock('@/stores/bill', () => ({ useBillStore: () => mocks.bill }))
@@ -60,8 +61,11 @@ describe('ReceiptUploadModal and Google Drive', () => {
     vi.advanceTimersByTime(5000)
     expect(wrapper.emitted('close')).toBeUndefined()
 
-    await wrapper.findAll('button').find(button => button.text() === 'Try again')!.trigger('click')
+    const retry = wrapper.findAll('button').find(button => button.text() === 'Try again')!
+    // Two taps in a row must not put two copies in Drive.
+    await Promise.all([retry.trigger('click'), retry.trigger('click')])
     await flushPromises()
+    expect(mocks.saveReceiptPhoto).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('Photo saved to Duit/Receipts in Google Drive.')
     vi.advanceTimersByTime(1500)
     expect(wrapper.emitted('close')).toHaveLength(1)
@@ -69,7 +73,7 @@ describe('ReceiptUploadModal and Google Drive', () => {
 
   it('sends the photo for a bill split from the scan', async () => {
     mocks.bill.createFromReceipt.mockResolvedValue({ id: 'bill-1', sourceReceiptId: 'extraction-2' })
-    mocks.saveReceiptPhoto.mockResolvedValue('saved')
+    mocks.saveReceiptPhoto.mockResolvedValue('reconnect')
     const wrapper = mountModal()
     wrapper.getComponent(UploadStep).vm.$emit('file-selected', photo)
     await flushPromises()
@@ -79,5 +83,6 @@ describe('ReceiptUploadModal and Google Drive', () => {
 
     expect(mocks.saveReceiptPhoto).toHaveBeenCalledWith('extraction-2', photo)
     expect(mocks.push).toHaveBeenCalledWith({ name: 'owner-bill-split', params: { id: 'bill-1' } })
+    expect(mocks.noteMissedPhoto.mock.calls[0]![0]).toBe('reconnect')
   })
 })

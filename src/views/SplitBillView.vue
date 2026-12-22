@@ -10,7 +10,7 @@ import { getTransaction } from '@/api/generated/transaction-controller/transacti
 import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReviewedBillRequest, TransactionResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
-import { saveReceiptPhoto } from '@/lib/driveReceipts'
+import { noteMissedPhoto, saveReceiptPhoto } from '@/lib/driveReceipts'
 import { CURRENCY_CATALOGUE, isSupportedCurrency } from '@/utils/financialDecimal'
 import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { formatCurrency } from '@/utils/currency'
@@ -83,7 +83,7 @@ async function submitSplit() {
     const response = id
       ? await createFromTransaction(id)
       : await createFromReviewedReceipt(currentDraft!)
-    if (!id) void saveReceiptPhoto(currentDraft!.extractionId, scannedPhoto.value)
+    if (!id) void saveReceiptPhoto(currentDraft!.extractionId, scannedPhoto.value).then(noteMissedPhoto)
     if (groupId.value) {
       await addSplitGroupBill(groupId.value, { billId: response.data.id })
       void router.push({ name: 'split-group', params: { id: groupId.value } })
