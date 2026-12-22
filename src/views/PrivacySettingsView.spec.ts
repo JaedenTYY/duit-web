@@ -165,6 +165,8 @@ describe('PrivacySettingsView', () => {
 
     expect(mocks.startDriveExport).toHaveBeenCalledOnce()
     expect(assign).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?x=1')
+    // Google may open outside this page, so the button must not stay stuck.
+    expect(wrapper.get('[data-testid="privacy-drive-export"]').attributes('disabled')).toBeUndefined()
     vi.unstubAllGlobals()
   })
 
