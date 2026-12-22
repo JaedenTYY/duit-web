@@ -88,7 +88,6 @@ async function handleReceiptPhotos(): Promise<void> {
     if (receiptPhotosOn.value) {
       await disconnectDrive()
       receiptPhotosOn.value = false
-      drivePending.value = false
     } else {
       window.location.assign((await connectDrive()).data.authorizationUrl)
     }
@@ -98,6 +97,7 @@ async function handleReceiptPhotos(): Promise<void> {
       message: apiFailureMessage(failure, 'Google Drive could not be changed.'),
       requestId: failure.requestId,
     }
+  } finally {
     drivePending.value = false
   }
 }
@@ -116,6 +116,8 @@ async function handleDriveExport(): Promise<void> {
       message: apiFailureMessage(failure, 'Google Drive could not be opened.'),
       requestId: failure.requestId,
     }
+  } finally {
+    // Google can open outside this page (the phone app, or Back), so the button must work again.
     drivePending.value = false
   }
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { saveReceiptPhoto } from './driveReceipts'
+import { missedDrivePhoto, noteMissedPhoto, saveReceiptPhoto } from './driveReceipts'
 
 const mocks = vi.hoisted(() => ({ driveStatus: vi.fn(), saveReceiptToDrive: vi.fn() }))
 vi.mock('@/api/generated/drive-receipt-controller/drive-receipt-controller', () => mocks)
@@ -32,5 +32,21 @@ describe('saveReceiptPhoto', () => {
     expect(await saveReceiptPhoto(undefined, photo)).toBeNull()
     expect(await saveReceiptPhoto('extraction-1', null)).toBeNull()
     expect(mocks.driveStatus).toHaveBeenCalledOnce()
+  })
+
+  it('does not claim a photo was missed when it could not tell whether Drive is on', async () => {
+    mocks.driveStatus.mockRejectedValue(new Error('503'))
+
+    expect(await saveReceiptPhoto('extraction-1', photo)).toBe('unknown')
+    expect(mocks.saveReceiptToDrive).not.toHaveBeenCalled()
+  })
+
+  it('keeps a notice only for photos that missed Drive', () => {
+    noteMissedPhoto('saved')
+    noteMissedPhoto('not_connected')
+    noteMissedPhoto(null)
+    expect(missedDrivePhoto.value).toBeNull()
+    noteMissedPhoto('reconnect')
+    expect(missedDrivePhoto.value).toBe('reconnect')
   })
 })

@@ -7,6 +7,7 @@ import AppIcon, { type AppIconName } from '@/components/shared/AppIcon.vue'
 import AddActionSheet from '@/components/shared/AddActionSheet.vue'
 import ReceiptUploadModal from '@/components/receipt/ReceiptUploadModal.vue'
 import OnboardingWalkthrough from '@/components/shared/OnboardingWalkthrough.vue'
+import { missedDrivePhoto } from '@/lib/driveReceipts'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import { useAvatarStore } from '@/stores/avatar'
 
@@ -153,6 +154,21 @@ function openSplit() {
     <!-- Main Content -->
     <RouterView v-if="hideNav" />
     <main v-else id="main-content" class="app-content" tabindex="-1">
+      <div v-if="missedDrivePhoto" class="drive-missed" role="alert">
+        <p>
+          <template v-if="missedDrivePhoto === 'reconnect'">
+            Google Drive access has ended, so the receipt photo wasn't saved. Turn on receipt photos again in
+            <RouterLink :to="{ name: 'privacy-settings' }" @click="missedDrivePhoto = null">Privacy settings</RouterLink>.
+          </template>
+          <template v-else-if="missedDrivePhoto === 'unknown'">
+            Duit couldn't check whether to save the receipt photo to Google Drive, so it wasn't sent.
+          </template>
+          <template v-else>
+            The receipt photo wasn't saved to Google Drive. Duit keeps no copy, so add it there yourself if you need it.
+          </template>
+        </p>
+        <button type="button" class="btn b2" @click="missedDrivePhoto = null">Dismiss</button>
+      </div>
       <RouterView />
     </main>
 

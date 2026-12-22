@@ -781,6 +781,31 @@ details[open] > .disclosure::after {
 }
 
 /* Skip Link */
+.drive-missed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-card);
+  background: var(--saffron-tint);
+  font-size: 14px;
+}
+.drive-missed p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.drive-missed a {
+  color: inherit;
+  text-decoration: underline;
+}
+.drive-missed .btn {
+  width: auto;
+  height: 44px;
+  padding: 0 18px;
+}
+
 .skip-link {
   position: fixed;
   left: 12px;
