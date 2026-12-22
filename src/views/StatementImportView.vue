@@ -4,6 +4,7 @@ import { useStatementStore } from '@/stores/statement'
 import { useTransactionStore } from '@/stores/transaction'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import UsageLeft from '@/components/shared/UsageLeft.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import type { StatementRow } from '@/types'
 import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
@@ -169,6 +170,7 @@ const importLabel = computed(() => {
       <button type="button" class="btn b1" :disabled="store.uploading" @click="fileInput?.click()">
         {{ store.uploading ? 'Reading statement…' : 'Upload PDF' }}
       </button>
+      <UsageLeft :key="String(store.uploading)" feature="statement" />
     </section>
 
     <template v-else>

@@ -8,6 +8,7 @@ import {
 } from '@/stores/receipt'
 import { useTransactionStore } from '@/stores/transaction'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import UsageLeft from '@/components/shared/UsageLeft.vue'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
 import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
@@ -214,6 +215,12 @@ function closeModal() {
           <p v-if="currentError" role="alert" class="receipt-error">
             {{ currentError }}
           </p>
+          <!-- Keyed so a finished or failed scan reads the count again. -->
+          <UsageLeft
+            v-if="step === 'upload' || step === 'choose'"
+            :key="String(isWorking)"
+            feature="receipt"
+          />
           <template v-if="step === 'upload'"
             ><p class="receipt-help">
               Fit the whole receipt in the photo. You'll check everything before
