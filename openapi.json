@@ -687,6 +687,18 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponsePasswordResetResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PasswordResetResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponsePaymentQrProfileResponse" : {
         "properties" : {
           "data" : {
@@ -1523,7 +1535,7 @@
       "ErrorDetail" : {
         "properties" : {
           "code" : {
-            "enum" : [ "ERR_AUTH_001", "ERR_AUTH_002", "ERR_AUTH_003", "ERR_AUTH_REFRESH_401", "ERR_AUTH_CSRF_403", "ERR_AUTH_ORIGIN_403", "ERR_AUTH_SESSION_SERVICE_503", "ERR_VALIDATION_001", "ERR_BAD_REQUEST_001", "ERR_NOT_FOUND_404", "ERR_METHOD_NOT_ALLOWED_405", "ERR_NOT_ACCEPTABLE_406", "ERR_PAYLOAD_TOO_LARGE_413", "ERR_UNSUPPORTED_MEDIA_415", "ERR_TX_001", "ERR_TX_STALE_409", "ERR_IDEMPOTENCY_CONFLICT_409", "ERR_IDEMPOTENCY_IN_PROGRESS_409", "ERR_RECEIPT_001", "ERR_RECEIPT_CONFLICT_409", "ERR_INTEGRITY_CONFLICT_409", "ERR_BILL_001", "ERR_BILL_002", "ERR_BILL_003", "ERR_BILL_004", "ERR_BILL_005", "ERR_BILL_006", "ERR_BILL_STALE_409", "ERR_BILL_PAID_ALLOCATION_CONFLICT_409", "ERR_BILL_ITEM_TAKEN_409", "ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409", "ERR_BILL_RECONCILIATION_REQUIRED_409", "ERR_BILL_EXPIRED_410", "ERR_BILL_CLOSED_410", "ERR_INSIGHT_001", "ERR_ANOMALY_001", "ERR_ANOMALY_002", "ERR_STMT_001", "ERR_STMT_002", "ERR_STMT_003", "ERR_GMAIL_001", "ERR_GMAIL_002", "ERR_GMAIL_003", "ERR_GMAIL_004", "ERR_GMAIL_DISCONNECT_500", "ERR_PRIVACY_REAUTH_403", "ERR_PRIVACY_CONFIRMATION_400", "ERR_PRIVACY_CONFLICT_409", "ERR_PRIVACY_EXPORT_TOO_LARGE_413", "ERR_PRIVACY_SERVICE_503", "ERR_MERCHANT_001", "ERR_MERCHANT_002", "ERR_MERCHANT_003", "ERR_RATE_LIMIT_429", "ERR_QUOTA_EXCEEDED_429", "ERR_CONCURRENCY_LIMIT_429", "ERR_RATE_LIMIT_SERVICE_503", "ERR_SERVICE_UNAVAILABLE_503", "ERR_INTERNAL_500" ],
+            "enum" : [ "ERR_AUTH_001", "ERR_AUTH_002", "ERR_AUTH_003", "ERR_AUTH_REFRESH_401", "ERR_AUTH_CSRF_403", "ERR_AUTH_ORIGIN_403", "ERR_AUTH_SESSION_SERVICE_503", "ERR_AUTH_RESET_LINK_400", "ERR_VALIDATION_001", "ERR_BAD_REQUEST_001", "ERR_NOT_FOUND_404", "ERR_METHOD_NOT_ALLOWED_405", "ERR_NOT_ACCEPTABLE_406", "ERR_PAYLOAD_TOO_LARGE_413", "ERR_UNSUPPORTED_MEDIA_415", "ERR_TX_001", "ERR_TX_STALE_409", "ERR_IDEMPOTENCY_CONFLICT_409", "ERR_IDEMPOTENCY_IN_PROGRESS_409", "ERR_RECEIPT_001", "ERR_RECEIPT_CONFLICT_409", "ERR_INTEGRITY_CONFLICT_409", "ERR_BILL_001", "ERR_BILL_002", "ERR_BILL_003", "ERR_BILL_004", "ERR_BILL_005", "ERR_BILL_006", "ERR_BILL_STALE_409", "ERR_BILL_PAID_ALLOCATION_CONFLICT_409", "ERR_BILL_ITEM_TAKEN_409", "ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409", "ERR_BILL_RECONCILIATION_REQUIRED_409", "ERR_BILL_EXPIRED_410", "ERR_BILL_CLOSED_410", "ERR_INSIGHT_001", "ERR_ANOMALY_001", "ERR_ANOMALY_002", "ERR_STMT_001", "ERR_STMT_002", "ERR_STMT_003", "ERR_GMAIL_001", "ERR_GMAIL_002", "ERR_GMAIL_003", "ERR_GMAIL_004", "ERR_GMAIL_DISCONNECT_500", "ERR_PRIVACY_REAUTH_403", "ERR_PRIVACY_CONFIRMATION_400", "ERR_PRIVACY_CONFLICT_409", "ERR_PRIVACY_EXPORT_TOO_LARGE_413", "ERR_PRIVACY_SERVICE_503", "ERR_MERCHANT_001", "ERR_MERCHANT_002", "ERR_MERCHANT_003", "ERR_RATE_LIMIT_429", "ERR_QUOTA_EXCEEDED_429", "ERR_CONCURRENCY_LIMIT_429", "ERR_RATE_LIMIT_SERVICE_503", "ERR_SERVICE_UNAVAILABLE_503", "ERR_INTERNAL_500" ],
             "type" : "string"
           },
           "fields" : {
@@ -2154,6 +2166,42 @@
           }
         },
         "required" : [ "byCategory", "currency", "paidOut", "totalSpend", "transactionCount" ],
+        "type" : "object"
+      },
+      "PasswordResetLinkRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "email" ],
+        "type" : "object"
+      },
+      "PasswordResetRequest" : {
+        "properties" : {
+          "password" : {
+            "maxLength" : 72,
+            "minLength" : 8,
+            "type" : "string"
+          },
+          "token" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "token" ],
+        "type" : "object"
+      },
+      "PasswordResetResponse" : {
+        "properties" : {
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "message" ],
         "type" : "object"
       },
       "PaymentQrProfileResponse" : {
@@ -4243,6 +4291,342 @@
         },
         "security" : [ ],
         "summary" : "Revoke and clear the browser session",
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/auth/password-reset/confirm" : {
+      "post" : {
+        "description" : "The link works once. Every existing session is signed out, and the user signs in again.",
+        "operationId" : "resetPassword",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePasswordResetResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded",
+            "headers" : {
+              "RateLimit-Limit" : {
+                "description" : "Effective request limit when applicable",
+                "schema" : {
+                  "format" : "int64"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Remaining requests when applicable",
+                "schema" : {
+                  "format" : "int64"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Reset time as Unix epoch seconds when applicable",
+                "schema" : {
+                  "format" : "int64"
+                }
+              },
+              "Retry-After" : {
+                "description" : "Whole seconds until the request may be retried",
+                "schema" : {
+                  "format" : "int64",
+                  "minimum" : 0
+                }
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Set a new password with a reset link",
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/auth/password-reset/request" : {
+      "post" : {
+        "description" : "Gives the same answer whether or not the email has an account.",
+        "operationId" : "requestPasswordReset",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PasswordResetLinkRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePasswordResetResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "429" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Rate limit exceeded",
+            "headers" : {
+              "RateLimit-Limit" : {
+                "description" : "Effective request limit when applicable",
+                "schema" : {
+                  "format" : "int64"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Remaining requests when applicable",
+                "schema" : {
+                  "format" : "int64"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Reset time as Unix epoch seconds when applicable",
+                "schema" : {
+                  "format" : "int64"
+                }
+              },
+              "Retry-After" : {
+                "description" : "Whole seconds until the request may be retried",
+                "schema" : {
+                  "format" : "int64",
+                  "minimum" : 0
+                }
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Email a password reset link",
         "tags" : [ "auth-controller" ]
       }
     },

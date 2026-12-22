@@ -37,6 +37,18 @@ const router = createRouter({
       meta: { hideNav: true }
     },
     {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('@/views/PasswordResetView.vue'),
+      meta: { hideNav: true }
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('@/views/PasswordResetView.vue'),
+      meta: { hideNav: true }
+    },
+    {
       path: '/welcome',
       name: 'welcome',
       component: () => import('@/views/WelcomeView.vue'),
