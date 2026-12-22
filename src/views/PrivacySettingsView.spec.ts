@@ -12,12 +12,20 @@ const mocks = vi.hoisted(() => ({
   gmailDisconnect: vi.fn(),
   cooldownStart: vi.fn(),
   startDriveExport: vi.fn(),
+  driveStatus: vi.fn(),
+  connectDrive: vi.fn(),
+  disconnectDrive: vi.fn(),
   routerReplace: vi.fn(),
   route: { query: {} as Record<string, string> },
 }))
 
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ replace: mocks.routerReplace }) }))
 vi.mock('@/api/generated/drive-export-controller/drive-export-controller', () => ({ startDriveExport: mocks.startDriveExport }))
+vi.mock('@/api/generated/drive-receipt-controller/drive-receipt-controller', () => ({
+  driveStatus: mocks.driveStatus,
+  connectDrive: mocks.connectDrive,
+  disconnectDrive: mocks.disconnectDrive,
+}))
 
 vi.mock('@/lib/privacyTransport', () => ({
   ACCOUNT_DELETION_PHRASE: 'DELETE MY ACCOUNT',
@@ -57,6 +65,7 @@ describe('PrivacySettingsView', () => {
     mocks.downloadPersonalData.mockResolvedValue('duit-personal-data.zip')
     mocks.deleteAccount.mockResolvedValue(undefined)
     mocks.gmailDisconnect.mockResolvedValue(true)
+    mocks.driveStatus.mockResolvedValue({ data: { connected: false } })
   })
 
   it('requires a password, downloads once, and clears the password field', async () => {
@@ -183,6 +192,41 @@ describe('PrivacySettingsView', () => {
     await flushPromises()
 
     expect(wrapper.find('a[href*="docs.google.com"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain("Your Sheet wasn't saved")
+    expect(wrapper.text()).toContain("Google Drive didn't finish")
+  })
+
+  it('turns receipt photos on through Google and off in place', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    mocks.connectDrive.mockResolvedValue({ data: { authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?y=2' } })
+    const wrapper = mount(PrivacySettingsView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Receipts off')
+    await wrapper.get('[data-testid="privacy-drive-receipts"]').trigger('click')
+    await flushPromises()
+    expect(assign).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?y=2')
+    vi.unstubAllGlobals()
+
+    mocks.route.query = { drive: 'connected' }
+    mocks.driveStatus.mockResolvedValue({ data: { connected: true } })
+    mocks.disconnectDrive.mockResolvedValue({ data: { connected: false } })
+    const connected = mount(PrivacySettingsView)
+    await flushPromises()
+    expect(connected.text()).toContain('New receipt photos will be saved to Duit/Receipts')
+    expect(connected.text()).toContain('Saving receipts')
+
+    await connected.get('[data-testid="privacy-drive-receipts"]').trigger('click')
+    await flushPromises()
+    expect(mocks.disconnectDrive).toHaveBeenCalledOnce()
+    expect(connected.text()).toContain('Receipts off')
+  })
+
+  it('hides the receipt photo switch when Drive status cannot be read', async () => {
+    mocks.driveStatus.mockRejectedValue(new Error('offline'))
+    const wrapper = mount(PrivacySettingsView)
+    await flushPromises()
+
+    expect(wrapper.find('[data-testid="privacy-drive-receipts"]').exists()).toBe(false)
   })
 })

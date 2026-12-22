@@ -41,7 +41,7 @@ import { orvalMutator } from '../../../lib/orvalMutator.ts';
 
 
 /**
- * Google redirects the browser here with code/state or error. The backend uploads the Sheet, then redirects to the frontend.
+ * Google redirects the browser here with code/state or error. The backend uploads the Sheet or stores the Drive connection, then redirects to the frontend.
  * @summary Complete Google Drive export
  */
 export const completeDriveExport = (

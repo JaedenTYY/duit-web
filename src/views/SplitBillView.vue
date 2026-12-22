@@ -10,6 +10,7 @@ import { getTransaction } from '@/api/generated/transaction-controller/transacti
 import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReviewedBillRequest, TransactionResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { saveReceiptPhoto } from '@/lib/driveReceipts'
 import { CURRENCY_CATALOGUE, isSupportedCurrency } from '@/utils/financialDecimal'
 import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { formatCurrency } from '@/utils/currency'
@@ -23,6 +24,8 @@ const router = useRouter()
 const draft = ref<ReviewedBillRequest | null>(null)
 const recorded = ref<TransactionResponse | null>(null)
 const uploading = ref(false)
+// Kept until the split is made, so the photo can then go to Google Drive.
+const scannedPhoto = ref<File | null>(null)
 const saving = ref(false)
 const error = ref<string | null>(null)
 const transactionId = computed(() => typeof route.query.transaction === 'string' ? route.query.transaction : null)
@@ -47,6 +50,7 @@ async function uploadReceipt(file: File) {
   error.value = null
   try {
     const { data } = await uploadReceiptContract({ file })
+    scannedPhoto.value = file
     const receipt = data.extractedData
     draft.value = {
       extractionId: data.extractionId,
@@ -79,6 +83,7 @@ async function submitSplit() {
     const response = id
       ? await createFromTransaction(id)
       : await createFromReviewedReceipt(currentDraft!)
+    if (!id) void saveReceiptPhoto(currentDraft!.extractionId, scannedPhoto.value)
     if (groupId.value) {
       await addSplitGroupBill(groupId.value, { billId: response.data.id })
       void router.push({ name: 'split-group', params: { id: groupId.value } })

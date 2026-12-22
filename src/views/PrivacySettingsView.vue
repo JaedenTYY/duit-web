@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { startDriveExport } from '@/api/generated/drive-export-controller/drive-export-controller'
+import { connectDrive, disconnectDrive, driveStatus } from '@/api/generated/drive-receipt-controller/drive-receipt-controller'
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
@@ -36,11 +37,14 @@ const router = useRouter()
 const driveFileId = typeof route.query.file === 'string' && /^[\w-]{10,200}$/.test(route.query.file)
   ? route.query.file
   : null
-const driveResult = ref<'saved' | 'failed' | null>(
-  route.query.drive === 'saved' && driveFileId ? 'saved' : route.query.drive ? 'failed' : null
+const driveResult = ref<'saved' | 'connected' | 'failed' | null>(
+  route.query.drive === 'saved' && driveFileId ? 'saved'
+    : route.query.drive === 'connected' ? 'connected'
+      : route.query.drive ? 'failed' : null
 )
 const drivePending = ref(false)
 const driveFailure = ref<VisibleFailure | null>(null)
+const receiptPhotosOn = ref<boolean | null>(null)
 
 const gmailMode = ref<'retain' | 'delete'>('retain')
 const gmailDeletionConfirmed = ref(false)
@@ -69,7 +73,34 @@ const gmailDisconnectReady = computed(() =>
 onMounted(() => {
   void gmailStore.initialise()
   if (route.query.drive) void router.replace({ query: {} })
+  driveStatus().then(
+    (response) => { receiptPhotosOn.value = response.data.connected },
+    () => { receiptPhotosOn.value = null },
+  )
 })
+
+async function handleReceiptPhotos(): Promise<void> {
+  if (drivePending.value || receiptPhotosOn.value === null) return
+  drivePending.value = true
+  driveFailure.value = null
+  driveResult.value = null
+  try {
+    if (receiptPhotosOn.value) {
+      await disconnectDrive()
+      receiptPhotosOn.value = false
+      drivePending.value = false
+    } else {
+      window.location.assign((await connectDrive()).data.authorizationUrl)
+    }
+  } catch (error: unknown) {
+    const failure = extractApiFailure(error)
+    driveFailure.value = {
+      message: apiFailureMessage(failure, 'Google Drive could not be changed.'),
+      requestId: failure.requestId,
+    }
+    drivePending.value = false
+  }
+}
 
 async function handleDriveExport(): Promise<void> {
   if (drivePending.value) return
@@ -202,10 +233,15 @@ async function handleAccountDeletion(): Promise<void> {
     </section>
 
     <section class="card">
-      <h2>Save to Google Drive</h2>
+      <div class="privacy-head">
+        <h2>Google Drive</h2>
+        <span v-if="receiptPhotosOn !== null" class="tag" :class="receiptPhotosOn ? 'privacy-on' : 'privacy-off'">
+          {{ receiptPhotosOn ? 'Saving receipts' : 'Receipts off' }}
+        </span>
+      </div>
       <p>
-        Duit puts your transactions in a new Google Sheet in your Drive. Duit can only see the files it makes,
-        and it keeps no access to your Drive afterwards.
+        Save to Google Drive puts your transactions in a new Google Sheet in a Duit folder in your Drive.
+        Duit can only ever see the files it makes there.
       </p>
       <ApiErrorAlert
         v-if="driveFailure"
@@ -214,7 +250,7 @@ async function handleAccountDeletion(): Promise<void> {
       />
       <ApiErrorAlert
         v-if="driveResult === 'failed'"
-        message="Your Sheet wasn't saved. Try again, and choose Continue on each Google screen."
+        message="Google Drive didn't finish. Try again, and choose Continue on each Google screen."
       />
       <p v-if="driveResult === 'saved'" class="privacy-ok" role="status">
         Your Sheet is saved in Google Drive.
@@ -228,6 +264,25 @@ async function handleAccountDeletion(): Promise<void> {
         @click="handleDriveExport"
       >
         {{ drivePending ? 'Opening Google…' : 'Save to Google Drive' }}
+      </button>
+      <h3>Receipt photos</h3>
+      <p>
+        When this is on, each receipt you scan is saved to Duit/Receipts in your Drive, by year and month.
+        Duit keeps no copy of the photo itself, so receipts scanned before you turn this on can't be added.
+      </p>
+      <p v-if="driveResult === 'connected'" class="privacy-ok" role="status">
+        Google Drive is connected. New receipt photos will be saved to Duit/Receipts.
+      </p>
+      <button
+        v-if="receiptPhotosOn !== null"
+        type="button"
+        data-testid="privacy-drive-receipts"
+        class="btn"
+        :class="receiptPhotosOn ? 'b2' : 'b1'"
+        :disabled="drivePending"
+        @click="handleReceiptPhotos"
+      >
+        {{ receiptPhotosOn ? 'Stop saving receipt photos' : 'Save receipt photos to Drive' }}
       </button>
     </section>
 

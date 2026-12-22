@@ -12,6 +12,7 @@ import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
 import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
 import { formatCurrency } from '@/utils/currency'
+import { saveReceiptPhoto, type DrivePhotoResult } from '@/lib/driveReceipts'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -27,6 +28,8 @@ const step = ref<'upload' | 'choose' | 'reviewing' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
 const dialogRef = ref<HTMLElement | null>(null)
 const savedLine = ref('')
+const savedExtractionId = ref<string | null>(null)
+const driveNote = ref<DrivePhotoResult | null>(null)
 let closeTimer: number | undefined
 // The photo the scan line sweeps over while Duit reads it.
 const previewUrl = ref<string | null>(null)
@@ -77,6 +80,8 @@ async function handleSplitBill() {
 
   try {
     const bill = await billStore.createFromReceipt(selectedFile.value)
+    // The page changes now; the photo still reaches Drive in the background.
+    void saveReceiptPhoto(bill.sourceReceiptId, selectedFile.value)
     emit('success')
     emit('close')
     router.push({ name: 'owner-bill-split', params: { id: bill.id } })
@@ -96,13 +101,21 @@ async function handleConfirm(payload: ConfirmExtractionPayload) {
       : amount
     await transactionStore.reconcileAfterFinancialMutation()
     step.value = 'done'
-    closeTimer = window.setTimeout(() => {
-      emit('success')
-      emit('close')
-    }, 1500)
+    savedExtractionId.value = payload.extractionId
+    await saveToDrive()
   } catch {
     // Error handled by receiptStore.error
   }
+}
+
+async function saveToDrive() {
+  driveNote.value = await saveReceiptPhoto(savedExtractionId.value, selectedFile.value)
+  // A photo Drive missed keeps the dialog open, so the user can try again while the app still has it.
+  if (driveNote.value === 'failed' || driveNote.value === 'reconnect') return
+  closeTimer = window.setTimeout(() => {
+    emit('success')
+    emit('close')
+  }, 1500)
 }
 
 function handleBack() {
@@ -239,6 +252,15 @@ function closeModal() {
             </span>
             <h3>Saved to Expenses</h3>
             <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
+            <p v-if="driveNote === 'saved'" class="receipt-drive" role="status">Photo saved to Duit/Receipts in Google Drive.</p>
+            <p v-else-if="driveNote === 'failed'" class="receipt-drive" role="alert">
+              The photo wasn't saved to Google Drive.
+              <button type="button" class="receipt-back" @click="saveToDrive">Try again</button>
+            </p>
+            <p v-else-if="driveNote === 'reconnect'" class="receipt-drive" role="alert">
+              Google Drive access has ended, so the photo wasn't saved. Turn on receipt photos again in
+              <RouterLink :to="{ name: 'privacy-settings' }" @click="closeModal">Privacy settings</RouterLink>.
+            </p>
           </div>
         </div>
       </div>
@@ -466,6 +488,9 @@ function closeModal() {
   border-radius: 50%;
   border: 2px solid var(--accent);
   animation: ring 700ms 150ms ease-out both;
+}
+.receipt-drive {
+  margin-top: 10px;
 }
 .receipt-done path {
   stroke-dasharray: 24;
