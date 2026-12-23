@@ -61,6 +61,7 @@ const guestSummary: GuestBillSummary = {
   unallocatedServiceCharge: '0.0000',
   unallocatedTotal: '10.0000',
   isPaid: false,
+  inExpenses: false,
   selectedItems: [],
 }
 

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   closeSplitGroup,
   getSplitGroup,
+  joinSharedSplitGroup,
   reopenSplitGroup,
   setSplitGroupBillPayer,
 } from '@/api/generated/split-group-controller/split-group-controller'
@@ -12,13 +13,14 @@ import {
   getGuestSplitGroup,
   joinSplitGroup,
 } from '@/api/generated/guest-split-group-controller/guest-split-group-controller'
-import type { SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
+import type { JoinSplitGroupResponse, SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
 import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
+import SplitInvite from '@/components/bill/SplitInvite.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
@@ -26,7 +28,6 @@ const router = useRouter()
 const group = ref<SplitGroupResponse | null>(null)
 const error = ref<string | null>(null)
 const busy = ref(false)
-const displayName = ref('')
 
 // The same page serves the owner (/split-groups/:id) and guests (/guest/groups/:shareToken).
 const ownerGroupId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
@@ -112,22 +113,12 @@ async function run(action: () => Promise<{ data: SplitGroupResponse }>, fallback
   }
 }
 
-async function join() {
-  const token = guestShareToken.value
-  if (!token) return
-  const operationKey = `duit_group_join_operation_${token}`
-  const idempotencyKey = localStorage.getItem(operationKey) ?? crypto.randomUUID()
-  localStorage.setItem(operationKey, idempotencyKey)
+async function join(token: string, action: () => Promise<{ data: JoinSplitGroupResponse }>) {
   busy.value = true
   error.value = null
   try {
-    const { data } = await joinSplitGroup(
-      token,
-      { displayName: displayName.value.trim() },
-      { 'Idempotency-Key': idempotencyKey },
-    )
+    const { data } = await action()
     localStorage.setItem(memberKey(token), data.memberToken)
-    localStorage.removeItem(operationKey)
     memberToken.value = data.memberToken
     group.value = data.group
   } catch (failure) {
@@ -135,6 +126,29 @@ async function join() {
   } finally {
     busy.value = false
   }
+}
+
+async function joinAsAccount() {
+  const token = guestShareToken.value
+  if (!token) return
+  await join(token, () => joinSharedSplitGroup(token))
+  // The owner opened their own invite: take them to the page where they can manage the group.
+  if (group.value && viewer.value?.isOwner) {
+    void router.replace({ name: 'split-group', params: { id: group.value.id } })
+  }
+}
+
+async function joinAsGuest(displayName: string) {
+  const token = guestShareToken.value
+  if (!token) return
+  const operationKey = `duit_group_join_operation_${token}`
+  const idempotencyKey = localStorage.getItem(operationKey) ?? crypto.randomUUID()
+  localStorage.setItem(operationKey, idempotencyKey)
+  await join(token, async () => {
+    const joined = await joinSplitGroup(token, { displayName }, { 'Idempotency-Key': idempotencyKey })
+    localStorage.removeItem(operationKey)
+    return joined
+  })
 }
 
 /** Opens the existing guest bill page already signed in as this member's participant. */
@@ -187,23 +201,7 @@ function toggleOpen() {
 
     <ErrorBanner :message="error" />
 
-    <form v-if="needsJoin" class="group-card" @submit.prevent="join">
-      <h2>Which one is you?</h2>
-      <p>Enter your name once. You'll pick your items on every receipt in this group.</p>
-      <label for="group-member-name">Your name</label>
-      <input
-        id="group-member-name"
-        v-model="displayName"
-        required
-        maxlength="120"
-        autocomplete="name"
-        placeholder="e.g. Aina or Mei Ling"
-        class="group-input"
-      />
-      <button type="submit" class="btn b1" :disabled="busy || !displayName.trim() || !isOpen">
-        {{ busy ? 'Joining…' : 'Join group' }}
-      </button>
-    </form>
+    <SplitInvite v-if="needsJoin" :busy="busy" :disabled="!isOpen" @guest="joinAsGuest" @account="joinAsAccount" />
 
     <div v-if="group" class="group-layout">
       <div class="group-column">
@@ -357,15 +355,6 @@ main {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
-}
-.group-input {
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-field);
-  background: #ffffff;
-  color: var(--ink);
-  font-size: 15px;
 }
 .group-row {
   display: flex;

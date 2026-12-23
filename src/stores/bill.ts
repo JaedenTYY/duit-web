@@ -4,7 +4,9 @@ import {
   createFromReceipt as createFromReceiptContract,
   getBill as getBillContract,
   getParticipants as getParticipantsContract,
+  joinSharedBill as joinSharedBillContract,
   markPaid as markPaidContract,
+  recordSharedBillExpense as recordSharedBillExpenseContract,
   renewGuestLink as renewGuestLinkContract,
   setBillDiscount as setBillDiscountContract,
   setPaymentQrProfile as setPaymentQrProfileContract,
@@ -389,6 +391,52 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
+  /** Takes the signed-in user's own place on a bill. This is also how an owner picks their own items. */
+  async function joinAsUser(shareToken: string): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    saving.value = true
+    error.value = null
+    try {
+      const { data } = await joinSharedBillContract(shareToken)
+      throwIfUserScopeStale(scope)
+      localStorage.setItem(participantTokenKey(shareToken), data.participantToken)
+      if (guestShareToken.value === shareToken) {
+        participantToken.value = data.participantToken
+        guestSummary.value = data.summary
+      }
+    } catch (requestError: unknown) {
+      if (isCurrentUserScope(scope)) error.value = extractError(requestError, 'Could not join this split')
+      throw requestError
+    } finally {
+      if (isCurrentUserScope(scope)) saving.value = false
+    }
+  }
+
+  /** Puts the signed-in user's part of the bill in their expenses. Repeating it is safe. */
+  async function recordShare(shareToken: string, fxRate?: string): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    const generation = guestBillFetchGeneration
+    if (!participantToken.value) throw new Error('Join the bill before adding your share')
+    saving.value = true
+    error.value = null
+    try {
+      const { data } = await recordSharedBillExpenseContract(shareToken, { participantToken: participantToken.value, fxRate })
+      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) guestSummary.value = data
+    } catch (requestError: unknown) {
+      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
+        const { code } = extractApiFailure(requestError)
+        error.value = code === 'ERR_RECEIPT_CONFLICT_409'
+          ? 'Your items are saved. This receipt is already in your expenses, so it was not added again.'
+          : code === 'ERR_BILL_004'
+            ? 'Your items are saved, but this name on the split belongs to another Duit account.'
+            : extractError(requestError, 'Your items are saved, but your share could not be added to your expenses')
+      }
+      throw requestError
+    } finally {
+      if (isCurrentUserScope(scope)) saving.value = false
+    }
+  }
+
   // quantities: units per item ("2" of 3); an item left out is shared equally.
   async function selectGuestItems(shareToken: string, itemIds: string[], quantities: Record<string, string> = {}): Promise<void> {
     const generation = guestBillFetchGeneration
@@ -633,6 +681,8 @@ export const useBillStore = defineStore('bill', () => {
     deletePaymentProfile,
     fetchGuestBill,
     joinGuestBill,
+    joinAsUser,
+    recordShare,
     selectGuestItems,
     fetchGuestSummary,
     resetOwnerBill,

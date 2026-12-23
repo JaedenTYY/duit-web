@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import { useBillStore } from '@/stores/bill'
 import { formatCurrency } from '@/utils/currency'
 import { formatExpiry } from '@/utils/localDateTime'
@@ -10,10 +11,14 @@ import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import GuestBillItemCard from '@/components/bill/GuestBillItemCard.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
 import PaymentQrCard from '@/components/bill/PaymentQrCard.vue'
+import SplitInvite from '@/components/bill/SplitInvite.vue'
 import SplitTotalBar from '@/components/bill/SplitTotalBar.vue'
-import { addDecimalStrings } from '@/utils/financialDecimal'
+import AppIcon from '@/components/shared/AppIcon.vue'
+import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 
 const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
 const billStore = useBillStore()
 const {
   guestBill,
@@ -26,7 +31,9 @@ const {
   error,
 } = storeToRefs(billStore)
 
-const displayName = ref('')
+const fxRate = ref('')
+// Shown once the share is in this person's expenses.
+const added = ref(false)
 const selectedItemIds = ref<Set<string>>(new Set())
 // Units claimed per item; an item missing here is shared equally.
 const itemQuantities = ref<Record<string, string>>({})
@@ -79,7 +86,19 @@ const unallocatedTotal = computed(
     '0.00'
 )
 
+const owesSomething = computed(() => Number(guestSummary.value?.totalOwed ?? '0') > 0)
+const needsFxRate = computed(() =>
+  auth.isAuthenticated && currentGuestBill.value?.currency !== 'MYR' && !guestSummary.value?.inExpenses
+)
+const actionLabel = computed(() => {
+  if (!auth.isAuthenticated) return 'Confirm my share'
+  return guestSummary.value?.inExpenses ? 'Update my share' : 'Add to my expenses'
+})
+// Only the split someone came from; a direct link or a trip through login has nothing to go back to.
+const cameFromSplit = /^\/(split-bill|split-groups|guest\/groups)\//.test(String(window.history.state?.back ?? ''))
+
 async function loadGuestBill(token: string) {
+  added.value = false
   await billStore.fetchGuestBill(token).catch(() => undefined)
   syncSelectedItems()
 }
@@ -109,9 +128,15 @@ function setQuantity(itemId: string, quantity: string | null) {
   itemQuantities.value = next
 }
 
-async function joinBill() {
-  if (!displayName.value.trim() || isTerminalBill.value) return
-  await billStore.joinGuestBill(shareToken.value, displayName.value.trim())
+// The store shows why a join failed.
+async function joinBill(displayName: string) {
+  if (!displayName || isTerminalBill.value) return
+  await billStore.joinGuestBill(shareToken.value, displayName).catch(() => undefined)
+}
+
+async function joinAsUser() {
+  if (isTerminalBill.value) return
+  await billStore.joinAsUser(shareToken.value).catch(() => undefined)
 }
 
 function toggleItem(itemId: string) {
@@ -129,11 +154,18 @@ function toggleItem(itemId: string) {
 async function saveSelection() {
   if (isTerminalBill.value || saving.value || !participantToken.value) return
   const itemIds = Array.from(selectedItemIds.value)
-  await billStore.selectGuestItems(
-    shareToken.value,
-    itemIds,
-    Object.fromEntries(itemIds.filter((id) => itemQuantities.value[id]).map((id) => [id, itemQuantities.value[id]!]))
-  )
+  try {
+    await billStore.selectGuestItems(
+      shareToken.value,
+      itemIds,
+      Object.fromEntries(itemIds.filter((id) => itemQuantities.value[id]).map((id) => [id, itemQuantities.value[id]!]))
+    )
+    if (!auth.isAuthenticated || !owesSomething.value) return
+    await billStore.recordShare(shareToken.value, needsFxRate.value ? fxRate.value.trim() : undefined)
+    added.value = true
+  } catch {
+    // The store shows what went wrong; the picks stay on screen to try again.
+  }
 }
 </script>
 
@@ -146,11 +178,11 @@ async function saveSelection() {
           <div class="wordmark" aria-label="Duit">
             du<span class="wordmark-i" aria-hidden="true">ı</span>t
           </div>
-          <span class="guest-badge">Guest split</span>
+          <span class="guest-badge">{{ auth.isAuthenticated ? 'Shared split' : 'Guest split' }}</span>
         </div>
 
         <div v-if="currentGuestBill" class="guest-bill-intro">
-          <span class="guest-kicker">You were invited to split</span>
+          <span class="guest-kicker">{{ cameFromSplit ? 'Pick your items' : 'You were invited to split' }}</span>
           <h1 class="guest-title">
             {{ currentGuestBill.merchantName || 'Shared Bill' }}
           </h1>
@@ -175,51 +207,29 @@ async function saveSelection() {
         v-if="loading && !currentGuestBill && !guestTerminalState"
       />
 
-      <!-- Step 1: Join / Name Prompt -->
+      <!-- Step 1: log in, sign up or join as a guest -->
       <template v-else-if="currentGuestBill">
-        <form
+        <SplitInvite
           v-if="!participantToken"
-          class="guest-join-card"
-          @submit.prevent="joinBill"
-        >
-          <h2>Which one is you?</h2>
+          :busy="saving"
+          :disabled="isTerminalBill"
+          @guest="joinBill"
+          @account="joinAsUser"
+        />
+
+        <!-- Step 3, signed in: the share is in their expenses -->
+        <section v-else-if="added && guestSummary" class="guest-done" role="status">
+          <span class="guest-done-icon"><AppIcon name="check" :stroke-width="2.5" /></span>
+          <h2>Added to your expenses</h2>
           <p>
-            Enter your name so friends know what you've claimed. No account or
-            app needed.
+            Your share is {{ formatCurrency(guestSummary.totalOwed, guestSummary.currency) }}.
+            If the split changes later, your expense follows it.
           </p>
-
-          <div style="display: flex; flex-direction: column; gap: 8px">
-            <label
-              for="guest-name"
-              style="font-size: 13px; font-weight: 600; color: #1c1b19"
-            >
-              Your name
-            </label>
-            <input
-              id="guest-name"
-              v-model="displayName"
-              required
-              maxlength="120"
-              autocomplete="name"
-              placeholder="e.g. Aina or Mei Ling"
-              class="guest-input"
-            />
-          </div>
-
-          <button
-            type="submit"
-            class="btn b1"
-            style="margin-top: 16px"
-            :disabled="saving || !displayName.trim() || isTerminalBill"
-          >
-            {{ saving ? 'Joining…' : 'Continue' }}
-          </button>
-
-          <small class="guest-disclaimer">
-            Your name is only shown to people sharing this bill. Duit does not
-            store your contact details.
-          </small>
-        </form>
+          <PaymentQrCard v-if="guestSummary.paymentQrProfile" :profile="guestSummary.paymentQrProfile" />
+          <button v-if="cameFromSplit" type="button" class="btn b1" @click="router.back()">Back to the split</button>
+          <RouterLink :class="['btn', cameFromSplit ? 'b2' : 'b1']" :to="{ name: 'dashboard' }">Continue to Duit</RouterLink>
+          <button type="button" class="guest-change" @click="added = false">Change my items</button>
+        </section>
 
         <!-- Step 2: Dish Selection & Settlement -->
         <section v-else class="guest-claim-section">
@@ -262,6 +272,18 @@ async function saveSelection() {
             </p>
           </div>
 
+          <div v-if="!auth.isAuthenticated && owesSomething" class="guest-keep">
+            <h3>Keep this in Duit?</h3>
+            <p>Log in or create an account to add your share to your own expenses.</p>
+            <RouterLink class="btn b2" :to="{ name: 'register', query: { redirect: route.fullPath } }">Create account</RouterLink>
+            <RouterLink class="btn b2" :to="{ name: 'login', query: { redirect: route.fullPath } }">Log in</RouterLink>
+          </div>
+
+          <div v-if="needsFxRate" class="guest-keep">
+            <label for="guest-rate">Exchange rate: 1 {{ currentGuestBill.currency }} in MYR</label>
+            <input id="guest-rate" v-model="fxRate" type="text" inputmode="decimal" autocomplete="off" class="guest-input" />
+          </div>
+
           <SplitTotalBar
             :currency="currentGuestBill.currency"
             :subtotal="totalBarValues.subtotal"
@@ -269,9 +291,9 @@ async function saveSelection() {
             :service="totalBarValues.service"
             :discount="totalBarValues.discount"
             :total="totalBarValues.total"
-            :disabled="saving || isTerminalBill || !participantToken"
+            :disabled="saving || isTerminalBill || !participantToken || (needsFxRate && validateFxRateInput(fxRate) !== null)"
             :loading="saving"
-            action-label="Confirm my share"
+            :action-label="actionLabel"
             @submit="saveSelection"
           />
         </section>
@@ -340,28 +362,6 @@ async function saveSelection() {
   font-size: 13px;
 }
 
-.guest-join-card {
-  padding: 28px 24px;
-  border-radius: var(--radius-card);
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.guest-join-card h2 {
-  font-size: 20px;
-  font-weight: 600;
-  color: #1c1b19;
-}
-
-.guest-join-card p {
-  margin: 0;
-  color: #57534c;
-  font-size: 14px;
-  line-height: 20px;
-}
-
 .guest-input {
   width: 100%;
   min-height: 48px;
@@ -374,11 +374,59 @@ async function saveSelection() {
   box-sizing: border-box;
 }
 
-.guest-disclaimer {
-  display: block;
-  color: #6e6a62;
-  font-size: 12px;
-  line-height: 16px;
+.guest-done,
+.guest-keep {
+  display: grid;
+  gap: 12px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.guest-done h2,
+.guest-done p,
+.guest-keep h3,
+.guest-keep p {
+  margin: 0;
+}
+
+.guest-done h2 {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.guest-keep h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.guest-done p,
+.guest-keep p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.guest-keep label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.guest-done-icon {
+  width: 32px;
+  height: 32px;
+  color: var(--accent);
+}
+
+.guest-change {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .guest-claim-section {

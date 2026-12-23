@@ -33,6 +33,7 @@ import type {
 import type {
   AddGroupBillRequest,
   ApiError,
+  ApiResponseJoinSplitGroupResponse,
   ApiResponseListSplitGroupSummaryResponse,
   ApiResponseSplitGroupResponse,
   CreateSplitGroupRequest,
@@ -165,6 +166,69 @@ const {mutation: mutationOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateSplitGroupMutationOptions(options), queryClient);
+    }
+    /**
+ * Uses the account name. Someone already in the group gets the same member back.
+ * @summary Join a group as the signed-in user
+ */
+export const joinSharedSplitGroup = (
+    shareToken: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+
+      return orvalMutator<ApiResponseJoinSplitGroupResponse>(
+      {url: `/split-groups/shared/${shareToken}/join`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getJoinSharedSplitGroupMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinSharedSplitGroup>>, TError,{shareToken: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof joinSharedSplitGroup>>, TError,{shareToken: string}, TContext> => {
+
+const mutationKey = ['joinSharedSplitGroup'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinSharedSplitGroup>>, {shareToken: string}> = (props) => {
+          const {shareToken} = props ?? {};
+
+          return  joinSharedSplitGroup(shareToken,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinSharedSplitGroupMutationResult = NonNullable<Awaited<ReturnType<typeof joinSharedSplitGroup>>>
+
+    export type JoinSharedSplitGroupMutationError = ApiError
+
+    /**
+ * @summary Join a group as the signed-in user
+ */
+export const useJoinSharedSplitGroup = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinSharedSplitGroup>>, TError,{shareToken: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof joinSharedSplitGroup>>,
+        TError,
+        {shareToken: string},
+        TContext
+      > => {
+      return useMutation(getJoinSharedSplitGroupMutationOptions(options), queryClient);
     }
     export const getSplitGroup = (
     id: MaybeRefOrGetter<string>,

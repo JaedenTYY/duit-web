@@ -34,11 +34,14 @@ import type {
   ApiError,
   ApiResponseBillParticipantResponse,
   ApiResponseBillResponse,
+  ApiResponseGuestBillSummaryResponse,
+  ApiResponseJoinBillResponse,
   ApiResponseListBillParticipantResponse,
   ApiResponseListBillSummaryResponse,
   BillPaymentQrProfileRequest,
   MarkPaidRequest,
   ReceiptImageUploadRequest,
+  RecordShareRequest,
   ReviewedBillRequest,
   ServerSentEventString,
   SetBillDiscountRequest
@@ -298,6 +301,136 @@ const {mutation: mutationOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateFromTransactionMutationOptions(options), queryClient);
+    }
+    /**
+ * Safe to repeat. A recorded share follows the split until the user edits that expense.
+ * @summary Add the signed-in user's part of a shared bill to their expenses
+ */
+export const recordSharedBillExpense = (
+    shareToken: MaybeRefOrGetter<string>,
+    recordShareRequest: MaybeRefOrGetter<RecordShareRequest>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+recordShareRequest = toValue(recordShareRequest);
+
+      return orvalMutator<ApiResponseGuestBillSummaryResponse>(
+      {url: `/bills/shared/${shareToken}/expense`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: recordShareRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getRecordSharedBillExpenseMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSharedBillExpense>>, TError,{shareToken: string;data: RecordShareRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof recordSharedBillExpense>>, TError,{shareToken: string;data: RecordShareRequest}, TContext> => {
+
+const mutationKey = ['recordSharedBillExpense'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordSharedBillExpense>>, {shareToken: string;data: RecordShareRequest}> = (props) => {
+          const {shareToken,data} = props ?? {};
+
+          return  recordSharedBillExpense(shareToken,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordSharedBillExpenseMutationResult = NonNullable<Awaited<ReturnType<typeof recordSharedBillExpense>>>
+    export type RecordSharedBillExpenseMutationBody = RecordShareRequest
+    export type RecordSharedBillExpenseMutationError = ApiError
+
+    /**
+ * @summary Add the signed-in user's part of a shared bill to their expenses
+ */
+export const useRecordSharedBillExpense = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSharedBillExpense>>, TError,{shareToken: string;data: RecordShareRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof recordSharedBillExpense>>,
+        TError,
+        {shareToken: string;data: RecordShareRequest},
+        TContext
+      > => {
+      return useMutation(getRecordSharedBillExpenseMutationOptions(options), queryClient);
+    }
+    /**
+ * Uses the account name. Also how a bill's owner picks their own items. Repeating it returns the same participant.
+ * @summary Join a shared bill as the signed-in user
+ */
+export const joinSharedBill = (
+    shareToken: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+
+      return orvalMutator<ApiResponseJoinBillResponse>(
+      {url: `/bills/shared/${shareToken}/join`, method: 'POST', signal
+    },
+      );
+    }
+
+
+
+
+export const getJoinSharedBillMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinSharedBill>>, TError,{shareToken: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof joinSharedBill>>, TError,{shareToken: string}, TContext> => {
+
+const mutationKey = ['joinSharedBill'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinSharedBill>>, {shareToken: string}> = (props) => {
+          const {shareToken} = props ?? {};
+
+          return  joinSharedBill(shareToken,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinSharedBillMutationResult = NonNullable<Awaited<ReturnType<typeof joinSharedBill>>>
+
+    export type JoinSharedBillMutationError = ApiError
+
+    /**
+ * @summary Join a shared bill as the signed-in user
+ */
+export const useJoinSharedBill = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinSharedBill>>, TError,{shareToken: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof joinSharedBill>>,
+        TError,
+        {shareToken: string},
+        TContext
+      > => {
+      return useMutation(getJoinSharedBillMutationOptions(options), queryClient);
     }
     export const getBill = (
     id: MaybeRefOrGetter<string>,

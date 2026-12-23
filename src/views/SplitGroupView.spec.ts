@@ -1,12 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
 import SplitGroupView from './SplitGroupView.vue'
 
 const { route, router, api, billApi, guestApi } = vi.hoisted(() => ({
   route: { params: {} as Record<string, string> },
-  router: { push: vi.fn() },
+  router: { push: vi.fn(), replace: vi.fn() },
   api: {
     getSplitGroup: vi.fn(),
+    joinSharedSplitGroup: vi.fn(),
     setSplitGroupBillPayer: vi.fn(),
     closeSplitGroup: vi.fn(),
     reopenSplitGroup: vi.fn(),
@@ -57,6 +60,7 @@ function group(viewerParticipantToken: string | null = 'participant-alex') {
 
 describe('SplitGroupView', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     localStorage.clear()
     route.params = { shareToken: 'group-share' }
@@ -93,7 +97,8 @@ describe('SplitGroupView', () => {
     const wrapper = mount(SplitGroupView)
     await flushPromises()
 
-    await wrapper.get('#group-member-name').setValue('Mei')
+    await wrapper.findAll('button').find(button => button.text() === 'Continue as guest')!.trigger('click')
+    await wrapper.get('#guest-name').setValue('Mei')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -103,7 +108,28 @@ describe('SplitGroupView', () => {
       { 'Idempotency-Key': expect.any(String) },
     )
     expect(localStorage.getItem('duit_group_member_group-share')).toBe('member-new')
-    expect(wrapper.find('#group-member-name').exists()).toBe(false)
+    expect(wrapper.find('#guest-name').exists()).toBe(false)
+  })
+
+  it('sends a signed-in owner who opens their own invite to the group they manage', async () => {
+    useAuthStore().$patch({
+      token: 'token',
+      user: { id: 'jae', email: 'jae@example.test', fullName: 'Jae' },
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+    } as never)
+    const joined = group()
+    joined.members.forEach(member => { member.isViewer = member.isOwner })
+    guestApi.getGuestSplitGroup.mockResolvedValue({ data: group(null) })
+    api.joinSharedSplitGroup.mockResolvedValue({ data: { memberToken: 'member-jae', group: joined } })
+    const wrapper = mount(SplitGroupView)
+    await flushPromises()
+
+    await wrapper.findAll('button').find(button => button.text() === 'Pick my items')!.trigger('click')
+    await flushPromises()
+
+    expect(api.joinSharedSplitGroup).toHaveBeenCalledWith('group-share')
+    expect(guestApi.joinSplitGroup).not.toHaveBeenCalled()
+    expect(router.replace).toHaveBeenCalledWith({ name: 'split-group', params: { id: 'group-1' } })
   })
 
   it('takes a discount off a receipt using its latest version', async () => {

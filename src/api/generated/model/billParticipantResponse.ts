@@ -12,6 +12,8 @@ export interface BillParticipantResponse {
   discountShare: string;
   displayName: string;
   id: string;
+  /** The bill owner's own items, so there is nothing for them to pay back. */
+  isOwner: boolean;
   isPaid: boolean;
   joinedAt: string;
   lineAdjustmentShare: string;

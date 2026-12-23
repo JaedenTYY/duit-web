@@ -416,8 +416,11 @@ test('browser session restores by refresh without persistent access-token storag
   await page.goto('/login');
   await page.fill('input[type="email"]', 'demo@duit.app');
   await page.fill('input[type="password"]', 'demo-password');
+  // The first page's request must finish before the reload, or it uses up the one rejection meant for it.
+  const firstSummary = page.waitForResponse(/\/transactions\/summary\/monthly/);
   await page.click('[data-testid="auth-submit"]');
   await page.waitForURL(/\/dashboard/);
+  await firstSummary;
 
   await expect.poll(() => page.evaluate(() => ({
     localToken: localStorage.getItem('duit_token'),

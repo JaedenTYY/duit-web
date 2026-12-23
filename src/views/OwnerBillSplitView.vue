@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useBillStore } from '@/stores/bill'
 import { useAuthStore } from '@/stores/auth'
@@ -19,6 +19,7 @@ import QRShareCard from '@/components/bill/QRShareCard.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
+const router = useRouter()
 const billStore = useBillStore()
 const authStore = useAuthStore()
 const {
@@ -103,6 +104,18 @@ async function remind(participantId: string) {
   if (!current || !participant || !shareUrl.value) return
   const text = payReminder(participant.displayName, 'me', formatCurrency(participant.totalOwed, current.currency), current.merchantName ?? 'our bill')
   reminderNote.value = (await shareMessage(text, shareUrl.value)) === 'copied' ? 'Reminder copied. Paste it into a chat.' : ''
+}
+
+const others = computed(() => currentBill.value?.participants.filter((p) => !p.isOwner) ?? [])
+const mine = computed(() => currentBill.value?.participants.find((p) => p.isOwner))
+
+/** Owners pick on the same page as everyone else, as their own person on the bill. */
+async function pickMyItems() {
+  const token = currentBill.value?.shareToken
+  if (!token) return
+  await billStore.joinAsUser(token)
+    .then(() => router.push({ name: 'guest-bill-split', params: { shareToken: token } }))
+    .catch(() => undefined)
 }
 
 async function togglePaid(participantId: string, nextPaid: boolean) {
@@ -206,12 +219,22 @@ async function applyPaymentProfile() {
                 Refresh
               </button>
             </div>
+            <div v-if="!isClosed && !isExpired" class="owner-mine">
+              <p>
+                {{ mine
+                  ? 'Unclaimed items count as yours until a friend picks them.'
+                  : 'Had some of this too? Pick your items so shared dishes are divided fairly.' }}
+              </p>
+              <button type="button" class="btn b2" :disabled="saving" @click="pickMyItems">
+                {{ mine ? 'Change my items' : 'Pick my items' }}
+              </button>
+            </div>
             <EmptyState
-              v-if="currentBill.participants.length === 0"
+              v-if="others.length === 0"
               title="No guests yet"
               message="Share the link and guests will appear after they join."
             />
-            <div v-else class="owner-list">
+            <div v-if="currentBill.participants.length" class="owner-list">
               <ParticipantStatusCard
                 v-for="participant in currentBill.participants"
                 :key="participant.id"
@@ -316,6 +339,24 @@ async function applyPaymentProfile() {
   </div>
 </template>
 <style scoped>
+.owner-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.owner-mine p {
+  flex: 1 1 220px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.owner-mine .btn {
+  width: auto;
+  padding: 0 18px;
+}
 .owner-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);

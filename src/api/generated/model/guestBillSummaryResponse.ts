@@ -13,6 +13,8 @@ export interface GuestBillSummaryResponse {
   currency: string;
   discountShare: string;
   displayName: string;
+  /** This person is signed in to Duit and the bill is in their expenses. */
+  inExpenses: boolean;
   isPaid: boolean;
   lineAdjustmentShare: string;
   paidAllocationVersion?: number;

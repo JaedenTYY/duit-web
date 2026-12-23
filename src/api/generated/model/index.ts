@@ -157,6 +157,7 @@ export * from './privacyExportRequest.ts';
 export * from './receiptExtractionResponse.ts';
 export * from './receiptImageUploadRequest.ts';
 export * from './receiptUploadRequest.ts';
+export * from './recordShareRequest.ts';
 export * from './refreshHeaders.ts';
 export * from './registerRequest.ts';
 export * from './resolveAnomalyRequest.ts';
