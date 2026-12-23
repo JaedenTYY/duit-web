@@ -64,6 +64,23 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
     await noOverflow()
     await expect(page.locator('.transaction-record').last()).toHaveCSS('opacity', '1')
     await page.screenshot({ path: testInfo.outputPath(`duit-ledger-${width}.png`), fullPage: true })
+    // The heading and tabs must not move when switching between the two tabs, at any point in the switch.
+    const tabs = page.getByRole('navigation', { name: 'Expenses views' })
+    for (const [tab, url] of [['Insights', '/insights'], ['Expenses', '/transactions']]) {
+      const positions = await tabs.getByRole('link', { name: tab }).evaluate(async (link: HTMLElement) => {
+        const seen = new Set<string>()
+        const end = performance.now() + 600
+        link.click()
+        while (performance.now() < end) {
+          const top = (selector: string) => Math.round(document.querySelector(selector)?.getBoundingClientRect().top ?? -1)
+          seen.add(`${top('#main-content h1')} ${top('.expenses-tabs')}`)
+          await new Promise(requestAnimationFrame)
+        }
+        return [...seen]
+      })
+      await expect(page).toHaveURL(new RegExp(`${url}$`))
+      expect(positions).toHaveLength(1)
+    }
     await page.getByLabel('Search loaded transactions').fill('GrabFood')
     await expect(page.getByRole('button', { name: 'View GrabFood transaction' })).toBeVisible()
     await expect(page.getByText('A very long merchant name', { exact: false })).toHaveCount(0)

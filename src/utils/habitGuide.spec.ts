@@ -1,39 +1,38 @@
 import { describe, expect, it } from 'vitest'
-import { HABIT_QUESTIONS, recommendedActions, tourCopy } from '@/utils/habitGuide'
+import { HABIT_QUESTIONS, nextSetupStep, setupSteps, tourSteps } from '@/utils/habitGuide'
 import {
-  SaveFinancialHabitsRequestIncomeCycle,
   SaveFinancialHabitsRequestPaymentMethod,
-  SaveFinancialHabitsRequestPrimaryGoal,
   SaveFinancialHabitsRequestSplitFrequency,
-  SaveFinancialHabitsRequestTopSpendArea,
 } from '@/api/generated/model'
 
+const withDone = (...done: string[]) => setupSteps(null).map((step) => ({ ...step, done: done.includes(step.key) }))
+
 describe('habitGuide', () => {
-  it('offers exactly the answer values the API accepts, for all five questions', () => {
-    const apiEnums = {
-      paymentMethod: SaveFinancialHabitsRequestPaymentMethod,
-      incomeCycle: SaveFinancialHabitsRequestIncomeCycle,
-      topSpendArea: SaveFinancialHabitsRequestTopSpendArea,
-      splitFrequency: SaveFinancialHabitsRequestSplitFrequency,
-      primaryGoal: SaveFinancialHabitsRequestPrimaryGoal,
-    }
-    expect(HABIT_QUESTIONS).toHaveLength(5)
-    for (const q of HABIT_QUESTIONS) {
-      expect(q.options.map((o) => o.value).sort()).toEqual(Object.values(apiEnums[q.key]).sort())
-    }
+  it('asks only the questions that change something, with exactly the answers the API accepts', () => {
+    expect(HABIT_QUESTIONS.map((q) => [q.key, q.options.map((o) => o.value).sort()])).toEqual([
+      ['paymentMethod', Object.values(SaveFinancialHabitsRequestPaymentMethod).sort()],
+      ['splitFrequency', Object.values(SaveFinancialHabitsRequestSplitFrequency).sort()],
+    ])
   })
 
-  it('leads with the capture method that matches how the user pays', () => {
-    const actions = recommendedActions({ paymentMethod: 'CARD', primaryGoal: 'SAVE', splitFrequency: 'RARELY' })
-    expect(actions.map((a) => a.to)).toEqual(['/statements', '/insights'])
+  it('leads with the import that matches how the user pays, and always offers all four', () => {
+    const order = (paymentMethod: 'CASH' | 'CARD' | 'EWALLET' | 'MIXED') => setupSteps({ paymentMethod }).map((s) => s.key)
+    expect(order('CASH')).toEqual(['scan', 'gmail', 'statement', 'drive'])
+    expect(order('CARD')).toEqual(['statement', 'gmail', 'scan', 'drive'])
+    expect(order('EWALLET')).toEqual(['gmail', 'statement', 'scan', 'drive'])
+    expect(setupSteps(null).map((s) => s.key)).toEqual(order('MIXED'))
   })
 
-  it('suggests splitting for frequent splitters without repeating the same destination', () => {
-    const actions = recommendedActions({ paymentMethod: 'CASH', primaryGoal: 'SPLIT_FAIRLY', splitFrequency: 'WEEKLY' })
-    expect(actions.map((a) => a.to)).toEqual(['/inbox', '/split-bill'])
+  it('moves to the next unfinished step and comes back for skipped ones', () => {
+    expect(nextSetupStep(withDone('gmail'), 'gmail')?.key).toBe('statement')
+    expect(nextSetupStep(withDone('statement', 'scan'), 'drive')?.key).toBe('gmail')
+    expect(nextSetupStep(withDone('gmail', 'statement', 'scan'), 'drive')).toBeUndefined()
   })
 
-  it('has copy for every tour step even before answers load', () => {
-    expect(Object.values(tourCopy(null)).every((text) => text.length > 0)).toBe(true)
+  it('introduces Gmail, statements and Drive, then hands over to the first unfinished step', () => {
+    const tour = tourSteps(withDone('gmail'), null)
+    expect(tour.map((s) => s.key)).toEqual(['setup-gmail', 'setup-statement', 'setup-drive', 'add', 'split', 'setup'])
+    expect(tour.at(-1)!.body).toContain('Import a bank statement first')
+    expect(tourSteps(withDone('gmail', 'statement', 'scan', 'drive'), null).at(-1)!.title).toBe('You’re All Set')
   })
 })

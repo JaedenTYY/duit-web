@@ -1103,6 +1103,11 @@ details[open] > .disclosure::after {
   animation: rise var(--dur-base) var(--ease-out) backwards;
 }
 
+/* Expenses and Insights are two tabs of one screen: the heading and tabs stay still, only the content changes. */
+.app-content > :has(> .expenses-tabs) {
+  animation: none;
+}
+
 /* Children rise in one after another; only the first six wait, so long lists stay quick. */
 .stagger > * {
   animation: rise var(--dur-slow) var(--ease-out) backwards;

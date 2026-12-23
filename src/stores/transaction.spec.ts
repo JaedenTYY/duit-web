@@ -53,6 +53,20 @@ describe('transaction mutation integrity', () => {
     })
   })
 
+  it('knows an empty list from one that has not arrived, across failures and sign-out', async () => {
+    const store = useTransactionStore()
+    vi.mocked(listTransactions).mockRejectedValueOnce(new Error('offline'))
+    await store.fetchTransactions(true)
+    expect(store.loaded).toBe(false)
+
+    vi.mocked(listTransactions).mockResolvedValueOnce({ data: { transactions: [], hasMore: false }, meta: meta() })
+    await store.fetchTransactions(true)
+    expect(store.loaded).toBe(true)
+
+    store.reset()
+    expect(store.loaded).toBe(false)
+  })
+
   it('submits expectedVersion on update', async () => {
     vi.mocked(updateTransaction).mockResolvedValue({
       data: { ...transaction, version: 4 },

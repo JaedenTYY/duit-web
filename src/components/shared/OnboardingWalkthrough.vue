@@ -2,20 +2,11 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useHabitsStore } from '@/stores/habits'
-import { tourCopy } from '@/utils/habitGuide'
+import { useSetup } from '@/composables/useSetup'
+import { tourSteps, type TourStep } from '@/utils/habitGuide'
 
 // Targets are marked with data-tour="<key>" in App.vue and DashboardView.vue.
 // Desktop and mobile nav both carry the same key; the visible one is highlighted.
-const STEPS = [
-  { key: 'spend', title: 'Your Month at a Glance' },
-  { key: 'quick', title: 'Add in One Tap' },
-  { key: 'review', title: 'Things That Need You' },
-  { key: 'week', title: 'Your Weekly Money Review' },
-  { key: 'expenses', title: 'Every Expense, Sorted' },
-  { key: 'split', title: 'Split with Friends' },
-  { key: 'you', title: 'Make It Yours' },
-] as const
-
 const PAD = 8
 const GAP = 14
 // Share of the remaining distance covered each frame: the spotlight and card glide to a new
@@ -24,8 +15,11 @@ const EASE = 0.2
 const route = useRoute()
 const router = useRouter()
 const habits = useHabitsStore()
+const setup = useSetup()
 
 const open = ref(false)
+// Fixed when the tour opens, so a late answer from the server never moves the user to another step.
+const steps = ref<TourStep[]>([])
 const index = ref(0)
 type Box = { top: number; left: number; width: number; height: number }
 const rect = ref<Box | null>(null)
@@ -35,9 +29,9 @@ const primary = ref<HTMLButtonElement | null>(null)
 const viewport = ref({ w: window.innerWidth, h: window.innerHeight })
 const cardWidth = computed(() => Math.min(360, viewport.value.w - 32))
 
-const step = computed(() => STEPS[index.value])
-const copy = computed(() => tourCopy(habits.habits)[step.value.key])
-const isLast = computed(() => index.value === STEPS.length - 1)
+const step = computed(() => steps.value[index.value]!)
+const isLast = computed(() => index.value === steps.value.length - 1)
+const firstStep = computed(() => setup.steps.value.find((s) => !s.done))
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function findTarget(key: string): HTMLElement | null {
@@ -113,6 +107,7 @@ function track() {
 async function start() {
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   index.value = 0
+  steps.value = tourSteps(setup.steps.value, habits.habits)
   rect.value = null
   open.value = true
   await nextTick()
@@ -129,9 +124,16 @@ function close() {
   if (route.query.tour) void router.replace({ query: { ...route.query, tour: undefined } })
 }
 
+// The last step hands over to the real thing. The tour leaves the address first, so Back from there doesn't restart it.
+async function begin() {
+  const to = firstStep.value?.to
+  await router.replace({ path: '/dashboard' })
+  if (to) await router.push(to)
+}
+
 function go(delta: number) {
   const nextIndex = index.value + delta
-  if (nextIndex >= STEPS.length) return close()
+  if (nextIndex >= steps.value.length) return void begin()
   index.value = Math.max(0, nextIndex)
   void focusStep()
 }
@@ -213,12 +215,12 @@ onUnmounted(() => {
             aria-hidden="true"
           >
             <li
-              v-for="(s, i) in STEPS"
+              v-for="(s, i) in steps"
               :key="s.key"
               :class="{ on: i === index, done: i < index }"
             />
           </ol>
-          <span class="num">{{ index + 1 }} / {{ STEPS.length }}</span>
+          <span class="num">{{ index + 1 }} / {{ steps.length }}</span>
         </div>
         <Transition name="tour-swap" mode="out-in">
           <div :key="index" class="tour-copy">
@@ -226,7 +228,7 @@ onUnmounted(() => {
               {{ step.title }}
             </h2>
             <p id="tour-body">
-              {{ copy }}
+              {{ step.body }}
             </p>
           </div>
         </Transition>
@@ -236,7 +238,7 @@ onUnmounted(() => {
             class="tour-skip"
             @click="close"
           >
-            {{ isLast ? 'Close' : 'Skip' }}
+            {{ isLast ? 'Later' : 'Skip' }}
           </button>
           <button
             v-if="index > 0"
@@ -252,7 +254,7 @@ onUnmounted(() => {
             class="tour-btn"
             @click="go(1)"
           >
-            {{ isLast ? 'Start using Duit' : 'Next' }}
+            {{ !isLast ? 'Next' : firstStep ? 'Start now' : 'Done' }}
           </button>
         </div>
       </section>

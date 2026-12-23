@@ -41,6 +41,7 @@ const { gmailStore, transactionStore, route, router } = vi.hoisted(() => ({
 }))
 
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => router }))
+vi.mock('@/components/shared/SetupNext.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/stores/gmail', () => ({ useGmailStore: () => gmailStore }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => transactionStore }))
 

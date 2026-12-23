@@ -15,6 +15,7 @@ import {
 export const useAnomalyStore = defineStore('anomaly', () => {
   const anomalies = ref<AnomalyAlert[]>([])
   const loading = ref(false)
+  const loaded = ref(false)
   const resolvingIds = ref<Set<string>>(new Set())
   const error = ref<string | null>(null)
 
@@ -28,6 +29,7 @@ export const useAnomalyStore = defineStore('anomaly', () => {
       const response = await listAnomalies()
       if (!isCurrentUserScope(scope)) return
       anomalies.value = response.data
+      loaded.value = true
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return
       error.value = _extractError(err)
@@ -72,6 +74,7 @@ export const useAnomalyStore = defineStore('anomaly', () => {
   function reset() {
     anomalies.value = []
     loading.value = false
+    loaded.value = false
     resolvingIds.value = new Set()
     error.value = null
   }
@@ -79,6 +82,7 @@ export const useAnomalyStore = defineStore('anomaly', () => {
   return {
     anomalies,
     loading,
+    loaded,
     resolvingIds,
     error,
     fetchAnomalies,

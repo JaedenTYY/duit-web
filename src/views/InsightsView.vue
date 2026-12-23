@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useInsightStore } from '@/stores/insight'
+import { useAnomalyStore } from '@/stores/anomaly'
 import { currentReportingYearMonth } from '@/utils/localDateTime'
 import { formatCurrency } from '@/utils/currency'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import ExpensesTabs from '@/components/expenses/ExpensesTabs.vue'
 import SpendingBreakdown from '@/components/shared/SpendingBreakdown.vue'
 import AnomalyDashboard from '@/components/anomaly/AnomalyDashboard.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import WeeklyReviewReveal from '@/components/insights/WeeklyReviewReveal.vue'
@@ -17,10 +19,18 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 
 const store = useTransactionStore()
 const insightStore = useInsightStore()
+const anomalyStore = useAnomalyStore()
 const route = useRoute()
+const router = useRouter()
 const anomalySection = ref<HTMLElement | null>(null)
 
 const { year, month } = currentReportingYearMonth()
+
+// All expenses, not this month's: on the 1st there is still last week to review.
+const isEmpty = computed(
+  () => store.loaded && !store.transactions.length && !categories.value.length && !store.error &&
+    !insightStore.insights.length && !insightStore.error && !anomalyStore.anomalies.length
+)
 
 const categories = computed(() => store.monthlySummary?.byCategory || [])
 
@@ -49,6 +59,7 @@ onMounted(async () => {
   await Promise.allSettled([
     store.fetchMonthlySummary(year, month),
     insightStore.fetchInsights(),
+    store.transactions.length ? undefined : store.fetchTransactions(true),
   ])
   await focusAlerts()
 })
@@ -58,13 +69,22 @@ watch(() => route.hash, focusAlerts)
 
 <template>
   <div>
-    <PageHeader eyebrow="History" title="Expenses" />
+    <PageHeader title="Expenses" />
     <ExpensesTabs />
 
     <ErrorBanner :message="store.monthlySummaryError" />
     <ErrorBanner :message="insightStore.error" />
 
-    <div class="insight-grid">
+    <EmptyState
+      v-if="isEmpty"
+      icon="insights"
+      title="No insights yet"
+      message="Add some spending and Duit will sum up your week and point out anything unusual."
+      action-label="Import Spending"
+      @action="router.push('/inbox')"
+    />
+
+    <div v-else class="insight-grid">
       <!-- Left Column: Weekly Reviews & Anomalies -->
       <div>
         <section class="insight-section">
@@ -87,7 +107,7 @@ watch(() => route.hash, focusAlerts)
             :thinking="insightStore.generating"
           />
 
-          <div v-if="insightStore.loading && !insightStore.insights.length">
+          <div v-if="!insightStore.loaded && !insightStore.error">
             <LoadingSkeleton :rows="2" />
           </div>
 
@@ -162,8 +182,7 @@ watch(() => route.hash, focusAlerts)
         >
           <h2 class="section-title tone-saffron">Unusual for You</h2>
           <p class="section-lede">
-            Duit alerts you when an amount differs significantly from your usual
-            patterns. You always decide what's right.
+            Purchases that don't fit your usual spending.
           </p>
           <AnomalyDashboard />
         </section>
@@ -172,13 +191,10 @@ watch(() => route.hash, focusAlerts)
       <!-- Right Column: Monthly Category Summary -->
       <div>
         <section class="insight-section">
-          <h2 class="section-title">By Category</h2>
-          <p class="section-lede">
-            Where your spending went this month.
-          </p>
+          <h2 class="section-title">By Category This Month</h2>
 
           <LoadingSkeleton
-            v-if="store.monthlySummaryStatus === 'loading'"
+            v-if="store.monthlySummaryStatus === 'loading' && !store.monthlySummary"
             :rows="3"
           />
 

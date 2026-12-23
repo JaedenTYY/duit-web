@@ -87,7 +87,7 @@ onMounted(async () => {
 
 <template>
   <div>
-    <PageHeader eyebrow="Split" title="Friends">
+    <PageHeader title="Friends">
       <template #actions>
         <button type="button" class="round-btn" aria-label="Show my payment QR" @click="openQr">
           <AppIcon name="qr" />
@@ -122,7 +122,7 @@ onMounted(async () => {
         <div v-else-if="loaded" class="friends-card friends-empty">
           <span class="friends-empty-icon"><AppIcon name="users" /></span>
           <b>No groups yet</b>
-          <p>Create a group to track shared expenses.</p>
+          <p>For a trip or a house. Add receipts, then settle once.</p>
           <RouterLink :to="{ name: 'new-group' }" class="pill-btn">
             <AppIcon name="plus" /> Create a group
           </RouterLink>

@@ -89,6 +89,7 @@ const groupedTransactions = computed(() => {
 })
 
 const isModalOpen = ref(false)
+const isEmpty = computed(() => store.loaded && !store.transactions.length && !store.error)
 const showReceiptModal = ref(false)
 const editingTransaction = ref<Transaction | null>(null)
 const deletingIds = ref<Set<string>>(new Set())
@@ -156,9 +157,9 @@ async function handleReceiptClose() {
 
 <template>
   <div class="activity-page">
-    <PageHeader eyebrow="History" title="Expenses">
+    <PageHeader title="Expenses">
       <template #actions>
-        <button type="button" class="round-btn" aria-label="Filters" @click="showFilters = true">
+        <button v-if="!isEmpty" type="button" class="round-btn" aria-label="Filters" @click="showFilters = true">
           <AppIcon name="filter" />
           <span v-if="activeFilterCount" class="round-btn-badge">{{ activeFilterCount }}</span>
         </button>
@@ -169,7 +170,7 @@ async function handleReceiptClose() {
     </PageHeader>
     <ExpensesTabs />
 
-    <section class="expenses-total" aria-label="Total this month">
+    <section v-if="!isEmpty" class="expenses-total" aria-label="Total this month">
       <p>Total · This month</p>
       <strong class="num">{{ monthTotal.whole }}<small>{{ monthTotal.cents }}</small></strong>
       <p v-if="store.monthlySummary">
@@ -180,7 +181,7 @@ async function handleReceiptClose() {
       </p>
     </section>
 
-    <div class="expenses-search">
+    <div v-if="!isEmpty" class="expenses-search">
       <label class="sr-only" for="ledger-search">Search loaded transactions</label>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7" />
@@ -212,7 +213,7 @@ async function handleReceiptClose() {
     <ErrorBanner :message="store.error" />
 
     <LoadingSkeleton
-      v-if="store.loading && store.transactions.length === 0"
+      v-if="!store.loaded && !store.error"
       :rows="5"
     />
 
@@ -222,14 +223,20 @@ async function handleReceiptClose() {
     >
       <EmptyState
         v-if="store.transactions.length === 0"
+        icon="receipt"
         title="No expenses yet"
-        message="Add an expense to get started."
-        action-label="Add Expense"
-        @action="isModalOpen = true"
-      />
+        message="Bring in a month at once, or add them one by one."
+        action-label="Import Spending"
+        @action="router.push('/inbox')"
+      >
+        <template #actions>
+          <button type="button" class="btn b3" @click="isModalOpen = true">Type one in</button>
+        </template>
+      </EmptyState>
       <EmptyState
         v-else
-        title="No transactions found"
+        icon="filter"
+        title="Nothing matches"
         message="Try clearing your filters."
         action-label="Clear filters"
         @action="clearFilters"

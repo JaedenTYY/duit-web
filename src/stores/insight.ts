@@ -12,6 +12,7 @@ import { captureUserScopeEpoch, isCurrentUserScope } from '@/stores/resetUserSco
 export const useInsightStore = defineStore('insight', () => {
   const insights = ref<Insight[]>([])
   const loading = ref(false)
+  const loaded = ref(false)
   const generating = ref(false)
   const error = ref<string | null>(null)
 
@@ -25,6 +26,7 @@ export const useInsightStore = defineStore('insight', () => {
       const response = await listInsights()
       if (!isCurrentUserScope(scope)) return
       insights.value = response.data
+      loaded.value = true
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return
       error.value = _extractError(err)
@@ -67,6 +69,7 @@ export const useInsightStore = defineStore('insight', () => {
   function reset() {
     insights.value = []
     loading.value = false
+    loaded.value = false
     generating.value = false
     error.value = null
   }
@@ -74,6 +77,7 @@ export const useInsightStore = defineStore('insight', () => {
   return {
     insights,
     loading,
+    loaded,
     generating,
     error,
     fetchInsights,

@@ -6,7 +6,7 @@ import { formatCurrency } from '@/utils/currency'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 const anomalyStore = useAnomalyStore()
-const { anomalies, loading, resolvingIds, error } = storeToRefs(anomalyStore)
+const { anomalies, loaded, resolvingIds, error } = storeToRefs(anomalyStore)
 const expanded = ref<string | null>(null)
 onMounted(() => {
   void anomalyStore.fetchAnomalies()
@@ -23,7 +23,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
 <template>
   <div class="anomaly-list">
     <LoadingSkeleton
-      v-if="loading && !anomalies.length"
+      v-if="!loaded && !error"
       :rows="2"
       variant="list"
     /><ErrorBanner
@@ -32,7 +32,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
       action-label="Try again"
       @action="anomalyStore.fetchAnomalies"
     />
-    <p v-if="!loading && !anomalies.length && !error" class="anomaly-empty">
+    <p v-if="loaded && !anomalies.length && !error" class="anomaly-empty">
       Nothing unusual needs a review right now.
     </p>
     <article

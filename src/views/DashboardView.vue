@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { listReviewItems } from '@/api/generated/review-controller/review-controller'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useBillStore } from '@/stores/bill'
 import { useAnomalyStore } from '@/stores/anomaly'
 import { useInsightStore } from '@/stores/insight'
-import { useHabitsStore } from '@/stores/habits'
-import { recommendedActions } from '@/utils/habitGuide'
+import { useSetup } from '@/composables/useSetup'
 import { formatCurrency } from '@/utils/currency'
 import { useCountUp } from '@/composables/useCountUp'
 import { toPresentationNumber } from '@/utils/financialDecimal'
@@ -23,12 +22,13 @@ import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import { useAvatarStore } from '@/stores/avatar'
 import { useAuthStore } from '@/stores/auth'
 
+const route = useRoute()
 const router = useRouter()
 const transactions = useTransactionStore()
 const bills = useBillStore()
 const anomalies = useAnomalyStore()
 const insights = useInsightStore()
-const habits = useHabitsStore()
+const setup = useSetup()
 const avatarStore = useAvatarStore()
 const auth = useAuthStore()
 const userInitial = computed(() => (auth.user?.fullName || 'Y').charAt(0).toUpperCase())
@@ -56,22 +56,15 @@ const forFriends = computed(() => {
 })
 
 const recent = computed(() => transactions.transactions.slice(0, 5))
-// First-steps checklist: opening a task ticks it, and once every task is ticked the card is gone for good.
-// shortcut: ticks live in this browser only, move them to the preferences API if they must follow the user across devices.
-const stepsKey = `duit.firstSteps.v1:${auth.user?.id ?? 'anon'}`
-const doneSteps = ref<string[]>(JSON.parse(localStorage.getItem(stepsKey) ?? '[]'))
-function tickStep(to: string) {
-  if (doneSteps.value.includes(to)) return
-  doneSteps.value = [...doneSteps.value, to]
-  localStorage.setItem(stepsKey, JSON.stringify(doneSteps.value))
-}
-const plan = computed(() =>
-  habits.habits && transactions.transactions.length < 5
-    ? recommendedActions(habits.habits)
-    : []
+// The walkthrough points at these rows, so replaying it brings the card back even when it was hidden.
+const showSetup = computed(() => setup.active.value || route.query.tour === '1')
+const setupDone = computed(() => setup.steps.value.filter((step) => step.done).length)
+// With nothing recorded, sections that would only say "nothing yet" stay off the page. A user who hasn't
+// finished any first step is assumed new while loading, so those sections don't flash up and vanish.
+const isNew = computed(
+  () => !transactions.transactions.length && !transactions.error &&
+    (transactions.loaded || (setup.active.value && !setupDone.value))
 )
-const planDone = computed(() => plan.value.filter((action) => doneSteps.value.includes(action.to)).length)
-const showPlan = computed(() => plan.value.length > 0 && planDone.value < plan.value.length)
 const pendingAnomalies = computed(() =>
   anomalies.anomalies.filter((alert) => alert.status === 'pending')
 )
@@ -163,7 +156,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
   void Promise.allSettled([
     transactions.fetchMonthlySummary(year, month),
-    transactions.fetchTransactions(true),
+    transactions.fetchTransactions(true).then(setup.refresh),
     anomalies.fetchAnomalies(),
     insights.fetchInsights(),
   ])
@@ -230,35 +223,35 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
     <div class="home-grid">
       <div class="home-column">
-        <section v-if="showPlan" class="home-plan" aria-labelledby="home-plan-title">
-          <p class="home-plan-eyebrow">Picked For You</p>
+        <section v-if="showSetup" class="home-plan" data-tour="setup" aria-labelledby="home-plan-title">
           <div class="home-plan-head">
-            <h2 id="home-plan-title">Get Started with Duit</h2>
-            <span class="home-plan-count num">{{ planDone }} of {{ plan.length }} done</span>
+            <h2 id="home-plan-title">Get Started</h2>
+            <span class="home-plan-count num">{{ setupDone }} of {{ setup.steps.value.length }} done</span>
           </div>
           <ul>
-            <li v-for="action in plan" :key="action.to">
+            <li v-for="step in setup.steps.value" :key="step.key">
               <RouterLink
-                :to="action.to"
+                :to="step.to"
                 class="home-plan-step"
-                :class="{ done: doneSteps.includes(action.to) }"
-                @click="tickStep(action.to)"
+                :class="{ done: step.done }"
+                :data-tour="`setup-${step.key}`"
               >
                 <span class="home-plan-check" aria-hidden="true">
-                  <AppIcon v-if="doneSteps.includes(action.to)" name="check" />
+                  <AppIcon :name="step.done ? 'check' : step.icon" />
                 </span>
                 <span class="rt">
-                  <b>{{ action.title }}</b>
-                  <span>{{ action.detail }}</span>
+                  <b>{{ step.title }}</b>
+                  <span v-if="!step.done">{{ step.detail }}</span>
                 </span>
-                <span class="sr-only">{{ doneSteps.includes(action.to) ? 'Done' : 'To do' }}</span>
+                <span class="sr-only">{{ step.done ? 'Done' : 'To do' }}</span>
                 <span class="home-plan-go" aria-hidden="true">→</span>
               </RouterLink>
             </li>
           </ul>
+          <button type="button" class="home-plan-hide" @click="setup.hide">Hide this</button>
         </section>
 
-        <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
+        <section class="home-spend" aria-labelledby="home-spend-title">
           <h2 id="home-spend-title" class="home-caption">Spent So Far</h2>
 
           <LoadingSkeleton
@@ -273,21 +266,25 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               {{ spentDisplay.split(' ').slice(1).join(' ') }}
             </p>
             <p class="home-caption">
-              {{ transactions.monthlySummary?.transactionCount }}
-              {{ transactions.monthlySummary?.transactionCount === 1 ? 'expense' : 'expenses' }}
-              recorded this month
+              <template v-if="transactions.monthlySummary?.transactionCount">
+                {{ transactions.monthlySummary.transactionCount }}
+                {{ transactions.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
+                recorded this month
+              </template>
+              <template v-else>Nothing recorded this month yet</template>
             </p>
             <p v-if="forFriends" class="home-caption home-friends">
               Your share only. You also paid {{ forFriends }} for friends.
             </p>
             <SpendingBreakdown
-              :categories="transactions.monthlySummary?.byCategory || []"
+              v-if="transactions.monthlySummary?.byCategory?.length"
+              :categories="transactions.monthlySummary.byCategory"
               :currency="transactions.monthlySummary?.currency"
             />
           </template>
         </section>
 
-        <nav class="home-quick" data-tour="quick" aria-label="Quick add">
+        <nav class="home-quick" aria-label="Quick add">
           <RouterLink to="/transactions?add=1" class="home-quick-card">
             <span class="home-quick-icon"><AppIcon name="plus" /></span>
             <b>Add expense</b>
@@ -300,7 +297,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </RouterLink>
         </nav>
 
-        <section class="home-section" data-tour="review" aria-labelledby="home-review-title">
+        <section
+          v-if="!isNew || toReviewCount || anomalies.error"
+          class="home-section"
+          aria-labelledby="home-review-title"
+        >
           <h2 id="home-review-title" class="section-title tone-saffron">
             To Review
             <span v-if="toReviewCount" class="home-count tag num">{{
@@ -369,7 +370,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </p>
         </section>
 
-        <section class="home-section" aria-labelledby="home-recent-title">
+        <section v-if="!isNew" class="home-section" aria-labelledby="home-recent-title">
           <div class="home-section-heading">
             <h2 id="home-recent-title" class="section-title">Recent</h2>
             <RouterLink to="/transactions" class="home-link"
@@ -400,17 +401,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           </div>
 
           <LoadingSkeleton v-else-if="transactions.loading" :rows="2" />
-          <div v-else-if="!transactions.error" class="home-empty-card">
-            <p class="home-caption">No expenses recorded yet.</p>
-            <RouterLink to="/transactions?add=1" class="home-link"
-              >Add your first expense</RouterLink
-            >
-          </div>
         </section>
       </div>
 
-      <div class="home-column">
-        <section class="home-week" data-tour="week" aria-labelledby="home-week-title">
+      <div v-if="!isNew || latestInsight || insights.error || !showSetup" class="home-column">
+        <section v-if="!isNew || latestInsight || insights.error" class="home-week" aria-labelledby="home-week-title">
           <h2 id="home-week-title">Your Week in Review</h2>
           <ErrorBanner :message="insights.error" />
           <LoadingSkeleton
@@ -437,21 +432,29 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             </ul>
           </template>
           <p v-else-if="!insights.error" class="home-caption">
-            Record expenses to build your first weekly review.
+            A short summary of your last 7 days.
           </p>
           <RouterLink to="/insights" class="home-link">
-            Read the full review <span aria-hidden="true">→</span>
+            {{ latestInsight ? 'Read the full review' : 'Get your first review' }} <span aria-hidden="true">→</span>
           </RouterLink>
         </section>
 
-        <section class="home-section" aria-labelledby="home-tools-title">
+        <section v-if="!showSetup" class="home-section" aria-labelledby="home-tools-title">
           <h2 id="home-tools-title" class="section-title">Money Tools</h2>
           <div class="grp">
             <RouterLink to="/inbox" class="row">
               <span class="av home-tool-icon"><AppIcon name="receipt" /></span>
               <span class="rt">
                 <b>Import Spending</b>
-                <span>Receipts, bank statements, and Gmail</span>
+                <span>Gmail, bank statements and receipts</span>
+              </span>
+              <span class="home-chevron" aria-hidden="true">›</span>
+            </RouterLink>
+            <RouterLink to="/settings/privacy" class="row">
+              <span class="av home-tool-icon"><AppIcon name="cloud" /></span>
+              <span class="rt">
+                <b>Google Drive</b>
+                <span>Save receipt photos and a Sheet</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
             </RouterLink>
@@ -726,14 +729,9 @@ a.row:hover .rt b {
   height: 20px;
 }
 
-.home-week,
-.home-empty-card {
+.home-week {
   border-radius: var(--radius-card);
   background: var(--panel);
-}
-
-.home-empty-card {
-  padding: 16px 16px 8px;
 }
 
 .home-week {
@@ -816,14 +814,6 @@ a.row:hover .rt b {
   pointer-events: none;
 }
 
-.home-plan-eyebrow {
-  color: var(--saffron);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
 .home-plan h2 {
   font-size: 20px;
   line-height: 26px;
@@ -884,28 +874,39 @@ a.row:hover .rt b {
   display: grid;
   flex: none;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 2px solid rgb(255 255 255 / 0.45);
-  border-radius: 50%;
-  transition: background-color 200ms ease, border-color 200ms ease;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.12);
 }
 
 .home-plan-step.done .home-plan-check {
-  border-color: var(--saffron);
   background: var(--saffron);
   color: var(--accent-deep);
 }
 
 .home-plan-check :deep(svg) {
-  width: 15px;
-  height: 15px;
-  stroke-width: 3;
+  width: 19px;
+  height: 19px;
 }
 
 .home-plan-step.done .rt b {
   color: rgb(255 255 255 / 0.6);
   text-decoration: line-through;
+}
+
+.home-plan-hide {
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .home-plan-go {
@@ -994,6 +995,10 @@ a.row:hover .rt b {
 @media (min-width: 1080px) {
   .home-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .home-column:only-child {
+    grid-column: 1 / -1;
   }
 }
 </style>

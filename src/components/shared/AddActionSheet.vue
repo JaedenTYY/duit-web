@@ -8,6 +8,7 @@ const emit = defineEmits<{
   (event: 'scan'): void
   (event: 'manual'): void
   (event: 'split'): void
+  (event: 'open', to: string): void
 }>()
 
 const dialogRef = ref<HTMLElement | null>(null)
@@ -45,7 +46,15 @@ useDialogFocusManagement(dialogRef, { onEscape: () => emit('close') })
         </div>
         <button type="button" class="add-sheet-option" @click="emit('scan')">
           <span class="add-sheet-icon"><AppIcon name="camera" /></span>
-          <span><strong>Scan a receipt</strong><small>Review the details before saving</small></span>
+          <span><strong>Scan a receipt</strong><small>Take a photo and Duit reads it</small></span>
+        </button>
+        <button type="button" class="add-sheet-option" @click="emit('open', '/gmail')">
+          <span class="add-sheet-icon"><AppIcon name="mail" /></span>
+          <span><strong>Gmail receipts</strong><small>Find the receipts in your email</small></span>
+        </button>
+        <button type="button" class="add-sheet-option" @click="emit('open', '/statements')">
+          <span class="add-sheet-icon"><AppIcon name="card" /></span>
+          <span><strong>Bank statement</strong><small>A month of spending from one PDF</small></span>
         </button>
         <button type="button" class="add-sheet-option" @click="emit('manual')">
           <span class="add-sheet-icon"><AppIcon name="plus" /></span>

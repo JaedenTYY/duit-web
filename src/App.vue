@@ -30,7 +30,7 @@ interface NavItem {
 
 const navItems = computed<NavItem[]>(() => [
   { to: '/dashboard', label: 'Home', icon: 'home' },
-  { to: '/transactions', label: 'Expenses', icon: 'receipt', tour: 'expenses' },
+  { to: '/transactions', label: 'Expenses', icon: 'receipt' },
   {
     to: '/friends',
     label: 'Friends',
@@ -38,7 +38,7 @@ const navItems = computed<NavItem[]>(() => [
     badge: billStore.bill ? 1 : undefined,
     tour: 'split',
   },
-  { to: '/settings', label: 'Profile', icon: 'user', tour: 'you' },
+  { to: '/settings', label: 'Profile', icon: 'user' },
 ])
 
 // The tab highlight follows the tap at once instead of waiting for the next page to load;
@@ -84,9 +84,9 @@ function openManual() {
   void router.push({ path: '/transactions', query: { add: '1' } })
 }
 
-function openSplit() {
+function openPage(to: string) {
   showAddSheet.value = false
-  void router.push('/split-bill')
+  void router.push(to)
 }
 </script>
 
@@ -119,6 +119,7 @@ function openSplit() {
       <button
         type="button"
         class="sidebar-add"
+        data-tour="add"
         aria-label="Add spending"
         @click="showAddSheet = true"
       >
@@ -198,6 +199,7 @@ function openSplit() {
       <button
         type="button"
         class="mobile-scan"
+        data-tour="add"
         aria-label="Add spending"
         @click="showAddSheet = true"
       >
@@ -234,7 +236,8 @@ function openSplit() {
       @close="showAddSheet = false"
       @scan="openScan"
       @manual="openManual"
-      @split="openSplit"
+      @split="openPage('/split-bill')"
+      @open="openPage"
     />
 
     <ReceiptUploadModal

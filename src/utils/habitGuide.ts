@@ -16,19 +16,17 @@ export interface HabitOption<V extends string = string> {
 export interface HabitQuestion {
   key: HabitKey
   title: string
-  /** Names the question on the summary chip when it was skipped. */
-  topic: string
   subtitle: string
   options: HabitOption[]
 }
 
-// Order here is the order the onboarding asks them in.
+// Only questions that change what Duit shows. The API also stores income, top spending and goal,
+// but nothing uses them yet, so new users are not asked.
 export const HABIT_QUESTIONS: HabitQuestion[] = [
   {
     key: 'paymentMethod',
     title: 'How do you usually pay?',
-    topic: 'Paying',
-    subtitle: 'So Duit knows where your spending will come from.',
+    subtitle: 'So Duit can suggest the easiest way to start.',
     options: [
       { value: 'CASH', label: 'Mostly cash', hint: 'Kopitiam, pasar, hawker stalls', icon: 'receipt' },
       { value: 'CARD', label: 'Debit or credit card', hint: 'Tap, online banking, card statements', icon: 'card' },
@@ -37,34 +35,8 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
     ],
   },
   {
-    key: 'incomeCycle',
-    title: 'How does money come in?',
-    topic: 'Income',
-    subtitle: 'Helps us frame your month around your real cash flow.',
-    options: [
-      { value: 'MONTHLY', label: 'Monthly salary', hint: 'Gaji once a month', icon: 'card' },
-      { value: 'BIWEEKLY', label: 'Every two weeks', hint: 'Shift or part-time pay', icon: 'list' },
-      { value: 'IRREGULAR', label: 'It varies', hint: 'Freelance, gig, or commission', icon: 'insights' },
-      { value: 'ALLOWANCE', label: 'Allowance or PTPTN', hint: 'Student or family support', icon: 'user' },
-    ],
-  },
-  {
-    key: 'topSpendArea',
-    title: 'Where does most of it go?',
-    topic: 'Spending',
-    subtitle: 'We’ll keep a closer eye on this in your weekly review.',
-    options: [
-      { value: 'FOOD', label: 'Food & drinks', hint: 'Makan, coffee, delivery', icon: 'receipt' },
-      { value: 'TRANSPORT', label: 'Getting around', hint: 'Grab, petrol, tolls, LRT', icon: 'link' },
-      { value: 'SHOPPING', label: 'Shopping', hint: 'Shopee, Lazada, malls', icon: 'card' },
-      { value: 'BILLS', label: 'Bills & rent', hint: 'Rent, utilities, phone', icon: 'home' },
-      { value: 'FUN', label: 'Fun & hobbies', hint: 'Movies, games, trips', icon: 'insights' },
-    ],
-  },
-  {
     key: 'splitFrequency',
     title: 'How often do you split bills?',
-    topic: 'Splitting',
     subtitle: 'Group dinners, shared rides, house expenses.',
     options: [
       { value: 'RARELY', label: 'Rarely', hint: 'Mostly just me', icon: 'user' },
@@ -72,83 +44,80 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
       { value: 'WEEKLY', label: 'Every week', hint: 'Housemates, colleagues, regular gang', icon: 'users' },
     ],
   },
-  {
-    key: 'primaryGoal',
-    title: 'What do you want Duit to help with most?',
-    topic: 'Goal',
-    subtitle: 'We’ll put this front and centre on your home screen.',
-    options: [
-      { value: 'TRACK', label: 'See where my money goes', hint: 'No more month-end surprises', icon: 'list' },
-      { value: 'SAVE', label: 'Spend less, save more', hint: 'Spot easy wins each week', icon: 'insights' },
-      { value: 'CATCH_UNUSUAL', label: 'Catch unusual charges', hint: 'Know when something looks off', icon: 'check' },
-      { value: 'SPLIT_FAIRLY', label: 'Split costs fairly', hint: 'Stop chasing friends for money', icon: 'users' },
-    ],
-  },
 ]
 
-export interface HabitAction {
+export type SetupKey = 'gmail' | 'statement' | 'scan' | 'drive'
+
+export interface SetupStep {
+  key: SetupKey
   title: string
   detail: string
   to: string
   icon: AppIconName
 }
 
-const CAPTURE_ACTION: Record<NonNullable<FinancialHabitsResponse['paymentMethod']>, HabitAction> = {
-  CASH: { title: 'Scan your next receipt', detail: 'Cash leaves no trail, so a quick photo keeps it on record.', to: '/inbox', icon: 'camera' },
-  CARD: { title: 'Import a bank statement', detail: 'Upload a PDF statement to bring in a month of card spending at once.', to: '/statements', icon: 'card' },
-  EWALLET: { title: 'Connect Gmail Receipts', detail: 'Pull e-wallet and online-order receipts in automatically.', to: '/gmail', icon: 'mail' },
-  MIXED: { title: 'Set up your imports', detail: 'Receipts, statements and Gmail all land in one place.', to: '/inbox', icon: 'receipt' },
+const SETUP: Record<SetupKey, SetupStep> = {
+  gmail: { key: 'gmail', title: 'Connect Gmail', detail: 'Find the receipts in your email', to: '/gmail', icon: 'mail' },
+  statement: { key: 'statement', title: 'Import a bank statement', detail: 'A month of spending from one PDF', to: '/statements', icon: 'card' },
+  scan: { key: 'scan', title: 'Scan a receipt', detail: 'Take a photo and Duit reads it', to: '/inbox?scan=1', icon: 'camera' },
+  drive: { key: 'drive', title: 'Save to Google Drive', detail: 'Keep your receipt photos', to: '/settings/privacy', icon: 'cloud' },
 }
 
-const GOAL_ACTION: Record<NonNullable<FinancialHabitsResponse['primaryGoal']>, HabitAction> = {
-  TRACK: { title: 'Add your first expense', detail: 'Every entry makes your monthly picture sharper.', to: '/transactions?add=1', icon: 'plus' },
-  SAVE: { title: 'Open your weekly review', detail: 'See what changed this week and where you could cut back.', to: '/insights', icon: 'insights' },
-  CATCH_UNUSUAL: { title: 'Check unusual spending', detail: 'Duit flags charges that don’t fit your usual pattern.', to: '/insights#anomalies', icon: 'check' },
-  SPLIT_FAIRLY: { title: 'Split your next bill', detail: 'Share a receipt link and let friends claim their items.', to: '/split-bill', icon: 'users' },
+const FIRST_STEP: Record<NonNullable<FinancialHabitsResponse['paymentMethod']>, SetupKey> = {
+  CASH: 'scan',
+  CARD: 'statement',
+  EWALLET: 'gmail',
+  MIXED: 'gmail',
 }
 
-const SPLIT_ACTION: HabitAction = {
-  title: 'Split a shared bill',
-  detail: 'You split often, so start a split straight from a receipt.',
-  to: '/split-bill',
-  icon: 'users',
+/** Every way to fill Duit, starting with the one that suits how the user pays. Drive is last: it needs receipts. */
+export function setupSteps(habits: Pick<FinancialHabitsResponse, 'paymentMethod'> | null): SetupStep[] {
+  const first = habits?.paymentMethod ? FIRST_STEP[habits.paymentMethod] : 'gmail'
+  const rest = (['gmail', 'statement', 'scan', 'drive'] as const).filter((key) => key !== first)
+  return [first, ...rest].map((key) => SETUP[key])
 }
 
-/** Up to three first steps, most relevant first, never repeating a destination. */
-export function recommendedActions(
-  habits: Pick<FinancialHabitsResponse, 'paymentMethod' | 'primaryGoal' | 'splitFrequency'>
-): HabitAction[] {
-  const candidates = [
-    habits.paymentMethod ? CAPTURE_ACTION[habits.paymentMethod] : undefined,
-    habits.primaryGoal ? GOAL_ACTION[habits.primaryGoal] : undefined,
-    ...(habits.splitFrequency && habits.splitFrequency !== 'RARELY' ? [SPLIT_ACTION] : []),
+/** The next unfinished step after the current one, wrapping round to any that were skipped. */
+export function nextSetupStep<S extends { key: SetupKey; done: boolean }>(steps: S[], current: SetupKey): S | undefined {
+  const at = steps.findIndex((step) => step.key === current)
+  return [...steps.slice(at + 1), ...steps.slice(0, Math.max(at, 0))].find((step) => !step.done)
+}
+
+export interface TourStep {
+  /** Matches data-tour="<key>" on the part of the page to point at. */
+  key: string
+  title: string
+  body: string
+}
+
+const SETUP_TOUR: Partial<Record<SetupKey, Omit<TourStep, 'key'>>> = {
+  gmail: {
+    title: 'Receipts from Your Gmail',
+    body: 'Duit finds receipts in your last 30 days of email. You choose which ones to add.',
+  },
+  statement: {
+    title: 'A Month from One PDF',
+    body: 'Upload a bank statement and Duit lists your spending for you to check.',
+  },
+  drive: {
+    title: 'A Copy in Your Google Drive',
+    body: 'Save each receipt photo to your own Drive, or export your expenses to a Google Sheet.',
+  },
+}
+
+/** The walkthrough: each import on Home, then adding by hand, friends, and the best first step. */
+export function tourSteps(steps: (SetupStep & { done: boolean })[], habits: FinancialHabitsResponse | null): TourStep[] {
+  const first = steps.find((step) => !step.done)
+  return [
+    ...steps.flatMap(({ key }) => (SETUP_TOUR[key] ? [{ key: `setup-${key}`, ...SETUP_TOUR[key] }] : [])),
+    { key: 'add', title: 'Add Anything Here', body: 'Tap + to scan a receipt, type in an expense or split a bill.' },
+    {
+      key: 'split',
+      title: 'Split with Friends',
+      body: `${habits?.splitFrequency === 'WEEKLY' ? 'You split every week, so you’ll be here often. ' : ''}Share a link and friends pick what they had. They don’t need an account.`,
+    },
+    first
+      ? { key: 'setup', title: 'Ready to Start?', body: `${first.title} first. The rest will wait for you here on Home.` }
+      : { key: 'setup', title: 'You’re All Set', body: 'Everything is connected. You can replay this from Profile.' },
   ]
-  const seen = new Set<string>()
-  return candidates.filter((action): action is HabitAction => !!action && !seen.has(action.to) && !!seen.add(action.to)).slice(0, 3)
-}
-
-export function optionLabel(key: HabitKey, value: string): string {
-  return HABIT_QUESTIONS.find((q) => q.key === key)?.options.find((o) => o.value === value)?.label ?? value
-}
-
-/** Tour copy that refers back to what the user told us. */
-export function tourCopy(habits: FinancialHabitsResponse | null) {
-  const area = habits?.topSpendArea ? optionLabel('topSpendArea', habits.topSpendArea).toLowerCase() : 'your top category'
-  const capture = habits?.paymentMethod ? CAPTURE_ACTION[habits.paymentMethod] : null
-  return {
-    spend: habits?.incomeCycle === 'IRREGULAR'
-      ? 'Your running total for the month. With income that varies, this is the number to glance at before big spends.'
-      : 'Your running total for the month, broken down by category as you record spending.',
-    quick: capture ? `Add an expense or start a group for a trip. Based on how you pay, a good first step is: ${capture.title}.`
-      : 'Add an expense in seconds, or start a group for a trip or day out. The + button below scans a receipt.',
-    review: habits?.primaryGoal === 'CATCH_UNUSUAL'
-      ? 'This is where unusual charges show up first. You said this matters most, so it’s at the top.'
-      : 'Unusual charges and bills waiting on friends show up here, so nothing slips past you.',
-    week: `Every week Duit summarises what changed, with a closer look at ${area}.`,
-    expenses: 'Every expense in one list. Filter by category, amount or source, and open Insights for the AI review.',
-    split: habits?.splitFrequency === 'WEEKLY'
-      ? 'You split every week, so this will be a regular stop: groups, quick splits and invite links. Friends need no account.'
-      : 'Groups, quick splits and invite links live here. Friends claim their items without creating an account.',
-    you: 'Add your payment QR so friends can pay you back, pick your currency, and replay this walkthrough anytime.',
-  }
 }

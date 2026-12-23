@@ -46,6 +46,7 @@ test('cross-user category summary cache is cleared before a second user sees del
 
   await startAtLogin(page)
   await submitLogin(page, userA.email)
+  await spaNavigate(page, '/transactions')
   await spaNavigate(page, '/insights')
   await expect(page.getByText('USER_A_PRIVATE_CATEGORY', { exact: true })).toBeVisible()
 
@@ -54,6 +55,7 @@ test('cross-user category summary cache is cleared before a second user sees del
   await expect(page).toHaveURL(/\/login/)
 
   await submitLogin(page, userB.email)
+  await spaNavigate(page, '/transactions')
   await spaNavigate(page, '/insights')
 
   await expect(page.getByText('USER_A_PRIVATE_CATEGORY')).toHaveCount(0)
@@ -116,6 +118,7 @@ test('in-flight user A category summary response cannot commit after user B logs
 
   await startAtLogin(page)
   await submitLogin(page, userA.email)
+  await spaNavigate(page, '/transactions')
   await spaNavigate(page, '/insights')
   await expect(page.getByText('USER_A_PRIVATE_CATEGORY')).toHaveCount(0)
 
@@ -124,6 +127,7 @@ test('in-flight user A category summary response cannot commit after user B logs
   await expect(page).toHaveURL(/\/login/)
 
   await submitLogin(page, userB.email)
+  await spaNavigate(page, '/transactions')
   await spaNavigate(page, '/insights')
   await expect(page.getByText('USER_A_PRIVATE_CATEGORY')).toHaveCount(0)
   await expect(page.getByText('USER_B_PRIVATE_CATEGORY')).toHaveCount(0)

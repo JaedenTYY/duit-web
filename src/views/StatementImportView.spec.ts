@@ -47,6 +47,7 @@ const { statementStore, transactionStore } = vi.hoisted(() => ({
   },
 }))
 
+vi.mock('@/components/shared/SetupNext.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/api/generated/usage-controller/usage-controller', () => ({ getUsage: vi.fn().mockResolvedValue({ data: [] }) }))
 vi.mock('@/stores/statement', () => ({ useStatementStore: () => statementStore }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => transactionStore }))
