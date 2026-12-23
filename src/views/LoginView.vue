@@ -93,7 +93,9 @@ function toggleMode() {
   mode.value = nextMode
   apiError.value = null
   cooldown.clear()
-  void router.replace({ name: nextMode })
+  // Keep where to go next, so someone invited to a split still lands on it after switching forms.
+  const { redirect } = route.query
+  void router.replace({ name: nextMode, query: redirect ? { redirect } : {} })
 }
 
 function sessionExpiryFailure(): ApiFailureDetails | null {

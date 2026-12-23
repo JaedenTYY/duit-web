@@ -191,5 +191,5 @@ test('privacy export, Gmail disconnect, account deletion, and guest access lifec
   await expect(page).toHaveURL('/')
   await page.goto('/guest/bills/public-share-token')
   await expect(page.getByText('Guest-safe bill')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Which one is you?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Continue as guest' })).toBeVisible()
 })

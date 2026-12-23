@@ -19,6 +19,7 @@ import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
+import SplitInvite from '@/components/bill/SplitInvite.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
@@ -26,7 +27,6 @@ const router = useRouter()
 const group = ref<SplitGroupResponse | null>(null)
 const error = ref<string | null>(null)
 const busy = ref(false)
-const displayName = ref('')
 
 // The same page serves the owner (/split-groups/:id) and guests (/guest/groups/:shareToken).
 const ownerGroupId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
@@ -112,7 +112,7 @@ async function run(action: () => Promise<{ data: SplitGroupResponse }>, fallback
   }
 }
 
-async function join() {
+async function join(displayName: string) {
   const token = guestShareToken.value
   if (!token) return
   const operationKey = `duit_group_join_operation_${token}`
@@ -123,7 +123,7 @@ async function join() {
   try {
     const { data } = await joinSplitGroup(
       token,
-      { displayName: displayName.value.trim() },
+      { displayName },
       { 'Idempotency-Key': idempotencyKey },
     )
     localStorage.setItem(memberKey(token), data.memberToken)
@@ -187,23 +187,7 @@ function toggleOpen() {
 
     <ErrorBanner :message="error" />
 
-    <form v-if="needsJoin" class="group-card" @submit.prevent="join">
-      <h2>Which one is you?</h2>
-      <p>Enter your name once. You'll pick your items on every receipt in this group.</p>
-      <label for="group-member-name">Your name</label>
-      <input
-        id="group-member-name"
-        v-model="displayName"
-        required
-        maxlength="120"
-        autocomplete="name"
-        placeholder="e.g. Aina or Mei Ling"
-        class="group-input"
-      />
-      <button type="submit" class="btn b1" :disabled="busy || !displayName.trim() || !isOpen">
-        {{ busy ? 'Joining…' : 'Join group' }}
-      </button>
-    </form>
+    <SplitInvite v-if="needsJoin" :busy="busy" :disabled="!isOpen" @guest="join" @account="join" />
 
     <div v-if="group" class="group-layout">
       <div class="group-column">
@@ -357,15 +341,6 @@ main {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
-}
-.group-input {
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-field);
-  background: #ffffff;
-  color: var(--ink);
-  font-size: 15px;
 }
 .group-row {
   display: flex;

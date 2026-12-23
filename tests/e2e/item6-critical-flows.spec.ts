@@ -192,10 +192,17 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-owner-split.png'), fullPage: true })
 
+  // The friend opens the link on their own device, signed out.
+  refreshActive = false
   await page.goto('/guest/bills/share-token-1')
+  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('duit-split-invite.png'), fullPage: true })
+  await page.getByRole('button', { name: 'Continue as guest' }).click()
   await expect(page.getByRole('heading', { name: 'Which one is you?' })).toBeVisible()
   await page.getByLabel('Your name').fill('Alex')
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-guest-split.png'), fullPage: true })
@@ -212,8 +219,10 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     expectedAllocationVersion: 0,
   })
 
+  refreshActive = true
   await page.goto('/split-bill/bill-1')
   await expect(page.getByText('Alex')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pick my items' })).toBeVisible()
   await page.getByRole('button', { name: 'Mark paid' }).click()
   await expect(page.getByText(/Paid/)).toBeVisible()
   expect(paidPayload).toMatchObject({
@@ -223,6 +232,55 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   })
 })
 }
+
+test('an invited friend signs up, picks items, adds the share and continues to the walkthrough', async ({ page }) => {
+  let refreshActive = false
+  let selected = false
+  let sharePayload: Record<string, unknown> | null = null
+  await page.route('**/api/**', async (route) => {
+    const request = route.request()
+    const path = apiPath(request.url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/register') {
+      refreshActive = true
+      return route.fulfill(ok(authResponse()))
+    }
+    if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse()) : authError())
+    if (path === '/financial-habits') return route.fulfill(ok({ habits: null }))
+    if (path === '/guest/bills/share-token-1') return route.fulfill(ok(guestBill({ selected })))
+    if (path === '/bills/shared/share-token-1/join') {
+      return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
+    }
+    if (path === '/guest/bills/share-token-1/items') {
+      selected = true
+      return route.fulfill(ok(guestSummary({ selected })))
+    }
+    if (path === '/bills/shared/share-token-1/expense') {
+      sharePayload = JSON.parse(request.postData() ?? '{}')
+      return route.fulfill(ok({ ...guestSummary({ selected }), inExpenses: true }))
+    }
+    return route.fulfill(ok([]))
+  })
+
+  await page.goto('/guest/bills/share-token-1')
+  // Through the login form first, to prove switching to sign-up keeps the way back.
+  await page.getByRole('link', { name: 'Log in' }).click()
+  await page.locator('.auth-switch-btn').click()
+  await page.locator('#auth-name').fill('Mei Ling')
+  await page.fill('input[type="email"]', user.email)
+  await page.fill('input[type="password"]', 'item6-password')
+  await page.click('[data-testid="auth-submit"]')
+
+  await expect(page).toHaveURL(/\/guest\/bills\/share-token-1/)
+  await page.getByRole('button', { name: 'Pick my items' }).click()
+  await page.getByRole('button', { name: /Nasi lemak/ }).click()
+  await page.getByRole('button', { name: 'Add to my expenses' }).click()
+  await expect(page.getByRole('heading', { name: 'Added to your expenses' })).toBeVisible()
+  expect(sharePayload).toEqual({ participantToken: 'participant-token-1' })
+  await page.getByRole('link', { name: 'Continue to Duit' }).click()
+  await expect(page).toHaveURL(/\/welcome/)
+})
 
 test('expired guest links leave owner settlement available and closed bills disable it', async ({ page }) => {
   let authenticated = false

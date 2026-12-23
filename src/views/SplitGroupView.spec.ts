@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import SplitGroupView from './SplitGroupView.vue'
 
 const { route, router, api, billApi, guestApi } = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ function group(viewerParticipantToken: string | null = 'participant-alex') {
 
 describe('SplitGroupView', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     vi.clearAllMocks()
     localStorage.clear()
     route.params = { shareToken: 'group-share' }
@@ -93,7 +95,8 @@ describe('SplitGroupView', () => {
     const wrapper = mount(SplitGroupView)
     await flushPromises()
 
-    await wrapper.get('#group-member-name').setValue('Mei')
+    await wrapper.findAll('button').find(button => button.text() === 'Continue as guest')!.trigger('click')
+    await wrapper.get('#guest-name').setValue('Mei')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -103,7 +106,7 @@ describe('SplitGroupView', () => {
       { 'Idempotency-Key': expect.any(String) },
     )
     expect(localStorage.getItem('duit_group_member_group-share')).toBe('member-new')
-    expect(wrapper.find('#group-member-name').exists()).toBe(false)
+    expect(wrapper.find('#guest-name').exists()).toBe(false)
   })
 
   it('takes a discount off a receipt using its latest version', async () => {

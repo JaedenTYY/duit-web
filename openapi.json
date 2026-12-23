@@ -891,6 +891,10 @@
             "format" : "uuid",
             "type" : "string"
           },
+          "isOwner" : {
+            "description" : "The bill owner's own items, so there is nothing for them to pay back.",
+            "type" : "boolean"
+          },
           "isPaid" : {
             "type" : "boolean"
           },
@@ -938,7 +942,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "allocationVersion", "discountShare", "displayName", "id", "isPaid", "joinedAt", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "updatedAt" ],
+        "required" : [ "allocationVersion", "discountShare", "displayName", "id", "isOwner", "isPaid", "joinedAt", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "updatedAt" ],
         "type" : "object"
       },
       "BillPaymentQrProfileRequest" : {
@@ -1088,7 +1092,7 @@
             "type" : "integer"
           },
           "participantCount" : {
-            "description" : "People who joined the bill link.",
+            "description" : "Other people on the bill. The owner's own row is not counted.",
             "format" : "int32",
             "type" : "integer"
           },
@@ -1806,6 +1810,10 @@
           "displayName" : {
             "type" : "string"
           },
+          "inExpenses" : {
+            "description" : "This person is signed in to Duit and the bill is in their expenses.",
+            "type" : "boolean"
+          },
           "isPaid" : {
             "type" : "boolean"
           },
@@ -1860,7 +1868,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "allocationVersion", "currency", "discountShare", "displayName", "isPaid", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
+        "required" : [ "allocationVersion", "currency", "discountShare", "displayName", "inExpenses", "isPaid", "lineAdjustmentShare", "selectedItems", "serviceChargeShare", "subtotalShare", "taxShare", "totalAdjustmentShare", "totalOwed", "unallocatedServiceCharge", "unallocatedSubtotal", "unallocatedTax", "unallocatedTotal" ],
         "type" : "object"
       },
       "GuestPaymentQrProfileResponse" : {
@@ -2356,6 +2364,22 @@
           }
         },
         "required" : [ "file" ],
+        "type" : "object"
+      },
+      "RecordShareRequest" : {
+        "properties" : {
+          "fxRate" : {
+            "description" : "MYR per unit of the bill's currency, as a plain decimal string. Required unless the bill is in MYR.",
+            "type" : "string"
+          },
+          "participantToken" : {
+            "description" : "Opaque guest participant capability token.",
+            "maxLength" : 128,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "participantToken" ],
         "type" : "object"
       },
       "RegisterRequest" : {
@@ -5427,6 +5451,272 @@
             "description" : "Service Unavailable"
           }
         },
+        "tags" : [ "bill-controller" ]
+      }
+    },
+    "/bills/shared/{shareToken}/expense" : {
+      "post" : {
+        "description" : "Safe to repeat. A recorded share follows the split until the user edits that expense.",
+        "operationId" : "recordSharedBillExpense",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shareToken",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecordShareRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseGuestBillSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Add the signed-in user's part of a shared bill to their expenses",
+        "tags" : [ "bill-controller" ]
+      }
+    },
+    "/bills/shared/{shareToken}/join" : {
+      "post" : {
+        "description" : "Uses the account name. Also how a bill's owner picks their own items. Repeating it returns the same participant.",
+        "operationId" : "joinSharedBill",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "shareToken",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseJoinBillResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Join a shared bill as the signed-in user",
         "tags" : [ "bill-controller" ]
       }
     },

@@ -113,6 +113,13 @@ describe('LoginView validation and submission', () => {
     expect(mocks.register).not.toHaveBeenCalled()
   })
 
+  it('keeps the redirect when switching to sign-up, so a split invite is not lost', async () => {
+    mocks.route.query = { redirect: '/guest/bills/share-1', reason: 'session-expired' }
+    const wrapper = mount(LoginView)
+    await wrapper.get('.auth-switch-btn').trigger('click')
+    expect(mocks.replace).toHaveBeenCalledWith({ name: 'register', query: { redirect: '/guest/bills/share-1' } })
+  })
+
   it.each(['', 'not-an-email', '.aina@example.com', 'aina..rahman@example.com', 'aina@example'])('rejects invalid email %j with the existing message', async email => {
     const wrapper = await submit(email, 'password')
     expect(wrapper.text()).toContain('Enter a valid email address.')

@@ -26,7 +26,8 @@ const emit = defineEmits<{
           participant.selectedItems.length === 1 ? '' : 's'
         }}
         ·
-        <span :class="participant.isPaid ? 'is-paid' : 'is-waiting'">{{
+        <span v-if="participant.isOwner">You</span>
+        <span v-else :class="participant.isPaid ? 'is-paid' : 'is-waiting'">{{
           participant.isPaid ? 'Paid' : 'Waiting for payment'
         }}</span>
       </p>
@@ -54,13 +55,14 @@ const emit = defineEmits<{
     <div class="participant-end">
       <strong>{{ formatCurrency(participant.totalOwed, currency) }}</strong
       ><button
+        v-if="!participant.isOwner"
         type="button"
         :disabled="saving"
         @click="emit('toggle-paid', participant.id, !participant.isPaid)"
       >
         {{ participant.isPaid ? 'Mark unpaid' : 'Mark paid' }}
       </button><button
-        v-if="!participant.isPaid && Number(participant.totalOwed) > 0"
+        v-if="!participant.isOwner && !participant.isPaid && Number(participant.totalOwed) > 0"
         type="button"
         @click="emit('remind', participant.id)"
       >
