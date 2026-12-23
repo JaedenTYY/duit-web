@@ -45,6 +45,7 @@ vi.mock('@/composables/useRetryAfterCooldown', () => ({
   }),
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mocks.auth }))
+vi.mock('@/components/shared/SetupNext.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/stores/avatar', () => ({ useAvatarStore: () => ({ removeForDeletedAccount: mocks.removeForDeletedAccount }) }))
 vi.mock('@/stores/gmail', () => ({
   useGmailStore: () => ({

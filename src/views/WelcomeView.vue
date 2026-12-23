@@ -4,12 +4,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useHabitsStore } from '@/stores/habits'
 import type { SaveFinancialHabitsRequest } from '@/api/generated/model'
-import {
-  HABIT_QUESTIONS,
-  optionLabel,
-  recommendedActions,
-  type HabitKey,
-} from '@/utils/habitGuide'
+import { HABIT_QUESTIONS, type HabitKey } from '@/utils/habitGuide'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 
@@ -18,30 +13,31 @@ const auth = useAuthStore()
 const habitsStore = useHabitsStore()
 
 const answers = reactive<Partial<Record<HabitKey, string>>>({})
-// 0..4 = questions, 5 = summary
 const step = ref(0)
+// Changing answers from Profile goes back there instead of starting the walkthrough again.
+const retaking = ref(false)
 const direction = ref<'forward' | 'back'>('forward')
 const heading = ref<HTMLElement | null>(null)
 
 const total = HABIT_QUESTIONS.length
-const onSummary = computed(() => step.value === total)
+const isLast = computed(() => step.value === total - 1)
 const question = computed(() => HABIT_QUESTIONS[step.value])
 const firstName = computed(() => auth.user?.fullName?.split(' ')[0] || 'there')
-const plan = computed(() => recommendedActions(answers as SaveFinancialHabitsRequest))
 const edited = new Set<HabitKey>()
 
 onMounted(async () => {
-  // Retaking from Settings: start from the saved answers.
   await habitsStore.load()
   const saved = habitsStore.habits
-  if (saved) HABIT_QUESTIONS.forEach(({ key }) => {
+  retaking.value = saved !== null
+  // Saving replaces every answer, so earlier ones that are no longer asked are sent back unchanged.
+  if (saved) for (const key of ['paymentMethod', 'incomeCycle', 'topSpendArea', 'splitFrequency', 'primaryGoal'] as const) {
     if (!edited.has(key)) answers[key] = saved[key] ?? undefined
-  })
+  }
 })
 
 async function goTo(index: number) {
   direction.value = index >= step.value ? 'forward' : 'back'
-  step.value = Math.min(Math.max(index, 0), total)
+  step.value = Math.min(Math.max(index, 0), total - 1)
   await nextTick()
   heading.value?.focus()
 }
@@ -54,12 +50,13 @@ function choose(value: string) {
 function skip() {
   edited.add(question.value.key)
   delete answers[question.value.key]
-  void goTo(step.value + 1)
+  void next()
 }
 
-async function finish() {
+async function next() {
+  if (!isLast.value) return goTo(step.value + 1)
   const saved = await habitsStore.save(answers as SaveFinancialHabitsRequest)
-  if (saved) await router.replace({ path: '/dashboard', query: { tour: '1' } })
+  if (saved) await router.replace(retaking.value ? '/settings' : { path: '/dashboard', query: { tour: '1' } })
 }
 </script>
 
@@ -78,10 +75,7 @@ async function finish() {
         class="wordmark-i"
         aria-hidden="true"
       >ı</span>t</span>
-      <span
-        v-if="!onSummary"
-        class="welcome-count num"
-      >{{ step + 1 }} of {{ total }}</span>
+      <span class="welcome-count num">{{ step + 1 }} of {{ total }}</span>
     </header>
 
     <ol
@@ -105,7 +99,6 @@ async function finish() {
         @after-enter="heading?.focus()"
       >
         <section
-          v-if="!onSummary"
           :key="question.key"
           class="welcome-step"
         >
@@ -113,13 +106,7 @@ async function finish() {
             v-if="step === 0"
             class="welcome-eyebrow"
           >
-            Hi {{ firstName }} · 5 quick questions
-          </p>
-          <p
-            v-else
-            class="welcome-eyebrow"
-          >
-            About your money
+            Hi {{ firstName }}, two quick questions
           </p>
           <h1
             ref="heading"
@@ -164,6 +151,8 @@ async function finish() {
             </label>
           </fieldset>
 
+          <ErrorBanner :message="habitsStore.error" />
+
           <div class="welcome-nav">
             <button
               v-if="step > 0"
@@ -173,90 +162,25 @@ async function finish() {
             >
               ← Back
             </button>
-            <button type="button" class="welcome-back" @click="skip">
-              Skip this question
+            <button type="button" class="welcome-back" :disabled="habitsStore.saving" @click="skip">
+              Skip
             </button>
             <button
               v-if="answers[question.key]"
               type="button"
               class="welcome-next"
-              @click="goTo(step + 1)"
+              :disabled="habitsStore.saving"
+              @click="next"
             >
-              Continue →
+              {{ habitsStore.saving ? 'Saving…' : !isLast ? 'Continue →' : retaking ? 'Save' : 'Show me around →' }}
             </button>
           </div>
-        </section>
-
-        <section
-          v-else
-          key="summary"
-          class="welcome-step"
-        >
-          <p class="welcome-eyebrow">
-            All set, {{ firstName }}
-          </p>
-          <h1
-            ref="heading"
-            tabindex="-1"
-          >
-            Here’s Your Duit Plan
-          </h1>
-          <p class="welcome-sub">
-            {{ plan.length ? 'These suggestions are based on your answers.' : 'You can answer these questions later in Settings.' }}
-          </p>
-
-          <ol v-if="plan.length" class="welcome-plan">
-            <li
-              v-for="(action, i) in plan"
-              :key="action.to"
-            >
-              <span class="welcome-plan-num num">{{ i + 1 }}</span>
-              <span class="welcome-option-text">
-                <b>{{ action.title }}</b>
-                <small>{{ action.detail }}</small>
-              </span>
-            </li>
-          </ol>
-
-          <div
-            class="welcome-recap"
-            aria-label="Your answers"
-          >
-            <button
-              v-for="(q, i) in HABIT_QUESTIONS"
-              :key="q.key"
-              type="button"
-              class="chipf"
-              :aria-label="`Change answer: ${q.title}`"
-              @click="goTo(i)"
-            >
-              {{ answers[q.key] ? optionLabel(q.key, answers[q.key]!) : `${q.topic}: skipped` }}
-            </button>
-          </div>
-
-          <ErrorBanner :message="habitsStore.error" />
-
-          <button
-            type="button"
-            class="btn b1"
-            :disabled="habitsStore.saving"
-            @click="finish"
-          >
-            {{ habitsStore.saving ? 'Saving…' : 'Show me around' }}
-          </button>
-          <button
-            type="button"
-            class="welcome-back"
-            @click="goTo(total - 1)"
-          >
-            ← Back
-          </button>
         </section>
       </Transition>
     </main>
 
     <p class="welcome-privacy">
-      Your answers stay in your Duit account and only shape what we suggest. Change them anytime in Settings.
+      Only used to suggest where to start. Change your answers anytime in Profile.
     </p>
   </div>
 </template>
@@ -308,7 +232,8 @@ async function finish() {
 
 .welcome-progress {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -371,8 +296,7 @@ async function finish() {
   border: 0;
 }
 
-.welcome-option,
-.welcome-plan li {
+.welcome-option {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -406,8 +330,7 @@ async function finish() {
   background: var(--accent-tint);
 }
 
-.welcome-option-icon,
-.welcome-plan-num {
+.welcome-option-icon {
   display: grid;
   flex: none;
   place-items: center;
@@ -469,6 +392,7 @@ async function finish() {
 
 .welcome-nav {
   display: flex;
+  gap: 20px;
   justify-content: space-between;
   min-height: 44px;
 }
@@ -488,27 +412,6 @@ async function finish() {
 .welcome-next {
   margin-inline-start: auto;
   color: var(--accent);
-}
-
-.welcome-plan {
-  display: grid;
-  gap: 10px;
-  margin: 8px 0 4px;
-  padding: 0;
-  list-style: none;
-}
-
-.welcome-plan-num {
-  background: var(--accent);
-  color: #fff;
-  font-weight: 700;
-}
-
-.welcome-recap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
 }
 
 .welcome-privacy {

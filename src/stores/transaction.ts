@@ -43,6 +43,8 @@ export const useTransactionStore = defineStore('transaction', () => {
   const monthlySummaryStatus = ref<'idle' | 'loading' | 'loaded' | 'error'>('idle')
   const monthlySummaryError = ref<string | null>(null)
   const loading = ref(false)
+  // True once the server has answered, so an empty list can be told apart from one that hasn't arrived.
+  const loaded = ref(false)
   const submitting = ref(false)
   const error = ref<string | null>(null)
   const nextCursor = ref<string | null>(null)
@@ -79,6 +81,7 @@ export const useTransactionStore = defineStore('transaction', () => {
       nextCursor.value = data.nextCursor ?? null
       nextCursorId.value = data.nextCursorId ?? null
       hasMore.value = data.hasMore
+      loaded.value = true
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope) || generation !== fetchGeneration) return
       error.value = _extractError(err)
@@ -250,6 +253,7 @@ export const useTransactionStore = defineStore('transaction', () => {
     monthlySummaryStatus.value = 'idle'
     monthlySummaryError.value = null
     loading.value = false
+    loaded.value = false
     submitting.value = false
     error.value = null
     nextCursor.value = null
@@ -280,6 +284,7 @@ export const useTransactionStore = defineStore('transaction', () => {
     monthlySummaryStatus,
     monthlySummaryError,
     loading,
+    loaded,
     submitting,
     error,
     nextCursor,

@@ -83,7 +83,7 @@ async function handleLogout() {
 
 <template>
   <div class="you-page">
-    <PageHeader eyebrow="Account" title="Profile" />
+    <PageHeader title="Profile" />
 
     <section class="you-person" aria-label="Your profile">
       <PixelAvatar
@@ -183,6 +183,10 @@ async function handleLogout() {
               <div class="rt"><b>Replay Walkthrough</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
+            <RouterLink to="/welcome" class="row">
+              <div class="rt"><b>Change My Answers</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
           </div>
           <ErrorBanner :message="currencyError" />
         </section>
@@ -191,18 +195,13 @@ async function handleLogout() {
           <h2 id="you-tools-title" class="group-label">Money Tools</h2>
           <div class="grp">
             <RouterLink to="/inbox" class="row">
-              <span class="av"><AppIcon name="list" /></span>
-              <div class="rt"><b>Import Spending</b></div>
-              <span class="you-go" aria-hidden="true">›</span>
-            </RouterLink>
-            <RouterLink to="/statements" class="row">
               <span class="av"><AppIcon name="receipt" /></span>
-              <div class="rt"><b>Bank Statements</b></div>
+              <div class="rt"><b>Import Spending</b><span>Gmail, bank statements and receipts</span></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
-            <RouterLink to="/gmail" class="row">
-              <span class="av"><AppIcon name="mail" /></span>
-              <div class="rt"><b>Gmail Receipts</b></div>
+            <RouterLink to="/settings/privacy" class="row">
+              <span class="av"><AppIcon name="cloud" /></span>
+              <div class="rt"><b>Google Drive</b><span>Save receipt photos and a Sheet</span></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
           </div>

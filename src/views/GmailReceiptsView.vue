@@ -7,6 +7,7 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import SetupNext from '@/components/shared/SetupNext.vue'
 import type { EmailExtraction } from '@/types'
 import { formatCurrency } from '@/utils/currency'
 import { validateFxRateInput } from '@/utils/financialDecimal'
@@ -90,7 +91,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
     <PageHeader
       eyebrow="Import"
       title="Gmail Receipts"
-      :back="{ name: 'settings' }"
+      :back="{ name: 'dashboard' }"
     />
 
     <ErrorBanner
@@ -126,8 +127,11 @@ async function confirmExtraction(extraction: EmailExtraction) {
           <p v-if="store.status?.provider === 'disabled'">
             Gmail isn't available right now.
           </p>
+          <p v-else-if="store.status?.connected">
+            Duit can read receipts, but can't change your mail.
+          </p>
           <p v-else>
-            Read-only access. Duit can't change anything.
+            Duit finds receipts in your last 30 days of email. You choose which to add, and it can't change your mail.
           </p>
         </div>
         <div
@@ -193,7 +197,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           class="gmail-clear"
         >
           <AppIcon name="check" />
-          Nothing to review. New receipts appear here after you check Gmail.
+          Nothing to review. Tap Check for receipts to look again.
         </p>
 
         <div
@@ -278,6 +282,8 @@ async function confirmExtraction(extraction: EmailExtraction) {
           </article>
         </div>
       </section>
+
+      <SetupNext current="gmail" />
     </template>
   </div>
 </template>

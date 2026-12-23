@@ -5,6 +5,7 @@ import { startDriveExport } from '@/api/generated/drive-export-controller/drive-
 import { connectDrive, disconnectDrive, driveStatus } from '@/api/generated/drive-receipt-controller/drive-receipt-controller'
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import SetupNext from '@/components/shared/SetupNext.vue'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import {
@@ -196,55 +197,13 @@ async function handleAccountDeletion(): Promise<void> {
     />
 
     <section class="card">
-      <h2>Download My Data</h2>
-      <p>
-        You get a ZIP of your profile, transactions, receipts, statement imports, Gmail receipt records,
-        bills, insights, spending alerts, merchant preferences and payment QR details. It leaves out
-        passwords, sign-in and Gmail access tokens, bill links and Duit's internal alert model.
-      </p>
-
-      <ApiErrorAlert
-        v-if="exportFailure"
-        :message="exportFailure.message"
-        :reference-id="exportFailure.requestId"
-      />
-      <p v-if="exportStatus" class="privacy-ok" role="status">{{ exportStatus }}</p>
-
-      <form class="privacy-inline" :aria-busy="exportPending" @submit.prevent="handleExport">
-        <label class="field">
-          Current password
-          <input
-            v-model="exportPassword"
-            data-testid="privacy-export-password"
-            type="password"
-            autocomplete="current-password"
-            required
-            maxlength="128"
-          >
-        </label>
-        <button
-          type="submit"
-          data-testid="privacy-export-submit"
-          class="btn b1"
-          :disabled="exportPending || exportCooldown.active.value || !exportPassword"
-        >
-          {{ exportPending ? 'Preparing…' : exportCooldown.active.value ? `Try again in ${exportCooldown.remainingSeconds.value}s` : 'Download ZIP' }}
-        </button>
-      </form>
-      <p class="privacy-live" aria-live="polite">{{ exportCooldown.accessibleMessage.value }}</p>
-    </section>
-
-    <section class="card">
       <div class="privacy-head">
         <h2>Google Drive</h2>
         <span v-if="receiptPhotosOn !== null" class="tag" :class="receiptPhotosOn ? 'privacy-on' : 'privacy-off'">
           {{ receiptPhotosOn ? 'Saving receipts' : 'Receipts off' }}
         </span>
       </div>
-      <p>
-        Save to Google Drive puts your transactions in a new Google Sheet in a Duit folder in your Drive.
-        Duit can only ever see the files it makes there.
-      </p>
+      <p>Duit can only see the files it makes in your Drive.</p>
       <ApiErrorAlert
         v-if="driveFailure"
         :message="driveFailure.message"
@@ -254,23 +213,10 @@ async function handleAccountDeletion(): Promise<void> {
         v-if="driveResult === 'failed'"
         message="Google Drive didn't finish. Try again, and choose Continue on each Google screen."
       />
-      <p v-if="driveResult === 'saved'" class="privacy-ok" role="status">
-        Your Sheet is saved in Google Drive.
-        <a :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`" target="_blank" rel="noopener noreferrer">Open it</a>
-      </p>
-      <button
-        type="button"
-        data-testid="privacy-drive-export"
-        class="btn b1"
-        :disabled="drivePending"
-        @click="handleDriveExport"
-      >
-        {{ drivePending ? 'Opening Google…' : 'Save to Google Drive' }}
-      </button>
       <h3>Receipt photos</h3>
       <p>
-        When this is on, each receipt you scan is saved to Duit/Receipts in your Drive, by year and month.
-        Duit keeps no copy of the photo itself, so receipts scanned before you turn this on can't be added.
+        Each new receipt you scan is saved to Duit/Receipts in your Drive. Duit keeps no photos itself, so
+        earlier ones can't be added.
       </p>
       <p v-if="driveResult === 'connected'" class="privacy-ok" role="status">
         Google Drive is connected. New receipt photos will be saved to Duit/Receipts.
@@ -286,7 +232,24 @@ async function handleAccountDeletion(): Promise<void> {
       >
         {{ receiptPhotosOn ? 'Stop saving receipt photos' : 'Save receipt photos to Drive' }}
       </button>
+      <h3>Expenses as a Google Sheet</h3>
+      <p>Makes a new Sheet with all your transactions.</p>
+      <p v-if="driveResult === 'saved'" class="privacy-ok" role="status">
+        Your Sheet is saved in Google Drive.
+        <a :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`" target="_blank" rel="noopener noreferrer">Open it</a>
+      </p>
+      <button
+        type="button"
+        data-testid="privacy-drive-export"
+        class="btn b2"
+        :disabled="drivePending"
+        @click="handleDriveExport"
+      >
+        {{ drivePending ? 'Opening Google…' : 'Make a Google Sheet' }}
+      </button>
     </section>
+
+    <SetupNext class="privacy-next" current="drive" />
 
     <section class="card">
       <div class="privacy-head">
@@ -296,7 +259,7 @@ async function handleAccountDeletion(): Promise<void> {
         </span>
       </div>
       <p v-if="gmailStore.status?.connected">Duit has read-only access and looks for receipts. It can't send, change or delete your mail.</p>
-      <p v-else>Connect Gmail from Import spending to find receipts in your email.</p>
+      <p v-else>Duit can find the receipts in your email. <RouterLink to="/gmail">Connect Gmail</RouterLink></p>
 
       <ApiErrorAlert
         v-if="gmailFailure"
@@ -337,13 +300,55 @@ async function handleAccountDeletion(): Promise<void> {
       </fieldset>
     </section>
 
+    <section class="card">
+      <h2>Download My Data</h2>
+      <p>A ZIP of everything Duit keeps about you.</p>
+      <details class="privacy-details">
+        <summary>What's in it</summary>
+        <p>
+          Your profile, transactions, receipts, statement imports, Gmail receipt records, bills, insights,
+          spending alerts, merchant preferences and payment QR details. It leaves out passwords, sign-in and
+          Gmail access tokens, bill links and Duit's internal alert model.
+        </p>
+      </details>
+
+      <ApiErrorAlert
+        v-if="exportFailure"
+        :message="exportFailure.message"
+        :reference-id="exportFailure.requestId"
+      />
+      <p v-if="exportStatus" class="privacy-ok" role="status">{{ exportStatus }}</p>
+
+      <form class="privacy-inline" :aria-busy="exportPending" @submit.prevent="handleExport">
+        <label class="field">
+          Current password
+          <input
+            v-model="exportPassword"
+            data-testid="privacy-export-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+          >
+        </label>
+        <button
+          type="submit"
+          data-testid="privacy-export-submit"
+          class="btn b1"
+          :disabled="exportPending || exportCooldown.active.value || !exportPassword"
+        >
+          {{ exportPending ? 'Preparing…' : exportCooldown.active.value ? `Try again in ${exportCooldown.remainingSeconds.value}s` : 'Download ZIP' }}
+        </button>
+      </form>
+      <p class="privacy-live" aria-live="polite">{{ exportCooldown.accessibleMessage.value }}</p>
+    </section>
+
     <section class="card privacy-delete">
       <h2>Delete Account</h2>
       <p>
         This permanently deletes your account and your Duit records, and signs you out everywhere.
-        Copies in backups or with outside providers may take longer to go.
+        Backups and outside providers may take longer. An avatar saved on another device stays there.
       </p>
-      <p>Your avatar is removed from this browser only. It stays on any other device where you saved one.</p>
 
       <ApiErrorAlert
         v-if="deletionFailure"
@@ -437,6 +442,22 @@ async function handleAccountDeletion(): Promise<void> {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+.privacy-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.card a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.privacy-next {
+  margin: 0;
 }
 .privacy-on {
   background: #e4f1e8;

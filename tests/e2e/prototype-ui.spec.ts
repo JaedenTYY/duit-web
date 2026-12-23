@@ -64,6 +64,26 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
     await noOverflow()
     await expect(page.locator('.transaction-record').last()).toHaveCSS('opacity', '1')
     await page.screenshot({ path: testInfo.outputPath(`duit-ledger-${width}.png`), fullPage: true })
+    // Like the nav bar, the heading and tabs hold still while the highlight glides and the content fades up.
+    const tabs = page.getByRole('navigation', { name: 'Expenses views' })
+    for (const [tab, url] of [['Insights', '/insights'], ['Expenses', '/transactions']]) {
+      const { positions, animations } = await tabs.getByRole('link', { name: tab }).evaluate(async (link: HTMLElement) => {
+        const seen = new Set<string>()
+        const names = new Set<string>()
+        const end = performance.now() + 600
+        link.click()
+        while (performance.now() < end) {
+          const top = (selector: string) => Math.round(document.querySelector(selector)?.getBoundingClientRect().top ?? -1)
+          seen.add(`${top('#main-content h1')} ${top('.expenses-tabs')}`)
+          for (const animation of document.getAnimations()) names.add((animation as CSSAnimation).animationName?.replace(/-[0-9a-f]{8}$/, ''))
+          await new Promise(requestAnimationFrame)
+        }
+        return { positions: [...seen], animations: [...names] }
+      })
+      await expect(page).toHaveURL(new RegExp(`${url}$`))
+      expect(positions).toHaveLength(1)
+      expect(animations).toEqual(expect.arrayContaining(['rise', tab === 'Insights' ? 'tab-from-left' : 'tab-from-right']))
+    }
     await page.getByLabel('Search loaded transactions').fill('GrabFood')
     await expect(page.getByRole('button', { name: 'View GrabFood transaction' })).toBeVisible()
     await expect(page.getByText('A very long merchant name', { exact: false })).toHaveCount(0)

@@ -6,6 +6,7 @@ import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import UsageLeft from '@/components/shared/UsageLeft.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import SetupNext from '@/components/shared/SetupNext.vue'
 import type { StatementRow } from '@/types'
 import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 import { formatCurrency } from '@/utils/currency'
@@ -148,7 +149,7 @@ const importLabel = computed(() => {
     <PageHeader
       eyebrow="Import"
       title="Bank Statements"
-      :back="{ name: 'settings' }"
+      :back="{ name: 'dashboard' }"
     />
 
     <ErrorBanner class="mb-6" :message="store.error" />
@@ -157,7 +158,7 @@ const importLabel = computed(() => {
     <section v-if="!store.upload" class="card statement-start">
       <span class="statement-icon"><AppIcon name="receipt" /></span>
       <h2>Choose a PDF Statement</h2>
-      <p>Up to 10 MB. Duit reads the transactions, then discards the statement's text.</p>
+      <p>Download one from your online banking. You check every expense before it's added.</p>
       <p v-if="fileValidationError" role="alert" class="statement-invalid">{{ fileValidationError }}</p>
       <input
         ref="fileInput"
@@ -171,9 +172,11 @@ const importLabel = computed(() => {
         {{ store.uploading ? 'Reading statement…' : 'Upload PDF' }}
       </button>
       <UsageLeft :key="String(store.uploading)" feature="statement" />
+      <small class="statement-sub">Up to 10 MB. The statement's text isn't kept.</small>
     </section>
+    <SetupNext v-if="!store.upload" current="statement" />
 
-    <template v-else>
+    <template v-if="store.upload">
       <section v-if="store.result" class="statement-done" role="status">
         <h2>Import Complete</h2>
         <p>
@@ -181,6 +184,7 @@ const importLabel = computed(() => {
           {{ store.result.skippedCount }} skipped.
         </p>
       </section>
+      <SetupNext v-if="store.result" class="statement-next" current="statement" />
 
       <div class="card statement-file">
         <div>
@@ -375,6 +379,9 @@ const importLabel = computed(() => {
   background: #e4f1e8;
   color: #24593a;
   font-size: 14px;
+}
+.statement-next {
+  margin: 0 0 var(--space-4);
 }
 .statement-file {
   display: flex;

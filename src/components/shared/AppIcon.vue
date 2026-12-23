@@ -28,6 +28,7 @@ export type AppIconName =
   | 'transfer'
   | 'tag'
   | 'alert'
+  | 'cloud'
 
 withDefaults(
   defineProps<{
@@ -236,5 +237,11 @@ withDefaults(
       <path d="M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
       <path d="M12 9.5v4M12 17h.01" />
     </g>
+    <path
+      v-else-if="name === 'cloud'"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      d="M7 18.5h10.2a3.8 3.8 0 0 0 .6-7.55 5.8 5.8 0 0 0-11.2-1.2A4.4 4.4 0 0 0 7 18.5Z"
+    />
   </svg>
 </template>

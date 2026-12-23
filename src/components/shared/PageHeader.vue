@@ -31,6 +31,8 @@ defineProps<{
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
+  /* As tall as a round button, so the title sits at the same height with or without actions. */
+  min-height: 48px;
   margin-bottom: var(--space-5);
 }
 .page-heading h1 {

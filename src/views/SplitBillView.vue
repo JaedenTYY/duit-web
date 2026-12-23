@@ -152,15 +152,6 @@ async function submitSplit() {
       </section>
 
       <aside class="split-side">
-        <section v-if="!groupId" class="split-card split-group-card" aria-labelledby="split-group-title">
-          <span class="split-card-icon"><AppIcon name="users" /></span>
-          <div>
-            <h2 id="split-group-title">Groups</h2>
-            <p>For a trip or day out. Add every receipt to one group, note who paid, and settle once at the end.</p>
-          </div>
-          <RouterLink :to="{ name: 'split-groups' }" class="btn b2">Start a group</RouterLink>
-        </section>
-
         <section class="split-card" aria-labelledby="split-how-title">
           <h2 id="split-how-title" class="section-title tone-plum">How It Works</h2>
           <ol class="split-steps">
