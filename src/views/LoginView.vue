@@ -89,13 +89,12 @@ const onSubmit = handleSubmit(async (values) => {
 })
 
 function toggleMode() {
-  const nextMode = isLogin.value ? 'register' : 'login'
-  mode.value = nextMode
-  apiError.value = null
   cooldown.clear()
   // Keep where to go next, so someone invited to a split still lands on it after switching forms.
   const { redirect } = route.query
-  void router.replace({ name: nextMode, query: redirect ? { redirect } : {} })
+  // The route watcher swaps and clears the form together. Swapping it here first let the
+  // later clear wipe whatever was typed in between.
+  void router.replace({ name: isLogin.value ? 'register' : 'login', query: redirect ? { redirect } : {} })
 }
 
 function sessionExpiryFailure(): ApiFailureDetails | null {
