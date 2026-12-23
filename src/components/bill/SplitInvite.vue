@@ -7,7 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 defineProps<{ busy?: boolean; disabled?: boolean }>()
 const emit = defineEmits<{
   (event: 'guest', displayName: string): void
-  (event: 'account', fullName: string): void
+  (event: 'account'): void
 }>()
 
 const route = useRoute()
@@ -24,7 +24,7 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
     <template v-if="auth.isAuthenticated">
       <h2 id="invite-title">Join as {{ fullName }}</h2>
       <p>Pick what you had, then add your share to your expenses. People on this split will see your name.</p>
-      <button type="button" class="btn b1" :disabled="busy || disabled" @click="emit('account', fullName)">
+      <button type="button" class="btn b1" :disabled="busy || disabled" @click="emit('account')">
         {{ busy ? 'Joining…' : 'Pick my items' }}
       </button>
     </template>

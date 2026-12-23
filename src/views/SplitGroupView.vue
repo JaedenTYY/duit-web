@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   closeSplitGroup,
   getSplitGroup,
+  joinSharedSplitGroup,
   reopenSplitGroup,
   setSplitGroupBillPayer,
 } from '@/api/generated/split-group-controller/split-group-controller'
@@ -12,7 +13,7 @@ import {
   getGuestSplitGroup,
   joinSplitGroup,
 } from '@/api/generated/guest-split-group-controller/guest-split-group-controller'
-import type { SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
+import type { JoinSplitGroupResponse, SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
 import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage'
@@ -112,22 +113,12 @@ async function run(action: () => Promise<{ data: SplitGroupResponse }>, fallback
   }
 }
 
-async function join(displayName: string) {
-  const token = guestShareToken.value
-  if (!token) return
-  const operationKey = `duit_group_join_operation_${token}`
-  const idempotencyKey = localStorage.getItem(operationKey) ?? crypto.randomUUID()
-  localStorage.setItem(operationKey, idempotencyKey)
+async function join(token: string, action: () => Promise<{ data: JoinSplitGroupResponse }>) {
   busy.value = true
   error.value = null
   try {
-    const { data } = await joinSplitGroup(
-      token,
-      { displayName },
-      { 'Idempotency-Key': idempotencyKey },
-    )
+    const { data } = await action()
     localStorage.setItem(memberKey(token), data.memberToken)
-    localStorage.removeItem(operationKey)
     memberToken.value = data.memberToken
     group.value = data.group
   } catch (failure) {
@@ -135,6 +126,29 @@ async function join(displayName: string) {
   } finally {
     busy.value = false
   }
+}
+
+async function joinAsAccount() {
+  const token = guestShareToken.value
+  if (!token) return
+  await join(token, () => joinSharedSplitGroup(token))
+  // The owner opened their own invite: take them to the page where they can manage the group.
+  if (group.value && viewer.value?.isOwner) {
+    void router.replace({ name: 'split-group', params: { id: group.value.id } })
+  }
+}
+
+async function joinAsGuest(displayName: string) {
+  const token = guestShareToken.value
+  if (!token) return
+  const operationKey = `duit_group_join_operation_${token}`
+  const idempotencyKey = localStorage.getItem(operationKey) ?? crypto.randomUUID()
+  localStorage.setItem(operationKey, idempotencyKey)
+  await join(token, async () => {
+    const joined = await joinSplitGroup(token, { displayName }, { 'Idempotency-Key': idempotencyKey })
+    localStorage.removeItem(operationKey)
+    return joined
+  })
 }
 
 /** Opens the existing guest bill page already signed in as this member's participant. */
@@ -187,7 +201,7 @@ function toggleOpen() {
 
     <ErrorBanner :message="error" />
 
-    <SplitInvite v-if="needsJoin" :busy="busy" :disabled="!isOpen" @guest="join" @account="join" />
+    <SplitInvite v-if="needsJoin" :busy="busy" :disabled="!isOpen" @guest="joinAsGuest" @account="joinAsAccount" />
 
     <div v-if="group" class="group-layout">
       <div class="group-column">
