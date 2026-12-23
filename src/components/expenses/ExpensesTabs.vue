@@ -1,13 +1,25 @@
+<script lang="ts">
+// Each tab is a page with its own copy of these tabs. This tells the new copy that the other was on screen
+// a moment ago, so the highlight glides over like the one in the nav bar.
+let justSwitched = false
+</script>
+
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
 const onInsights = computed(() => route.path.startsWith('/insights'))
+const glide = justSwitched
+
+onBeforeUnmount(() => {
+  justSwitched = true
+  void nextTick(() => { justSwitched = false })
+})
 </script>
 
 <template>
-  <nav class="expenses-tabs" aria-label="Expenses views">
+  <nav class="expenses-tabs" :class="{ insights: onInsights, glide }" aria-label="Expenses views">
     <RouterLink to="/transactions" :class="{ on: !onInsights }" :aria-current="onInsights ? undefined : 'page'">
       Expenses
     </RouterLink>
@@ -19,6 +31,7 @@ const onInsights = computed(() => route.path.startsWith('/insights'))
 
 <style scoped>
 .expenses-tabs {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
@@ -27,7 +40,21 @@ const onInsights = computed(() => route.path.startsWith('/insights'))
   border-radius: calc(var(--radius-btn) + 4px);
   background: var(--panel);
 }
+.expenses-tabs::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 12px) / 2);
+  border-radius: var(--radius-btn);
+  background: var(--accent);
+}
+.expenses-tabs.insights::before {
+  transform: translateX(calc(100% + 4px));
+}
 .expenses-tabs a {
+  position: relative;
   display: grid;
   place-items: center;
   height: 44px;
@@ -38,7 +65,32 @@ const onInsights = computed(() => route.path.startsWith('/insights'))
   text-decoration: none;
 }
 .expenses-tabs a.on {
-  background: var(--accent);
   color: #ffffff;
+}
+
+/* Same time and curve as the nav bar highlight. */
+.glide::before {
+  animation: tab-from-right 360ms var(--ease-out);
+}
+.glide.insights::before {
+  animation-name: tab-from-left;
+}
+.glide a {
+  animation: tab-label-off 360ms var(--ease-out);
+}
+.glide a.on {
+  animation-name: tab-label-on;
+}
+@keyframes tab-from-right {
+  from { transform: translateX(calc(100% + 4px)); }
+}
+@keyframes tab-from-left {
+  from { transform: none; }
+}
+@keyframes tab-label-off {
+  from { color: #ffffff; }
+}
+@keyframes tab-label-on {
+  from { color: var(--muted); }
 }
 </style>
