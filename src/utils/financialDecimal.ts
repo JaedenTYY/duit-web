@@ -39,6 +39,19 @@ export function addDecimalStrings(values: string[], scale = 4): string {
   return `${negative ? '-' : ''}${integer}.${fraction}`
 }
 
+/** Two amounts multiplied, rounded half up to 4 places like the API does. */
+export function multiplyDecimalStrings(left: string, right: string): string {
+  const digits = (decimalToScaledInteger(left, 4) * decimalToScaledInteger(right, 4)).toString().padStart(9, '0')
+  return roundDecimalForDisplay(`${digits.slice(0, -8)}.${digits.slice(-8)}`, 4)
+}
+
+/** "12.0000" as "12.00" for editing. Keeps more places when they matter, so 3.3333 stays 3.3333. */
+export function trimDecimalForEditing(value: string, currency: string): string {
+  if (!isSupportedCurrency(currency)) return value
+  const rounded = roundDecimalForDisplay(value, CURRENCY_CATALOGUE[currency].displayScale)
+  return Number(rounded) === Number(value) ? rounded : value.replace(/0+$/, '')
+}
+
 /** A whole percentage of an amount, rounded half up to `scale` places. */
 export function percentOf(value: string, percent: number, scale: number): string {
   const digits = (decimalToScaledInteger(value, 4) * BigInt(percent)).toString().padStart(7, '0')

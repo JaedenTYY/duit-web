@@ -7,12 +7,14 @@ import type {
 } from '@/types'
 import type { ConfirmExtractionPayload } from '@/stores/receipt'
 import { formatCurrency, formatQuantity } from '@/utils/currency'
+import { hardToReadNote } from '@/utils/receiptFile'
 import { logger } from '@/utils/logger'
 import CategorySuggestion from '../transactions/CategorySuggestion.vue'
 import { useMerchantCategorisation } from '@/composables/useMerchantCategorisation'
 import type { ConfirmExtractionRequestCurrency } from '@/api/generated/model'
 import {
   normalizeDecimalInput,
+  trimDecimalForEditing,
   validateAmountInput,
   validateFxRateInput,
 } from '@/utils/financialDecimal'
@@ -37,7 +39,7 @@ const emit = defineEmits<{
 const { categoriseMerchant, forgetMerchantCategoryPreference } =
   useMerchantCategorisation()
 
-const amount = ref(props.extraction.extractedData.total)
+const amount = ref(trimDecimalForEditing(props.extraction.extractedData.total, props.extraction.extractedData.currency))
 const currency = ref(props.extraction.extractedData.currency)
 const merchantName = ref(props.extraction.extractedData.merchantName ?? '')
 const description = ref(props.extraction.extractedData.merchantName ?? '')
@@ -54,9 +56,7 @@ const occurredAt = ref(
 )
 
 const showFxRate = computed(() => currency.value !== 'MYR')
-const fieldsNeedingReview = computed(
-  () => props.extraction.extractedData.fieldsNeedingReview ?? []
-)
+const hardToRead = computed(() => hardToReadNote(props.extraction))
 const canRememberMerchantCategory = computed(
   () => merchantName.value.trim().length > 0 && categoryId.value.length > 0
 )
@@ -160,90 +160,21 @@ function handleConfirm() {
     rememberMerchantCategory: rememberMerchantCategory.value,
   })
 }
-
-function formatReviewField(field: string) {
-  return field.replaceAll('_', ' ')
-}
 </script>
 
 <template>
   <div class="space-y-5 stagger">
-    <div
-      class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-    >
-      <div>
-        <p class="text-xs font-black uppercase tracking-[0.18em] text-blue-600">
-          Check before saving
-        </p>
-        <h3 class="mt-1 text-2xl font-black tracking-tight text-slate-950">
-          Does this look right?
-        </h3>
-      </div>
-      <div
-        class="w-fit rounded-full px-3 py-1 text-xs font-black uppercase tracking-wider"
-        :class="{
-          'bg-emerald-50 text-emerald-700': extraction.confidence === 'high',
-          'bg-amber-50 text-amber-700': extraction.confidence === 'medium',
-          'bg-red-50 text-red-700': extraction.confidence === 'low',
-        }"
-      >
-        {{
-          extraction.confidence === 'high'
-            ? 'High confidence'
-            : extraction.confidence === 'medium'
-              ? 'Review carefully'
-              : 'Verify fields'
-        }}
-      </div>
-    </div>
+    <p v-if="hardToRead" class="receipt-warning">{{ hardToRead }}</p>
 
-    <div
-      v-if="fieldsNeedingReview.length > 0"
-      class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-    >
-      <p class="font-black">Please verify these fields before saving:</p>
-      <div class="mt-2 flex flex-wrap gap-2">
-        <span
-          v-for="field in fieldsNeedingReview"
-          :key="field"
-          class="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize text-amber-900"
-        >
-          {{ formatReviewField(field) }}
+    <ul v-if="extraction.extractedData.lineItems.length > 0" class="receipt-lines">
+      <li v-for="(item, index) in extraction.extractedData.lineItems" :key="index">
+        <span>
+          {{ item.name }}
+          <small>{{ formatQuantity(item.qty) }} × {{ formatCurrency(item.unitPrice, currency) }}</small>
         </span>
-      </div>
-    </div>
-
-    <div
-      v-if="extraction.extractedData.lineItems.length > 0"
-      class="rounded-[1.75rem] border border-slate-200 bg-slate-50 p-4"
-    >
-      <div
-        class="mb-3 flex justify-between px-1 text-xs font-semibold text-slate-500"
-      >
-        <span>Item</span>
-        <span>Total</span>
-      </div>
-      <div class="max-h-56 space-y-2 overflow-y-auto pr-1">
-        <div
-          v-for="(item, index) in extraction.extractedData.lineItems"
-          :key="index"
-          class="flex items-start justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm"
-        >
-          <div class="min-w-0">
-            <p class="truncate text-sm font-black text-slate-950">
-              {{ item.name }}
-            </p>
-            <p class="text-xs font-medium text-slate-500">
-              {{ formatQuantity(item.qty) }} × {{ formatCurrency(item.unitPrice, currency) }}
-            </p>
-          </div>
-          <span
-            class="shrink-0 text-sm font-black tabular-nums text-slate-950"
-            >{{ formatCurrency(item.lineTotal, currency) }}</span
-          >
-        </div>
-      </div>
-    </div>
+        <b>{{ formatCurrency(item.lineTotal, currency) }}</b>
+      </li>
+    </ul>
 
     <form class="space-y-4" @submit.prevent="handleConfirm">
       <p
@@ -341,12 +272,11 @@ function formatReviewField(field: string) {
 
       <label
         v-if="canRememberMerchantCategory"
-        class="flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm font-bold text-slate-700"
+        class="receipt-remember"
       >
         <input
           v-model="rememberMerchantCategory"
           type="checkbox"
-          class="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
         />
         <span
           >Use this category for future transactions from this merchant</span
@@ -369,19 +299,8 @@ function formatReviewField(field: string) {
       </div>
 
       <div class="grid grid-cols-[0.8fr_1.2fr] gap-3 pt-2">
-        <button
-          type="button"
-          class="min-h-12 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50"
-          @click="emit('back')"
-        >
-          Re-scan
-        </button>
-        <button
-          type="submit"
-          class="min-h-12 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-black text-white shadow-lg shadow-blue-200 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          :disabled="confirming"
-          :aria-busy="confirming ? 'true' : undefined"
-        >
+        <button type="button" class="btn b2" @click="emit('back')">Re-scan</button>
+        <button type="submit" class="btn b1" :disabled="confirming" :aria-busy="confirming ? 'true' : undefined">
           {{ confirming ? 'Saving…' : 'Confirm & Save' }}
         </button>
       </div>
@@ -413,15 +332,46 @@ function formatReviewField(field: string) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-form button[type='submit'] {
-  border-radius: var(--radius-btn);
-  background: var(--accent);
-  box-shadow: none;
+.receipt-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--saffron-tint);
+  font-size: 14px;
+  line-height: 20px;
+}
+.receipt-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receipt-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+.receipt-lines small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.receipt-lines b {
+  flex: none;
   font-weight: 600;
 }
-form button[type='button'] {
-  border-radius: var(--radius-btn);
-  box-shadow: none;
-  font-weight: 600;
+.receipt-remember {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.receipt-remember input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
 }
 </style>

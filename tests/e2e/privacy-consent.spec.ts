@@ -102,7 +102,7 @@ test('PDPA-05: an older account confirms first, but its data stays reachable', a
   await page.goto('/friends')
   await agreeToLegalDocuments(page)
   await page.getByRole('button', { name: 'Continue' }).click()
-  await expect(page).toHaveURL(/\/friends$/)
+  await expect(page).toHaveURL('/friends')
   expect(api.paths()).toEqual(['/legal/acceptances'])
 })
 
@@ -110,11 +110,11 @@ test('PDPA-06, 07 and 09: saying no sends nothing, manual entry still works, and
   await page.setViewportSize({ width: 390, height: 844 })
   const api = await mockApi(page, { signedIn: true })
   const choose = () => page.locator('input[type=file]').setInputFiles({ name: 'statement.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
-  const question = page.getByRole('dialog', { name: 'Let AI read your bank statements?' })
+  const question = page.getByRole('dialog', { name: 'Let Google read your bank statement?' })
 
   await page.goto('/statements')
   await choose()
-  for (const part of ['What is sent', 'Google Gemini', 'You can still type expenses in yourself.']) await expect(question.getByText(part)).toBeVisible()
+  for (const part of ["to Google's AI to list your payments", 'If you say no, you can still type expenses in.']) await expect(question.getByText(part)).toBeVisible()
   await question.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByText("Bank statement import is off, so the file wasn't sent.")).toBeVisible()
   expect(api.paths()).toEqual([])

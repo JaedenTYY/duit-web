@@ -52,9 +52,8 @@ it('shows a document with its version and date in both languages, as text only',
 it('tells people what is sent, who gets it and what happens if they decline, before asking', () => {
   const wrapper = mount(PermissionPrompt, { props: { purpose: 'receipt_scan' }, global, attachTo: document.body })
   const dialog = document.querySelector('[role="dialog"]')!
-  expect(dialog.textContent).toContain('The whole photo')
-  expect(dialog.textContent).toContain('Google Cloud Vision')
-  expect(dialog.textContent).toContain('You can still type expenses in yourself.')
+  expect(dialog.textContent).toContain("sends the photo to Google's AI to pick out the shop, items and total")
+  expect(dialog.textContent).toContain('If you say no, you can still type expenses in.')
   expect([...dialog.querySelectorAll('.permission-actions button')].map((button) => button.textContent?.trim())).toEqual(['Not now', 'Allow'])
   wrapper.unmount()
 })

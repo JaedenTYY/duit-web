@@ -122,10 +122,14 @@ for (const terminal of ['revocation', 'deletion'] as const) {
     }, terminal)
     oldRefresh.release(200)
 
-    expect(await refreshResults(page)).toEqual(['rejected'])
     if (terminal === 'deletion') {
-      await expect(peer).toHaveURL('/')
-      await expect(peer.getByRole('heading', { level: 1 })).toBeVisible()
+      // Deletion reloads every tab on the landing page, so the held refresh cannot be read back here.
+      for (const tab of [page, peer]) {
+        await expect(tab).toHaveURL('/')
+        await expect(tab.getByRole('heading', { level: 1 })).toBeVisible()
+      }
+    } else {
+      expect(await refreshResults(page)).toEqual(['rejected'])
     }
     await expect.poll(() => token(peer)).toBeNull()
     await deliverDelayedMessages(peer, oldLifecycle)

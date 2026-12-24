@@ -80,7 +80,7 @@ describe('ReceiptReviewStep', () => {
 
     expect(wrapper.emitted('confirm')?.[1]?.[0]).toMatchObject({
       extractionId: 'receipt-1',
-      amount: '12.5000',
+      amount: '12.50',
       categoryId: 'food',
       merchantName: 'Coffee House',
       rememberMerchantCategory: true,
@@ -101,7 +101,7 @@ describe('ReceiptReviewStep', () => {
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('confirm')?.[0]?.[0]).toMatchObject({
-      amount: '12.5000',
+      amount: '12.50',
       occurredAt: '2026-07-25T10:00:00.000Z',
       fxRate: undefined,
     })

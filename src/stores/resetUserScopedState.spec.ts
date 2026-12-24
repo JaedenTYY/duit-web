@@ -91,7 +91,6 @@ describe('resetUserScopedFrontendState', () => {
     billStore.participantToken = 'in-memory-guest-token'
     billStore.guestShareToken = 'guest-share-token'
     billStore.loading = true
-    billStore.uploading = true
     billStore.saving = true
     billStore.error = 'User A bill error'
     localStorage.setItem('duit_guest_participant_guest-share-token', 'persisted-guest-token')
@@ -139,7 +138,6 @@ describe('resetUserScopedFrontendState', () => {
     expect(billStore.participantToken).toBeNull()
     expect(billStore.guestShareToken).toBeNull()
     expect(billStore.loading).toBe(false)
-    expect(billStore.uploading).toBe(false)
     expect(billStore.saving).toBe(false)
     expect(billStore.error).toBeNull()
     expect(localStorage.getItem('duit_guest_participant_guest-share-token')).toBe('persisted-guest-token')

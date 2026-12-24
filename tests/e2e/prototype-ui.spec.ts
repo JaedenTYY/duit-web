@@ -95,7 +95,7 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
     await page.getByRole('button', { name: 'Add spending', exact: true }).filter({ visible: true }).click()
     await page.getByRole('button', { name: /Scan a receipt/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
-    await page.getByRole('button', { name: 'Close receipt scanner' }).click()
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
     await page.goto('/insights')
     await expect(page.getByRole('heading', { name: 'By category' })).toBeVisible()
     await expect(page.getByText('46.80', { exact: false }).first()).toBeVisible()

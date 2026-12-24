@@ -12,6 +12,7 @@ import type {
 } from '@/api/generated/model'
 import {
   normalizeDecimalInput,
+  trimDecimalForEditing,
   validateAmountInput,
   validateFxRateInput,
 } from '@/utils/financialDecimal'
@@ -23,7 +24,7 @@ import {
   createTransactionOperationIdentity,
   transactionOperationExpired,
 } from '@/utils/transactionOperation'
-import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
+import AppSheet from '@/components/shared/AppSheet.vue'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -38,7 +39,7 @@ const { categoriseMerchant, forgetMerchantCategoryPreference } =
   useMerchantCategorisation()
 
 const isEditing = computed(() => Boolean(props.transaction))
-const amount = ref(props.transaction?.amount ?? '')
+const amount = ref(props.transaction ? trimDecimalForEditing(props.transaction.amount, props.transaction.currency) : '')
 // New expenses start in the currency chosen on the Profile page.
 const startCurrency = props.transaction?.currency ?? useAuthStore().user?.preferredCurrency ?? 'MYR'
 const currency = ref(startCurrency)
@@ -67,14 +68,8 @@ const canRememberMerchantCategory = computed(() => {
 })
 
 const categorisation = ref<CategorisationResult | null>(null)
-const dialogRef = ref<HTMLElement | null>(null)
 let debounceTimer: ReturnType<typeof setTimeout>
 let categorisationGeneration = 0
-
-useDialogFocusManagement(dialogRef, {
-  onEscape: requestClose,
-  canClose: () => !store.submitting,
-})
 
 async function fetchCategorisation(name: string) {
   const requestedMerchant = name.trim()
@@ -212,7 +207,7 @@ async function handleSubmit() {
 }
 
 function applyCurrentTransaction(current: Transaction) {
-  amount.value = current.amount
+  amount.value = trimDecimalForEditing(current.amount, current.currency)
   currency.value = current.currency
   fxRate.value = current.fxRate
   categoryId.value = current.categoryId ?? ''
@@ -223,214 +218,131 @@ function applyCurrentTransaction(current: Transaction) {
   rememberMerchantCategory.value = false
 }
 
-function requestClose() {
-  if (store.submitting) return
-  emit('close')
-}
 </script>
 
 <template>
-  <!-- In <body>, outside the app's 90% zoom: iOS Safari mispositions fixed sheets inside a zoomed parent. -->
-  <Teleport to="body">
-  <div class="transaction-layer" @click.self="requestClose">
-    <section
-      ref="dialogRef"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="transaction-dialog-title"
-      tabindex="-1"
-      class="transaction-sheet glass glass-sheet"
-    >
-      <div class="add-sheet-handle" />
-      <header class="transaction-sheet-head">
-        <div>
-          <p>{{ isEditing ? 'Expenses' : 'New expense' }}</p>
-          <h2 id="transaction-dialog-title">
-            {{ isEditing ? 'Edit Transaction' : 'Add an Expense' }}
-          </h2>
-        </div>
-        <button
-          type="button"
-          :disabled="store.submitting"
-          aria-label="Close transaction dialog"
-          @click="requestClose"
-        >
-          ×
-        </button>
-      </header>
-      <form @submit.prevent="handleSubmit">
-        <p v-if="financialError" role="alert" class="transaction-error">
-          {{ financialError }}
-        </p>
-        <p v-if="store.error" role="alert" class="transaction-error">
-          {{ store.error }}
-        </p>
-        <div class="transaction-fields">
-          <div class="transaction-amount-grid">
-            <div>
-              <label for="transaction-amount">Amount</label
-              ><input
-                id="transaction-amount"
-                v-model="amount"
-                name="amount"
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                required
-                placeholder="0.00"
-              />
-            </div>
-            <div>
-              <label for="transaction-currency">Currency</label
-              ><select id="transaction-currency" v-model="currency">
-                <option>MYR</option>
-                <option>SGD</option>
-                <option>IDR</option>
-                <option>USD</option>
-                <option>THB</option>
-              </select>
-            </div>
-          </div>
-          <div v-if="showFxRate">
-            <label for="transaction-rate">Exchange rate to MYR</label
+  <AppSheet :title="isEditing ? 'Edit Transaction' : 'Add an Expense'" :busy="store.submitting" @close="emit('close')">
+    <form id="transaction-form" @submit.prevent="handleSubmit">
+      <p v-if="financialError" role="alert" class="transaction-error">
+        {{ financialError }}
+      </p>
+      <p v-if="store.error" role="alert" class="transaction-error">
+        {{ store.error }}
+      </p>
+      <div class="transaction-fields">
+        <div class="transaction-amount-grid">
+          <div>
+            <label for="transaction-amount">Amount</label
             ><input
-              id="transaction-rate"
-              v-model="fxRate"
+              id="transaction-amount"
+              v-model="amount"
+              name="amount"
               type="text"
               inputmode="decimal"
               autocomplete="off"
               required
+              placeholder="0.00"
             />
           </div>
           <div>
-            <label for="transaction-merchant">Merchant</label
-            ><input
-              v-if="!isEditing"
-              id="transaction-merchant"
-              v-model="merchantName"
-              type="text"
-              maxlength="255"
-              placeholder="e.g. Village Grocer"
-            />
-            <p v-else id="transaction-merchant" class="transaction-fixed">
-              {{ merchantName || 'No merchant recorded'
-              }}<small>Merchant cannot be changed for this record.</small>
-            </p>
+            <label for="transaction-currency">Currency</label
+            ><select id="transaction-currency" v-model="currency">
+              <option>MYR</option>
+              <option>SGD</option>
+              <option>IDR</option>
+              <option>USD</option>
+              <option>THB</option>
+            </select>
           </div>
-          <div>
-            <label for="transaction-category">Category</label
-            ><select id="transaction-category" v-model="categoryId" required>
-              <option value="">Choose a category</option>
-              <option
-                v-for="cat in store.categories"
-                :key="cat.id"
-                :value="cat.id"
-              >
-                {{ cat.name }}
-              </option></select
-            ><CategorySuggestion
-              v-if="categorisation"
-              :categorisation="categorisation"
-              :categories="store.categories"
-              @apply="categoryId = $event"
-              @forget="forgetPreference"
-            />
-            <p
-              v-if="categorisationStatus"
-              role="status"
-              aria-live="polite"
-              class="transaction-hint"
+        </div>
+        <div v-if="showFxRate">
+          <label for="transaction-rate">Exchange rate to MYR</label
+          ><input
+            id="transaction-rate"
+            v-model="fxRate"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            required
+          />
+        </div>
+        <div>
+          <label for="transaction-merchant">Merchant</label
+          ><input
+            v-if="!isEditing"
+            id="transaction-merchant"
+            v-model="merchantName"
+            type="text"
+            maxlength="255"
+            placeholder="e.g. Village Grocer"
+          />
+          <p v-else id="transaction-merchant" class="transaction-fixed">
+            {{ merchantName || 'No merchant recorded'
+            }}<small>Merchant cannot be changed for this record.</small>
+          </p>
+        </div>
+        <div>
+          <label for="transaction-category">Category</label
+          ><select id="transaction-category" v-model="categoryId" required>
+            <option value="">Choose a category</option>
+            <option
+              v-for="cat in store.categories"
+              :key="cat.id"
+              :value="cat.id"
             >
-              {{ categorisationStatus }}
-            </p>
-          </div>
-          <label v-if="canRememberMerchantCategory" class="transaction-remember"
-            ><input v-model="rememberMerchantCategory" type="checkbox" /><span
-              >Use this category next time for this merchant</span
-            ></label
+              {{ cat.name }}
+            </option></select
+          ><CategorySuggestion
+            v-if="categorisation"
+            :categorisation="categorisation"
+            :categories="store.categories"
+            @apply="categoryId = $event"
+            @forget="forgetPreference"
+          />
+          <p
+            v-if="categorisationStatus"
+            role="status"
+            aria-live="polite"
+            class="transaction-hint"
           >
-          <div>
-            <label for="transaction-note">Note <span>(optional)</span></label
-            ><input
-              id="transaction-note"
-              v-model="description"
-              type="text"
-              maxlength="500"
-              placeholder="Add a note"
-            />
-          </div>
-          <div>
-            <label for="transaction-date">Date and time</label
-            ><input
-              id="transaction-date"
-              v-model="occurredAt"
-              @change="clearRateOnDateChange"
-              type="datetime-local"
-              required
-            />
-          </div>
+            {{ categorisationStatus }}
+          </p>
         </div>
-        <div class="transaction-save">
-          <button type="submit" :disabled="store.submitting">
-            {{
-              store.submitting
-                ? 'Saving…'
-                : isEditing
-                  ? 'Save changes'
-                  : 'Save expense'
-            }}
-          </button>
+        <label v-if="canRememberMerchantCategory" class="transaction-remember"
+          ><input v-model="rememberMerchantCategory" type="checkbox" /><span
+            >Use this category next time for this merchant</span
+          ></label
+        >
+        <div>
+          <label for="transaction-note">Note <span>(optional)</span></label
+          ><input
+            id="transaction-note"
+            v-model="description"
+            type="text"
+            maxlength="500"
+            placeholder="Add a note"
+          />
         </div>
-      </form>
-    </section>
-  </div>
-  </Teleport>
+        <div>
+          <label for="transaction-date">Date and time</label
+          ><input
+            id="transaction-date"
+            v-model="occurredAt"
+            @change="clearRateOnDateChange"
+            type="datetime-local"
+            required
+          />
+        </div>
+      </div>
+    </form>
+    <template #footer>
+      <button type="submit" form="transaction-form" class="btn b1 transaction-save" :disabled="store.submitting">
+        {{ store.submitting ? 'Saving…' : isEditing ? 'Save changes' : 'Save expense' }}
+      </button>
+    </template>
+  </AppSheet>
 </template>
 <style scoped>
-.transaction-layer {
-  position: fixed;
-  z-index: 100;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgb(28 27 25 / 42%);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
-.transaction-sheet {
-  width: 100%;
-  max-width: 580px;
-  max-height: 92dvh;
-  overflow: auto;
-  padding: 8px 20px 20px;
-  border-radius: 28px 28px 0 0;
-}
-.transaction-sheet-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 10px 0 20px;
-}
-.transaction-sheet-head p {
-  margin: 0 0 4px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-}
-.transaction-sheet-head h2 {
-  margin: 0;
-  font-size: 21px;
-}
-.transaction-sheet-head button {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 28px;
-}
 .transaction-fields {
   display: flex;
   flex-direction: column;
@@ -501,33 +413,6 @@ function requestClose() {
   font-size: 13px;
 }
 .transaction-save {
-  position: sticky;
-  bottom: -20px;
-  margin: 20px -20px -20px;
-  padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--rule);
-  background: rgb(255 255 255 / 94%);
-}
-.transaction-save button {
   width: 100%;
-  min-height: 52px;
-  border: 0;
-  border-radius: var(--radius-btn);
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-}
-.transaction-save button:disabled {
-  opacity: 0.5;
-}
-@media (min-width: 700px) {
-  .transaction-layer {
-    align-items: center;
-  }
-  .transaction-sheet {
-    border-radius: 24px;
-    max-height: 88dvh;
-  }
 }
 </style>

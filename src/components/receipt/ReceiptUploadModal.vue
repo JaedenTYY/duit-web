@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { useBillStore } from '@/stores/bill'
 import {
   useReceiptStore,
   type ConfirmExtractionPayload,
 } from '@/stores/receipt'
 import { useTransactionStore } from '@/stores/transaction'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import AppSheet from '@/components/shared/AppSheet.vue'
 import UsageLeft from '@/components/shared/UsageLeft.vue'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
-import { useDialogFocusManagement } from '@/composables/useDialogFocusManagement'
 import { formatCurrency } from '@/utils/currency'
 import { noteMissedPhoto, saveReceiptPhoto, type DrivePhotoResult } from '@/lib/driveReceipts'
 
@@ -21,13 +20,11 @@ const emit = defineEmits<{
 }>()
 
 const router = useRouter()
-const billStore = useBillStore()
 const receiptStore = useReceiptStore()
 const transactionStore = useTransactionStore()
 
 const step = ref<'upload' | 'choose' | 'reviewing' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
-const dialogRef = ref<HTMLElement | null>(null)
 const savedLine = ref('')
 const savedExtractionId = ref<string | null>(null)
 const driveNote = ref<DrivePhotoResult | null>(null)
@@ -47,24 +44,17 @@ onUnmounted(() => {
   window.clearTimeout(closeTimer)
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
 })
-const isWorking = computed(
-  () => receiptStore.uploading || receiptStore.confirming || billStore.uploading
-)
-const currentError = computed(() => receiptStore.error || billStore.error)
-const workingLabel = computed(() => {
-  if (billStore.uploading) return 'Setting up your bill split…'
-  return receiptStore.uploading ? 'Reading your receipt…' : 'Saving your expense…'
-})
-
-useDialogFocusManagement(dialogRef, {
-  onEscape: closeModal,
-  canClose: () => !isWorking.value,
-})
+const isWorking = computed(() => receiptStore.uploading || receiptStore.confirming)
+const title = computed(() => ({
+  upload: 'Scan a Receipt',
+  choose: 'What would you like to do?',
+  reviewing: 'Check the Details',
+  done: 'Receipt Saved',
+})[step.value])
 
 function handleFileSelected(file: File) {
   selectedFile.value = file
   receiptStore.reset()
-  billStore.error = null
   step.value = 'choose'
 }
 
@@ -79,18 +69,18 @@ async function handleAddExpense() {
   }
 }
 
+/** The split page shows the items to edit, the same as when the scan starts there. */
 async function handleSplitBill() {
   if (!selectedFile.value) return
 
   try {
-    const bill = await billStore.createFromReceipt(selectedFile.value)
-    // The page changes now; the photo still reaches Drive in the background.
-    void saveReceiptPhoto(bill.sourceReceiptId, selectedFile.value).then(noteMissedPhoto)
+    const extraction = await receiptStore.uploadReceipt(selectedFile.value)
+    receiptStore.scanToSplit = { extraction, photo: selectedFile.value }
     emit('success')
     emit('close')
-    router.push({ name: 'owner-bill-split', params: { id: bill.id } })
+    void router.push({ name: 'split-bill' })
   } catch {
-    // Error handled by billStore.error
+    // Error handled by receiptStore.error
   }
 }
 
@@ -141,177 +131,105 @@ function handleBack() {
   step.value = 'upload'
   selectedFile.value = null
   receiptStore.reset()
-  billStore.error = null
 }
 
 function closeModal() {
   if (isWorking.value) return
   receiptStore.reset()
-  billStore.error = null
   emit('close')
 }
 </script>
 
 <template>
-  <Teleport to="body"
-    ><div class="receipt-layer" @click.self="closeModal">
-      <div
-        ref="dialogRef"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="receipt-dialog-title"
-        tabindex="-1"
-        class="receipt-sheet glass glass-sheet"
-      >
-        <div class="receipt-head">
-          <div>
-            <p>
-              {{
-                step === 'upload'
-                  ? 'Capture'
-                  : step === 'choose'
-                    ? 'Receipt ready'
-                    : step === 'reviewing'
-                      ? 'Review'
-                      : 'Done'
-              }}
-            </p>
-            <h2 id="receipt-dialog-title">
-              {{
-                step === 'upload'
-                  ? 'Scan a Receipt'
-                  : step === 'choose'
-                    ? 'What would you like to do?'
-                    : step === 'reviewing'
-                      ? 'Review receipt details'
-                      : 'Receipt saved'
-              }}
-            </h2>
-          </div>
-          <button
-            type="button"
-            aria-label="Close receipt scanner"
-            :disabled="isWorking"
-            @click="closeModal"
-          >
-            ×
-          </button>
+  <AppSheet :title="title" :busy="isWorking" @close="closeModal">
+    <div class="receipt-content">
+      <div v-if="isWorking" class="receipt-working" role="status">
+        <div
+          v-if="receiptStore.uploading && previewUrl"
+          class="receipt-scan"
+          aria-hidden="true"
+        >
+          <img :src="previewUrl" alt="" />
+          <span class="receipt-scan-line" />
         </div>
-        <div class="receipt-content">
-          <div v-if="isWorking" class="receipt-working" role="status">
-            <div
-              v-if="receiptStore.uploading && previewUrl"
-              class="receipt-scan"
-              aria-hidden="true"
-            >
-              <img :src="previewUrl" alt="" />
-              <span class="receipt-scan-line" />
-            </div>
-            <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{
-              workingLabel
-            }}</strong>
-            <p>Keep this open while Duit reads the details.</p>
-          </div>
-          <p v-if="currentError" role="alert" class="receipt-error">
-            {{ currentError }}
-          </p>
-          <!-- Keyed so a finished or failed scan reads the count again. -->
-          <UsageLeft
-            v-if="step === 'upload' || step === 'choose'"
-            :key="String(isWorking)"
-            feature="receipt"
-          />
-          <template v-if="step === 'upload'"
-            ><p class="receipt-help">
-              Fit the whole receipt in the photo. You'll check everything before
-              it's saved.
-            </p>
-            <ReceiptUploadStep
-              action-label="Continue"
-              @file-selected="handleFileSelected" /></template
-          ><template v-else-if="step === 'choose'"
-            ><p class="receipt-help">{{ selectedFile?.name }} is ready.</p>
-            <button
-              type="button"
-              class="receipt-choice"
-              @click="handleAddExpense"
-            >
-              <span class="receipt-choice-icon"><AppIcon name="plus" /></span
-              ><span
-                ><strong>Add an expense</strong
-                ><small
-                  >Review merchant, amount, date, and category.</small
-                ></span
-              ><b>›</b></button
-            ><button
-              type="button"
-              class="receipt-choice"
-              @click="handleSplitBill"
-            >
-              <span class="receipt-choice-icon"><AppIcon name="users" /></span
-              ><span
-                ><strong>Split this bill</strong
-                ><small>Let friends choose items from the receipt.</small></span
-              ><b>›</b></button
-            ><button type="button" class="receipt-back" @click="handleBack">
-              Choose another image
-            </button></template
-          ><ReceiptReviewStep
-            v-else-if="step === 'reviewing' && receiptStore.extraction"
-            :extraction="receiptStore.extraction"
-            :categories="transactionStore.categories"
-            :confirming="receiptStore.confirming"
-            @confirm="handleConfirm"
-            @back="handleBack"
-            @retry-categories="transactionStore.fetchCategories()"
-          />
-          <div v-else-if="step === 'done'" class="receipt-done">
-            <span aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-            </span>
-            <h3>Saved to Expenses</h3>
-            <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
-            <p v-if="driveNote === 'saved'" class="receipt-drive" role="status">Photo saved to Duit/Receipts in Google Drive.</p>
-            <p v-else-if="driveNote === 'failed' || driveNote === 'unknown'" class="receipt-drive" role="alert">
-              {{ driveNote === 'failed' ? "The photo wasn't saved to Google Drive." : "Duit couldn't check whether to save the photo to Google Drive." }}
-              <button type="button" class="receipt-back" :disabled="retryingDrive" @click="retryDrive">
-                {{ retryingDrive ? 'Saving photo…' : 'Try again' }}
-              </button>
-            </p>
-            <p v-else-if="driveNote === 'reconnect'" class="receipt-drive" role="alert">
-              Google Drive access has ended, so the photo wasn't saved. Turn on receipt photos again in
-              <RouterLink :to="{ name: 'privacy-settings' }" @click="closeModal">Privacy &amp; Data</RouterLink>.
-            </p>
-          </div>
-        </div>
+        <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{ receiptStore.uploading ? 'Reading your receipt…' : 'Saving your expense…' }}</strong>
+        <p>Keep this open while Duit reads the details.</p>
       </div>
-    </div></Teleport
-  >
+      <p v-if="receiptStore.error" role="alert" class="receipt-error">
+        {{ receiptStore.error }}
+      </p>
+      <!-- Keyed so a finished or failed scan reads the count again. -->
+      <UsageLeft
+        v-if="step === 'upload' || step === 'choose'"
+        :key="String(isWorking)"
+        feature="receipt"
+      />
+      <template v-if="step === 'upload'"
+        ><p class="receipt-help">
+          Fit the whole receipt in the photo. You'll check everything before
+          it's saved.
+        </p>
+        <ReceiptUploadStep
+          action-label="Continue"
+          @file-selected="handleFileSelected" /></template
+      ><template v-else-if="step === 'choose'"
+        ><p class="receipt-help">{{ selectedFile?.name }} is ready.</p>
+        <button
+          type="button"
+          class="receipt-choice"
+          @click="handleAddExpense"
+        >
+          <span class="receipt-choice-icon"><AppIcon name="plus" /></span
+          ><span
+            ><strong>Add an expense</strong
+            ><small
+              >Review merchant, amount, date, and category.</small
+            ></span
+          ><b>›</b></button
+        ><button
+          type="button"
+          class="receipt-choice"
+          @click="handleSplitBill"
+        >
+          <span class="receipt-choice-icon"><AppIcon name="users" /></span
+          ><span
+            ><strong>Split this bill</strong
+            ><small>Let friends choose items from the receipt.</small></span
+          ><b>›</b></button
+        ><button type="button" class="receipt-back" @click="handleBack">
+          Choose another image
+        </button></template
+      ><ReceiptReviewStep
+        v-else-if="step === 'reviewing' && receiptStore.extraction"
+        :extraction="receiptStore.extraction"
+        :categories="transactionStore.categories"
+        :confirming="receiptStore.confirming"
+        @confirm="handleConfirm"
+        @back="handleBack"
+        @retry-categories="transactionStore.fetchCategories()"
+      />
+      <div v-else-if="step === 'done'" class="receipt-done">
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        </span>
+        <h3>Saved to Expenses</h3>
+        <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
+        <p v-if="driveNote === 'saved'" class="receipt-drive" role="status">Photo saved to Duit/Receipts in Google Drive.</p>
+        <p v-else-if="driveNote === 'failed' || driveNote === 'unknown'" class="receipt-drive" role="alert">
+          {{ driveNote === 'failed' ? "The photo wasn't saved to Google Drive." : "Duit couldn't check whether to save the photo to Google Drive." }}
+          <button type="button" class="receipt-back" :disabled="retryingDrive" @click="retryDrive">
+            {{ retryingDrive ? 'Saving photo…' : 'Try again' }}
+          </button>
+        </p>
+        <p v-else-if="driveNote === 'reconnect'" class="receipt-drive" role="alert">
+          Google Drive access has ended, so the photo wasn't saved. Turn on receipt photos again in
+          <RouterLink :to="{ name: 'privacy-settings' }" @click="closeModal">Privacy &amp; Data</RouterLink>.
+        </p>
+      </div>
+    </div>
+  </AppSheet>
 </template>
 <style scoped>
-.receipt-layer {
-  position: fixed;
-  z-index: 120;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgb(28 27 25 / 42%);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-  animation: fade var(--dur-base) ease backwards;
-}
-.receipt-sheet {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 560px;
-  max-height: 94dvh;
-  overflow: hidden;
-  border-radius: 28px 28px 0 0;
-  animation: sheet-up var(--dur-slow) var(--ease-out) backwards;
-}
 /* Each step's content fades up as it replaces the last. */
 .receipt-content > :not(.receipt-working) {
   animation: rise var(--dur-base) var(--ease-out) backwards;
@@ -344,49 +262,6 @@ function closeModal() {
   to {
     transform: translateY(200px);
   }
-}
-@keyframes sheet-up {
-  from {
-    transform: translateY(40px);
-    opacity: 0;
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-.receipt-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 22px 20px 12px;
-  border-bottom: 1px solid var(--rule);
-}
-.receipt-head p {
-  margin: 0 0 4px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-}
-.receipt-head h2 {
-  margin: 0;
-  font-size: 21px;
-}
-.receipt-head button {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 28px;
-}
-.receipt-content {
-  position: relative;
-  overflow-y: auto;
-  padding: 20px 20px calc(26px + env(safe-area-inset-bottom));
 }
 .receipt-help {
   margin: 0 0 18px;
@@ -427,6 +302,7 @@ function closeModal() {
   }
 }
 .receipt-error {
+  margin: 0 0 14px;
   padding: 12px;
   border: 1px solid #e9a5a0;
   border-radius: 9px;
@@ -541,14 +417,5 @@ function closeModal() {
 .receipt-done p {
   color: var(--muted);
   font-size: 13px;
-}
-@media (min-width: 700px) {
-  .receipt-layer {
-    align-items: center;
-  }
-  .receipt-sheet {
-    max-height: 88dvh;
-    border-radius: 24px;
-  }
 }
 </style>

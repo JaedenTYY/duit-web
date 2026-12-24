@@ -1,7 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
-  createFromReceipt as createFromReceiptContract,
   getBill as getBillContract,
   getParticipants as getParticipantsContract,
   joinSharedBill as joinSharedBillContract,
@@ -28,10 +27,8 @@ import type {
   CreatePaymentQrProfileRequest,
   UpdatePaymentQrProfileRequest,
 } from '@/api/generated/model'
-import { normalizeReceiptUploadError, validateReceiptImageFile } from '@/utils/receiptFile'
+import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
-import { consentPurposes } from '@/lib/consentPurposes'
-import { useConsentStore } from '@/stores/consent'
 import {
   captureUserScopeEpoch,
   isCurrentUserScope,
@@ -66,7 +63,6 @@ export const useBillStore = defineStore('bill', () => {
   const ownerTerminalState = ref<BillTerminalState | null>(null)
   const guestTerminalState = ref<BillTerminalState | null>(null)
   const loading = ref(false)
-  const uploading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
   let ownerBillFetchGeneration = 0
@@ -76,32 +72,6 @@ export const useBillStore = defineStore('bill', () => {
     if (!bill.value?.shareToken) return ''
     return `${window.location.origin}/guest/bills/${bill.value.shareToken}`
   })
-
-  async function createFromReceipt(file: File): Promise<Bill> {
-    const scope = captureUserScopeEpoch()
-    uploading.value = true
-    error.value = null
-
-    try {
-      const validationError = validateReceiptImageFile(file)
-      if (validationError) {
-        throw new Error(validationError)
-      }
-
-      if (!(await useConsentStore().ensure('receipt_scan'))) throw new Error(consentPurposes.receipt_scan.declined)
-      const response = await createFromReceiptContract({ file })
-      throwIfUserScopeStale(scope)
-      bill.value = response.data
-      return bill.value
-    } catch (requestError: unknown) {
-      if (isUserScopeStaleError(requestError)) throw requestError
-      if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
-      error.value = extractError(requestError, 'Bill creation failed')
-      throw requestError
-    } finally {
-      if (isCurrentUserScope(scope)) uploading.value = false
-    }
-  }
 
   async function fetchBill(id: string): Promise<Bill> {
     const scope = captureUserScopeEpoch()
@@ -522,7 +492,6 @@ export const useBillStore = defineStore('bill', () => {
     bill.value = null
     paymentProfiles.value = []
     loading.value = false
-    uploading.value = false
     saving.value = false
     error.value = null
     ownerTerminalState.value = null
@@ -666,11 +635,9 @@ export const useBillStore = defineStore('bill', () => {
     ownerTerminalState,
     guestTerminalState,
     loading,
-    uploading,
     saving,
     error,
     shareUrl,
-    createFromReceipt,
     fetchBill,
     refreshOwnerSnapshot,
     fetchParticipants,

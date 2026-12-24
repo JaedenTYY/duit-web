@@ -6,10 +6,10 @@ interface PurposeText {
   name: string
   /** The question asked right before the first use. */
   ask: string
+  /** What is sent, to whom, what for, and what happens after a no. */
+  explain: string
+  /** One line on the permissions page. */
   why: string
-  sent: string
-  receiver: string
-  without: string
   /** Shown where the feature was started, after "Not now". */
   declined: string
   /** What turning it off later does. */
@@ -22,44 +22,36 @@ interface PurposeText {
 export const consentPurposes: Record<ConsentPurpose, PurposeText> = {
   receipt_scan: {
     name: 'Receipt Scanning',
-    ask: 'Let AI read your receipts?',
+    ask: 'Let Google read your receipts?',
+    explain: "Duit sends the photo to Google's AI to pick out the shop, items and total. Cover anything private first. If you say no, you can still type expenses in.",
     why: 'To fill in the shop, date, items and amounts for you.',
-    sent: 'The whole photo, then the text read from it. Cover anything in the photo you don\'t want to share.',
-    receiver: 'Google Cloud Vision reads the photo. Google Gemini picks out the details from the text.',
-    without: 'You can still type expenses in yourself.',
     declined: "Receipt scanning is off, so the photo wasn't sent. You can type the expense in instead.",
     withdrawing: 'Turning this off stops new scans. Expenses you saved stay.',
     noticeSection: 4,
   },
   statement_import: {
     name: 'Bank Statement Import',
-    ask: 'Let AI read your bank statements?',
+    ask: 'Let Google read your bank statement?',
+    explain: "Duit sends the text of the statement, with its names and amounts, to Google's AI to list your payments. The PDF itself isn't sent. If you say no, you can still type expenses in.",
     why: 'To list the payments so you can choose which ones to add.',
-    sent: 'The text from the PDF, with names, descriptions and amounts. The PDF itself is not sent.',
-    receiver: 'Google Gemini.',
-    without: 'You can still type expenses in yourself.',
     declined: "Bank statement import is off, so the file wasn't sent. You can type expenses in instead.",
     withdrawing: 'Turning this off stops new imports. Expenses you saved stay.',
     noticeSection: 5,
   },
   gmail_import: {
     name: 'Gmail Receipts',
-    ask: 'Let Duit find receipts in Gmail?',
+    ask: 'Let Duit look for receipts in Gmail?',
+    explain: "Duit opens emails from the last 30 days that look like receipts, and sends their text to Google's AI to find what you bought. If you say no, Duit won't open your email.",
     why: 'To suggest expenses from the receipts in your email.',
-    sent: 'The sender, subject, date and text of emails from the last 30 days that look like receipts.',
-    receiver: 'Duit reads them from Gmail. Google Gemini picks out the purchase.',
-    without: 'Duit won\'t open your email. Everything else works as usual.',
     declined: "Gmail receipts are off, so Duit didn't open your email.",
     withdrawing: 'Turning this off also disconnects Gmail. Expenses you saved stay.',
     noticeSection: 6,
   },
   weekly_insight: {
     name: 'AI Weekly Reviews',
-    ask: 'Let AI write your weekly review?',
+    ask: 'Let Google write your weekly review?',
+    explain: "Duit sends your weekly totals, categories, top shops, largest payments and shared bill totals to Google's AI. Your name and email aren't added. If you say no, you still see your totals and charts.",
     why: 'To sum up your week in a few sentences.',
-    sent: 'Your weekly totals, categories, top shops, largest payments and shared bill totals. Your name and email are not added.',
-    receiver: 'Google Gemini.',
-    without: 'You still see your totals, categories and alerts.',
     declined: 'AI reviews are off, so nothing was sent. Your totals and charts still work.',
     withdrawing: 'Turning this off stops new reviews, including automatic ones. Old reviews stay.',
     noticeSection: 7,
@@ -67,10 +59,8 @@ export const consentPurposes: Record<ConsentPurpose, PurposeText> = {
   drive_storage: {
     name: 'Google Drive Storage',
     ask: 'Let Duit save to your Google Drive?',
+    explain: "Duit puts photos of receipts you scan, and a Sheet of your expenses if you make one, in your own Drive. It can only see the files it makes there. If you say no, nothing is saved to Drive.",
     why: 'To keep your receipt photos, or a Sheet of your expenses, in your own Drive.',
-    sent: 'Photos of receipts you scan, and your expenses when you make a Sheet.',
-    receiver: 'Your own Google Drive. Duit can only see the files it makes there.',
-    without: 'Receipt photos aren\'t kept anywhere, and you can still download your data as a ZIP.',
     declined: 'Google Drive storage is off, so nothing was sent to Drive.',
     withdrawing: 'Turning this off also disconnects Drive. Files already in your Drive stay there.',
     noticeSection: 11,

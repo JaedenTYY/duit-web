@@ -1,3 +1,5 @@
+import type { ReceiptExtractionResponse } from '@/types'
+
 const MAX_RECEIPT_IMAGE_BYTES = 10 * 1024 * 1024
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const SUPPORTED_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp'])
@@ -29,4 +31,14 @@ export function normalizeReceiptUploadError(message: string): string {
   }
 
   return message
+}
+
+/** A plain warning when parts of the photo were hard to read, or null when it read well. */
+export function hardToReadNote({ confidence, extractedData }: Pick<ReceiptExtractionResponse, 'confidence' | 'extractedData'>): string | null {
+  const fields = extractedData.fieldsNeedingReview ?? []
+  if (!fields.length && confidence === 'high') return null
+  const parts = !fields.length || fields.includes('ocr_text')
+    ? 'everything'
+    : fields.map((field) => field.replace('_amount', '').replaceAll('_', ' ')).join(', ')
+  return `Some of this was hard to read. Please check ${parts}.`
 }

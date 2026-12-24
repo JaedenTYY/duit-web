@@ -13,6 +13,7 @@ import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import AppSheet from '@/components/shared/AppSheet.vue'
 import ExpensesTabs from '@/components/expenses/ExpensesTabs.vue'
 import ExpenseFilterSheet, { type ExpenseFilters } from '@/components/expenses/ExpenseFilterSheet.vue'
 import { currentReportingYearMonth } from '@/utils/localDateTime'
@@ -278,104 +279,81 @@ async function handleReceiptClose() {
     </div>
 
     <!-- Transaction Detail Sheet -->
-    <div
-      v-if="selectedTransaction"
-      class="detail-layer"
-      @click.self="selectedTransaction = null"
-    >
-      <section
-        class="detail-sheet glass glass-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="transaction-detail-title"
-      >
-        <div class="add-sheet-handle" />
-        <div class="detail-head">
-          <h2 id="transaction-detail-title">Transaction</h2>
-          <button
-            type="button"
-            aria-label="Close transaction detail"
-            @click="selectedTransaction = null"
-          >
-            ×
-          </button>
+    <AppSheet v-if="selectedTransaction" title="Transaction" @close="selectedTransaction = null">
+      <p class="detail-merchant">
+        {{
+          selectedTransaction.merchantName ||
+          selectedTransaction.description ||
+          'Transaction'
+        }}
+      </p>
+
+      <p class="detail-amount">
+        {{
+          formatCurrency(
+            selectedTransaction.amount,
+            selectedTransaction.currency
+          )
+        }}
+      </p>
+
+      <dl class="detail-list">
+        <div>
+          <dt>Category</dt>
+          <dd>{{ selectedTransaction.categoryName || 'Uncategorised' }}</dd>
         </div>
-
-        <p class="detail-merchant">
-          {{
-            selectedTransaction.merchantName ||
-            selectedTransaction.description ||
-            'Transaction'
-          }}
-        </p>
-
-        <p class="detail-amount">
-          {{
-            formatCurrency(
-              selectedTransaction.amount,
-              selectedTransaction.currency
-            )
-          }}
-        </p>
-
-        <dl class="detail-list">
-          <div>
-            <dt>Category</dt>
-            <dd>{{ selectedTransaction.categoryName || 'Uncategorised' }}</dd>
-          </div>
-          <div>
-            <dt>Date and time</dt>
-            <dd>
-              {{
-                new Date(selectedTransaction.occurredAt).toLocaleString(
-                  'en-MY',
-                  {
-                    dateStyle: 'long',
-                    timeStyle: 'short',
-                    timeZone: 'Asia/Kuala_Lumpur',
-                  }
-                )
-              }}
-            </dd>
-          </div>
-          <div>
-            <dt>Captured via</dt>
-            <dd style="text-transform: capitalize">
-              {{ selectedTransaction.source }}
-            </dd>
-          </div>
-          <div v-if="selectedTransaction.description">
-            <dt>Note</dt>
-            <dd>{{ selectedTransaction.description }}</dd>
-          </div>
-        </dl>
-
-        <div style="display: flex; flex-direction: column; gap: 8px">
-          <button
-            type="button"
-            class="btn b1 detail-primary"
-            @click="handleEdit(selectedTransaction)"
-          >
-            Edit transaction
-          </button>
-          <RouterLink
-            class="btn b2 detail-primary"
-            :to="{ name: 'split-bill', query: { transaction: selectedTransaction.id } }"
-            @click="selectedTransaction = null"
-          >
-            Split this transaction
-          </RouterLink>
-          <button
-            type="button"
-            class="detail-delete"
-            :disabled="deletingIds.has(selectedTransaction.id)"
-            @click="handleDelete(selectedTransaction)"
-          >
-            Delete transaction
-          </button>
+        <div>
+          <dt>Date and time</dt>
+          <dd>
+            {{
+              new Date(selectedTransaction.occurredAt).toLocaleString(
+                'en-MY',
+                {
+                  dateStyle: 'long',
+                  timeStyle: 'short',
+                  timeZone: 'Asia/Kuala_Lumpur',
+                }
+              )
+            }}
+          </dd>
         </div>
-      </section>
-    </div>
+        <div>
+          <dt>Captured via</dt>
+          <dd style="text-transform: capitalize">
+            {{ selectedTransaction.source }}
+          </dd>
+        </div>
+        <div v-if="selectedTransaction.description">
+          <dt>Note</dt>
+          <dd>{{ selectedTransaction.description }}</dd>
+        </div>
+      </dl>
+
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <button
+          type="button"
+          class="btn b1 detail-primary"
+          @click="handleEdit(selectedTransaction)"
+        >
+          Edit transaction
+        </button>
+        <RouterLink
+          class="btn b2 detail-primary"
+          :to="{ name: 'split-bill', query: { transaction: selectedTransaction.id } }"
+          @click="selectedTransaction = null"
+        >
+          Split this transaction
+        </RouterLink>
+        <button
+          type="button"
+          class="detail-delete"
+          :disabled="deletingIds.has(selectedTransaction.id)"
+          @click="handleDelete(selectedTransaction)"
+        >
+          Delete transaction
+        </button>
+      </div>
+    </AppSheet>
 
     <AddTransactionModal
       v-if="isModalOpen"
@@ -502,53 +480,8 @@ async function handleReceiptClose() {
   padding: 32px 0;
 }
 
-.detail-layer {
-  position: fixed;
-  z-index: 110;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(28, 27, 25, 0.42);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
-}
-
-.detail-sheet {
-  width: 100%;
-  max-width: 520px;
-  max-height: 90dvh;
-  overflow: auto;
-  padding: 8px 20px calc(24px + env(safe-area-inset-bottom, 0px));
-  border-radius: 28px 28px 0 0;
-}
-
-.detail-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.detail-head h2 {
-  font-size: 20px;
-  color: #1c1b19;
-}
-
-.detail-head button {
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: transparent;
-  color: #57534c;
-  font-size: 26px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .detail-merchant {
-  margin: 20px 0 4px;
+  margin: 0 0 4px;
   color: #57534c;
   font-size: 14px;
 }
@@ -612,14 +545,6 @@ async function handleReceiptClose() {
     overflow: visible;
     margin-inline: 0;
     padding-inline: 0;
-  }
-
-  .detail-layer {
-    align-items: center;
-  }
-  .detail-sheet {
-    border-radius: 24px;
-    padding: 24px 28px 28px;
   }
 }
 </style>

@@ -211,7 +211,7 @@ describe('LoginView validation and submission', () => {
     await flushPromises()
     const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
     expect(sheet.textContent).toContain('1. First')
-    sheet.querySelector<HTMLButtonElement>('.legal-bar button')!.click()
+    sheet.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click()
     await flushPromises()
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(wrapper.get<HTMLInputElement>('input[type="email"]').element.value).toBe('aina@example.com')

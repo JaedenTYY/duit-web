@@ -5,7 +5,7 @@ import type { LegalDocumentResponseType } from '@/api/generated/model'
 import { parseLegalText } from '@/lib/legalText'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 
-const props = defineProps<{ type: LegalDocumentResponseType; section?: number; titleId?: string }>()
+const props = defineProps<{ type: LegalDocumentResponseType; section?: number; inSheet?: boolean }>()
 
 const words = {
   en: {
@@ -52,7 +52,7 @@ watch([text, () => props.section], async () => {
     <LoadingSkeleton v-else-if="!text || !published" />
 
     <template v-else>
-      <h1 :id="titleId">{{ text.title }}</h1>
+      <h1 v-if="!inSheet">{{ text.title }}</h1>
       <p class="legal-version">{{ label.version }} {{ published.version }} · {{ label.from }} {{ effective }}</p>
       <p v-for="block in text.intro" :key="block.lines[0]">{{ block.lines[0] }}</p>
 

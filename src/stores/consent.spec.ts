@@ -2,12 +2,10 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { listConsents, setConsent } from '@/api/generated/consent-controller/consent-controller'
-import { createFromReceipt } from '@/api/generated/bill-controller/bill-controller'
 import { connect, sync } from '@/api/generated/gmail-controller/gmail-controller'
 import { generate } from '@/api/generated/insight-controller/insight-controller'
 import { uploadReceipt } from '@/api/generated/receipt-controller/receipt-controller'
 import { upload } from '@/api/generated/statement-controller/statement-controller'
-import { useBillStore } from '@/stores/bill'
 import { useConsentStore } from '@/stores/consent'
 import { useGmailStore } from '@/stores/gmail'
 import { useInsightStore } from '@/stores/insight'
@@ -16,7 +14,6 @@ import { resetUserScopedFrontendState } from '@/stores/resetUserScopedState'
 import { useStatementStore } from '@/stores/statement'
 
 vi.mock('@/api/generated/consent-controller/consent-controller', () => ({ listConsents: vi.fn(), setConsent: vi.fn() }))
-vi.mock('@/api/generated/bill-controller/bill-controller', async (original) => ({ ...await original<object>(), createFromReceipt: vi.fn() }))
 vi.mock('@/api/generated/gmail-controller/gmail-controller', async (original) => ({ ...await original<object>(), connect: vi.fn(), sync: vi.fn() }))
 vi.mock('@/api/generated/insight-controller/insight-controller', async (original) => ({ ...await original<object>(), generate: vi.fn() }))
 vi.mock('@/api/generated/receipt-controller/receipt-controller', async (original) => ({ ...await original<object>(), uploadReceipt: vi.fn() }))
@@ -74,7 +71,6 @@ describe('consent store', () => {
   const photo = () => new File(['x'], 'receipt.jpg', { type: 'image/jpeg' })
   it.each([
     ['a receipt scan', uploadReceipt, () => useReceiptStore().uploadReceipt(photo()), () => useReceiptStore().error],
-    ['a bill photo', createFromReceipt, () => useBillStore().createFromReceipt(photo()), () => useBillStore().error],
     ['a bank statement', upload, () => useStatementStore().uploadStatement(photo()), () => useStatementStore().error],
     ['connecting Gmail', connect, () => useGmailStore().connect(), () => useGmailStore().error],
     ['checking Gmail', sync, () => useGmailStore().sync(), () => useGmailStore().error],

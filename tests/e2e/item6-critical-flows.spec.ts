@@ -86,7 +86,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /Add an expense/ }).click()
 
-  await expect(page.getByRole('heading', { name: 'Review receipt details' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Check the details' })).toBeVisible()
   await expect(page.getByPlaceholder('e.g. Kopitiam')).toHaveValue('Receipt Cafe')
   const category = page.locator('form select').nth(1)
   if (browserName === 'chromium') {
@@ -96,7 +96,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Escape')
     await expect(category.getByRole('option', { name: 'Transport' })).toBeHidden()
-    await expect(page.getByRole('heading', { name: 'Review receipt details' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Check the details' })).toBeVisible()
   }
   await category.selectOption('food')
   await page.getByRole('button', { name: 'Confirm & Save' }).click()
@@ -106,7 +106,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
   await expect(page.getByText('Receipt Cafe').first()).toBeVisible()
   expect(confirmPayload).toMatchObject({
     extractionId: 'receipt-extraction-1',
-    amount: '23.4500',
+    amount: '23.45',
     currency: 'MYR',
     categoryId: 'food',
     rememberMerchantCategory: false,
@@ -183,10 +183,10 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     buffer: Buffer.from('bill receipt image bytes'),
   })
   await page.getByRole('button', { name: 'Review receipt' }).click()
-  await expect(page.getByRole('heading', { name: 'Review receipt items' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Items', exact: true })).toBeVisible()
   expect(reviewPayload).toBeNull()
-  await page.getByLabel('Name', { exact: true }).first().fill('Corrected dish')
-  await page.getByLabel('Total', { exact: true }).fill('53.40')
+  await page.getByLabel('Item 1 name').fill('Corrected dish')
+  await page.getByLabel('Total paid').fill('53.40')
   await page.getByRole('button', { name: 'Create split' }).click()
   await expect(page).toHaveURL(/\/split-bill\/bill-1/)
   expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
@@ -235,6 +235,40 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   })
 })
 }
+
+test('a receipt scanned from the + button opens the same editor before a split is made', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let created = false
+  await page.route('**/api/**', async (route) => {
+    const path = apiPath(route.request().url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/login' || path === '/auth/refresh') return route.fulfill(ok(authResponse()))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
+    if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
+    if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
+    if (path === '/receipt/upload') return route.fulfill(ok(receiptExtraction()))
+    if (path.startsWith('/bills/from-')) created = true
+    return route.fulfill(ok([]))
+  })
+  await page.goto('/transactions')
+  await page.getByRole('button', { name: 'Add spending' }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: /Scan a receipt/ }).click()
+  await page.locator('input[type="file"]').setInputFiles({ name: 'dinner.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('receipt') })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: /Split this bill/ }).click()
+
+  await expect(page).toHaveURL('/split-bill')
+  await expect(page.getByLabel('Item 1 name')).toHaveValue('Lunch set')
+  await expect(page.getByLabel('Item 1 price each')).toHaveValue('23.45')
+  await page.getByRole('button', { name: 'Add an item' }).click()
+  await page.getByLabel('Item 2 name').fill('Teh ais')
+  await page.getByLabel('Item 2 price each').fill('3')
+  await page.getByRole('button', { name: 'Change the total to RM 26.45' }).click()
+  await expect(page.getByLabel('Total paid')).toHaveValue('26.45')
+  expect(created).toBe(false)
+})
 
 test('an invited friend signs up, picks items, adds the share and continues to the walkthrough', async ({ page }) => {
   let refreshActive = false
