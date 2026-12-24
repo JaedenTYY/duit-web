@@ -1,5 +1,4 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
   createFromReviewedReceipt,
@@ -7,17 +6,16 @@ import {
   recordSharedBillExpense,
 } from '@/api/generated/bill-controller/bill-controller'
 import { selectItems } from '@/api/generated/guest-bill-controller/guest-bill-controller'
-import { useReceiptStore } from '@/stores/receipt'
+import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReceiptExtractionResponse } from '@/types'
-import SplitBillView from './SplitBillView.vue'
+import SplitReviewStep from './SplitReviewStep.vue'
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push }) }))
 vi.mock('@/lib/driveReceipts', () => ({ saveReceiptPhoto: vi.fn().mockResolvedValue('off'), noteMissedPhoto: vi.fn() }))
 vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
-  createFromReviewedReceipt: vi.fn(), createFromTransaction: vi.fn(), joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(),
+  createFromReviewedReceipt: vi.fn(), joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(),
 }))
 vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => ({ selectItems: vi.fn() }))
+vi.mock('@/api/generated/split-group-controller/split-group-controller', () => ({ addSplitGroupBill: vi.fn() }))
 
 // The sample receipt given to testers: four lines, 10% service charge, no tax.
 const line = (name: string, qty: string, unitPrice: string, total: string) => ({ name, qty, unitPrice, lineTotal: total })
@@ -36,13 +34,12 @@ const scan = {
 } as unknown as ReceiptExtractionResponse
 const saved = (id: string, name: string, quantity: string, unitPrice: string) => ({ id, name, quantity, unitPrice })
 
-function mountWithScan() {
-  useReceiptStore().scanToSplit = { extraction: scan, photo: new File(['x'], 'receipt.jpg') }
-  return mount(SplitBillView, { global: { stubs: { PageHeader: true, BillUploadCard: true } } })
-}
+const mountWithScan = (groupId?: string) =>
+  mount(SplitReviewStep, { props: { extraction: scan, photo: new File(['x'], 'receipt.jpg'), groupId } })
+const total = (wrapper: ReturnType<typeof mountWithScan>) =>
+  wrapper.findAll('label').find((label) => label.text() === 'Total paid')!.get('input')
 
 beforeEach(() => {
-  setActivePinia(createPinia())
   vi.clearAllMocks()
   // Saved items can come back in any order.
   vi.mocked(createFromReviewedReceipt).mockResolvedValue({ data: {
@@ -52,13 +49,28 @@ beforeEach(() => {
   vi.mocked(joinSharedBill).mockResolvedValue({ data: { participantToken: 'me', summary: { allocationVersion: 4 } } } as never)
 })
 
-it('shows a scan from the + button ready to edit, adding up to what the receipt says', () => {
+it('lists the scanned items like an expense does, and opens one to edit', async () => {
   const wrapper = mountWithScan()
+  expect(wrapper.findAll('li')).toHaveLength(4)
+  expect(wrapper.findAll('li')[3]!.text()).toContain('3 × RM 4.00')
+  expect(wrapper.findAll('li')[3]!.text()).toContain('RM 12.00')
+  expect(wrapper.find('.receipt-warning').exists()).toBe(false)
+  expect(wrapper.find('[aria-label="Item 4 name"]').exists()).toBe(false)
+
+  await wrapper.get('[aria-label="Edit Teh Ais"]').trigger('click')
   expect((wrapper.get('[aria-label="Item 4 quantity"]').element as HTMLInputElement).value).toBe('3')
-  expect((wrapper.get('[aria-label="Item 4 price each"]').element as HTMLInputElement).value).toBe('4.00')
-  expect(wrapper.get('.split-sums').text()).toContain('RM 57.00')
-  expect(wrapper.find('.split-warning').exists()).toBe(false)
-  expect(useReceiptStore().scanToSplit).toBeNull()
+  await wrapper.get('[aria-label="Item 4 price each"]').setValue('4.50')
+  await wrapper.findAll('button').find((button) => button.text() === 'Done')!.trigger('click')
+  expect(wrapper.findAll('li')[3]!.text()).toContain('RM 13.50')
+  expect(wrapper.get('.receipt-warning').text()).toContain('RM 64.20')
+})
+
+it('keeps an item open while something in it is missing', async () => {
+  const wrapper = mountWithScan()
+  await wrapper.get('[aria-label="Edit Teh Ais"]').trigger('click')
+  await wrapper.get('[aria-label="Item 4 price each"]').setValue('')
+  await wrapper.findAll('button').find((button) => button.text() === 'Done')!.trigger('click')
+  expect(wrapper.find('[aria-label="Item 4 price each"]').exists()).toBe(true)
 })
 
 it('claims what the owner ticked and adds their part to their expenses', async () => {
@@ -77,7 +89,7 @@ it('claims what the owner ticked and adds their part to their expenses', async (
     participantToken: 'me', itemIds: ['rice', 'tea'], quantities: { tea: '2' }, expectedAllocationVersion: 4,
   })
   expect(recordSharedBillExpense).toHaveBeenCalledWith('share-1', { participantToken: 'me', fxRate: undefined })
-  expect(push).toHaveBeenCalledWith({ name: 'owner-bill-split', params: { id: 'bill-1' } })
+  expect(wrapper.emitted('created')![0]![0]).toMatchObject({ id: 'bill-1' })
 })
 
 it('makes the split without claiming anything when nothing is ticked', async () => {
@@ -85,7 +97,7 @@ it('makes the split without claiming anything when nothing is ticked', async () 
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(joinSharedBill).not.toHaveBeenCalled()
-  expect(push).toHaveBeenCalledOnce()
+  expect(wrapper.emitted('created')).toHaveLength(1)
 })
 
 it('still opens the new split when claiming fails, so it is not made twice', async () => {
@@ -94,7 +106,7 @@ it('still opens the new split when claiming fails, so it is not made twice', asy
   await wrapper.get('[aria-label="I had this: Teh Ais"]').setValue(true)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(push).toHaveBeenCalledWith({ name: 'owner-bill-split', params: { id: 'bill-1' } })
+  expect(wrapper.emitted('created')![0]![0]).toMatchObject({ id: 'bill-1' })
 })
 
 it('offers a new total when an added item changes the sum', async () => {
@@ -102,7 +114,16 @@ it('offers a new total when an added item changes the sum', async () => {
   await wrapper.findAll('button').find((button) => button.text() === 'Add an item')!.trigger('click')
   await wrapper.get('[aria-label="Item 5 name"]').setValue('Roti Canai')
   await wrapper.get('[aria-label="Item 5 price each"]').setValue('2.50')
-  await wrapper.get('.split-warning button').trigger('click')
-  expect((wrapper.get('.split-total input').element as HTMLInputElement).value).toBe('65.20')
-  expect(wrapper.find('.split-warning').exists()).toBe(false)
+  // Still open: filling in the last field must not fold it away while the person types.
+  expect(wrapper.find('[aria-label="Item 5 name"]').exists()).toBe(true)
+  await wrapper.get('.receipt-warning button').trigger('click')
+  expect((total(wrapper).element as HTMLInputElement).value).toBe('65.20')
+  expect(wrapper.find('.receipt-warning').exists()).toBe(false)
+})
+
+it('adds the split to the group it was opened from', async () => {
+  const wrapper = mountWithScan('group-1')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(addSplitGroupBill).toHaveBeenCalledWith('group-1', { billId: 'bill-1' })
 })

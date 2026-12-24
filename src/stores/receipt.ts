@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, shallowRef } from 'vue'
+import { ref } from 'vue'
 import type { ReceiptExtractionResponse, Transaction } from '@/types'
 import {
   confirmExtraction as confirmExtractionContract,
@@ -25,8 +25,6 @@ export const useReceiptStore = defineStore('receipt', () => {
   const confirming = ref(false)
   const extraction = ref<ReceiptExtractionResponse | null>(null)
   const error = ref<string | null>(null)
-  // A scan on its way to the split page, which takes it and shows the items.
-  const scanToSplit = shallowRef<{ extraction: ReceiptExtractionResponse; photo: File } | null>(null)
 
   async function uploadReceipt(file: File): Promise<ReceiptExtractionResponse> {
     const scope = captureUserScopeEpoch()
@@ -77,7 +75,6 @@ export const useReceiptStore = defineStore('receipt', () => {
     uploading.value = false
     confirming.value = false
     extraction.value = null
-    scanToSplit.value = null
     error.value = null
   }
 
@@ -99,7 +96,6 @@ export const useReceiptStore = defineStore('receipt', () => {
     confirming,
     extraction,
     error,
-    scanToSplit,
     uploadReceipt,
     confirmExtraction,
     reset,

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   noteMissedPhoto: vi.fn(),
   push: vi.fn(),
   receipt: {
-    uploading: false, confirming: false, error: null, extraction: { extractionId: 'extraction-1' }, scanToSplit: null as unknown,
+    uploading: false, confirming: false, error: null, extraction: { extractionId: 'extraction-1' },
     uploadReceipt: vi.fn(), confirmExtraction: vi.fn(), reset: vi.fn(),
   },
   transaction: {
@@ -25,11 +25,13 @@ vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => mocks.transa
 
 const UploadStep = defineComponent({ emits: ['file-selected'], template: '<div class="upload-step" />' })
 const ReviewStep = defineComponent({ emits: ['confirm'], template: '<div class="review-step" />' })
+const SplitStep = defineComponent({ emits: ['created', 'back'], template: '<div class="split-step" />' })
 const photo = new File(['jpeg'], 'receipt.jpg', { type: 'image/jpeg' })
 
-function mountModal() {
+function mountModal(props = {}) {
   return mount(ReceiptUploadModal, {
-    global: { stubs: { teleport: true, ReceiptUploadStep: UploadStep, ReceiptReviewStep: ReviewStep, AppIcon: true } },
+    props,
+    global: { stubs: { teleport: true, ReceiptUploadStep: UploadStep, ReceiptReviewStep: ReviewStep, SplitReviewStep: SplitStep, AppIcon: true } },
   })
 }
 
@@ -69,18 +71,27 @@ describe('ReceiptUploadModal and Google Drive', () => {
     expect(wrapper.emitted('close')).toHaveLength(1)
   })
 
-  it('takes a scan to the split page to edit, without making a split yet', async () => {
-    const extraction = { extractionId: 'extraction-2' }
-    mocks.receipt.uploadReceipt.mockResolvedValue(extraction)
+  it('checks a split in the same pop-up as an expense, then opens the split', async () => {
     const wrapper = mountModal()
     wrapper.getComponent(UploadStep).vm.$emit('file-selected', photo)
     await flushPromises()
-
     await wrapper.findAll('.receipt-choice')[1]!.trigger('click')
     await flushPromises()
 
-    expect(mocks.receipt.scanToSplit).toEqual({ extraction, photo })
-    expect(mocks.push).toHaveBeenCalledWith({ name: 'split-bill' })
+    expect(wrapper.text()).toContain('Check the Details')
+    expect(mocks.push).not.toHaveBeenCalled()
+    wrapper.getComponent(SplitStep).vm.$emit('created', { id: 'bill-1' })
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'owner-bill-split', params: { id: 'bill-1' } })
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('goes straight from the photo to the split when opened to split a bill', async () => {
+    const wrapper = mountModal({ split: true, groupId: 'group-1' })
+    wrapper.getComponent(UploadStep).vm.$emit('file-selected', photo)
+    await flushPromises()
+
+    expect(wrapper.find('.receipt-choice').exists()).toBe(false)
+    wrapper.getComponent(SplitStep).vm.$emit('created', { id: 'bill-1' })
+    expect(mocks.push).toHaveBeenCalledWith({ name: 'split-group', params: { id: 'group-1' } })
   })
 })
