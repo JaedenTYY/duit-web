@@ -12,14 +12,18 @@ export interface BillParticipantResponse {
   discountShare: string;
   displayName: string;
   id: string;
-  /** The bill owner's own items, so there is nothing for them to pay back. */
+  /** The bill owner's own row. */
   isOwner: boolean;
   isPaid: boolean;
   joinedAt: string;
   lineAdjustmentShare: string;
+  /** Joined with a Duit account, so they can be asked to show their saved QR. */
+  onDuit: boolean;
   paidAllocationVersion?: number;
   paidAmount?: string;
   paidAt?: string;
+  /** The owner added this person by name, so the owner can take them off again. */
+  removable: boolean;
   selectedItems: BillParticipantItemResponse[];
   serviceChargeShare: string;
   subtotalShare: string;

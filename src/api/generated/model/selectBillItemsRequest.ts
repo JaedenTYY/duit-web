@@ -17,6 +17,6 @@ export interface SelectBillItemsRequest {
      * @maxLength 128
      */
   participantToken: string;
-  /** Optional units per selected item, as decimal strings. An item left out is shared equally with the other sharers. */
+  /** Optional shares per selected item, as decimal strings. An item left out takes one share when the owner set how many there are, and is otherwise shared equally with the other sharers. */
   quantities: SelectBillItemsRequestQuantities;
 }

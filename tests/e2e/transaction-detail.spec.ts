@@ -122,11 +122,10 @@ for (const width of [390, 1280]) {
         return route.continue()
       })
       await page.goto('/transactions')
-      const expectedDateTime = await page.evaluate(
+      const expectedDate = await page.evaluate(
         (date) =>
           new Intl.DateTimeFormat('en-MY', {
             dateStyle: 'long',
-            timeStyle: 'short',
             timeZone: 'Asia/Kuala_Lumpur',
           }).format(new Date(date)),
         occurredAt
@@ -142,7 +141,7 @@ for (const width of [390, 1280]) {
           name: 'Transaction',
           exact: true,
         })
-        await expect(detail).toContainText(expectedDateTime)
+        await expect(detail).toContainText(expectedDate)
         await expect(detail).toContainText(
           transaction.categoryName ?? 'Uncategorised'
         )

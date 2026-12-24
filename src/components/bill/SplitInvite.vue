@@ -40,8 +40,8 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
     </template>
 
     <form v-else class="invite-form" @submit.prevent="emit('guest', displayName.trim())">
-      <h2 id="invite-title">Which one is you?</h2>
-      <p>Enter your name so friends know what you've claimed. No account or app needed.</p>
+      <h2 id="invite-title">What's your name?</h2>
+      <p>Friends see it next to what you picked. No account or app needed.</p>
       <label for="guest-name">Your name</label>
       <input
         id="guest-name"
@@ -54,7 +54,8 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
       <div class="invite-privacy" data-testid="guest-privacy">
         <p>
           Duit keeps your name, the items you pick and your share so the bill can be settled. The person who made
-          the bill sees them and can mark you as paid. In a group, everyone sees your name and what you owe.
+          the bill sees them and can mark you as paid. Whoever paid the bill sees your name and what you owe, and
+          in a group everyone does.
         </p>
         <p>
           A bill link normally stops working after 7 days, but the bill stays in that person's account. To correct

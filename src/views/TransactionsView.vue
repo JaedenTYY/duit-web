@@ -303,14 +303,13 @@ async function handleReceiptClose() {
           <dd>{{ selectedTransaction.categoryName || 'Uncategorised' }}</dd>
         </div>
         <div>
-          <dt>Date and time</dt>
+          <dt>Date</dt>
           <dd>
             {{
-              new Date(selectedTransaction.occurredAt).toLocaleString(
+              new Date(selectedTransaction.occurredAt).toLocaleDateString(
                 'en-MY',
                 {
                   dateStyle: 'long',
-                  timeStyle: 'short',
                   timeZone: 'Asia/Kuala_Lumpur',
                 }
               )

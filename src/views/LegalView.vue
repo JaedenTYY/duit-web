@@ -10,12 +10,17 @@ const auth = useAuthStore()
 const type = computed(() => route.name === 'terms' ? 'terms' as const : 'privacy' as const)
 // Links such as "Data Retention" open the page at #section-14.
 const section = computed(() => Number(/^#section-(\d+)$/.exec(route.hash)?.[1]) || undefined)
+const back = computed(() => {
+  if (!auth.isAuthenticated) return { to: { name: 'landing' }, label: 'Home' }
+  // Profile and Privacy & Data both link here.
+  if (window.history.state?.back === '/settings') return { to: '/settings', label: 'Profile' }
+  return { to: { name: 'privacy-settings' }, label: 'Privacy & Data' }
+})
 </script>
 
 <template>
   <main class="legal-page">
-    <BackLink v-if="auth.isAuthenticated" :to="{ name: 'privacy-settings' }" label="Privacy & Data" />
-    <BackLink v-else :to="{ name: 'landing' }" label="Home" />
+    <BackLink :to="back.to" :label="back.label" />
     <LegalDocument :key="type" :type="type" :section="section" />
   </main>
 </template>

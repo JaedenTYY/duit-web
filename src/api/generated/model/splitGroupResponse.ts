@@ -14,6 +14,8 @@ export interface SplitGroupResponse {
   balances: SplitGroupBalanceResponse[];
   bills: SplitGroupBillResponse[];
   currency: string;
+  /** MYR per unit of currency, if the owner gave one. */
+  fxRate?: string;
   id: string;
   members: SplitGroupMemberResponse[];
   name: string;

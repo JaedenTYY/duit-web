@@ -88,7 +88,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
 
   await expect(page.getByRole('heading', { name: 'Check the details' })).toBeVisible()
   await expect(page.getByPlaceholder('e.g. Kopitiam')).toHaveValue('Receipt Cafe')
-  const category = page.locator('form select').nth(1)
+  const category = page.locator('form select')
   if (browserName === 'chromium') {
     // Escape closes the open list, not the dialog holding the scanned receipt.
     await category.click()
@@ -204,8 +204,8 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-split-invite.png'), fullPage: true })
   await page.getByRole('button', { name: 'Continue as guest' }).click()
-  await expect(page.getByRole('heading', { name: 'Which one is you?' })).toBeVisible()
-  await page.getByLabel('Your name').fill('Alex')
+  await expect(page.getByRole('heading', { name: "What's your name?" })).toBeVisible()
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Alex')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -216,7 +216,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   const selection = page.waitForResponse(response => response.url().endsWith('/items') && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Confirm my share' }).click()
   expect((await selection).ok()).toBe(true)
-  await expect(page.locator('.split-total-main')).toContainText('Your share')
+  await expect(page.getByRole('heading', { name: 'Your items are saved' })).toBeVisible()
   expect(selectPayload).toMatchObject({
     participantToken: 'participant-token-1',
     itemIds: ['item-1'],
@@ -225,10 +225,14 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
 
   refreshActive = true
   await page.goto('/split-bill/bill-1')
-  await expect(page.getByText('Alex')).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Alex/ })).toBeVisible()
+  await page.getByRole('button', { name: /^You/ }).click()
   await expect(page.getByRole('button', { name: 'Pick my items' })).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('link', { name: 'Payment', exact: true }).click()
   await page.getByRole('button', { name: 'Mark paid' }).click()
-  await expect(page.getByText(/Paid/)).toBeVisible()
+  await expect(page.getByText('1 of 1 paid')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(paidPayload).toMatchObject({
     participantId: 'participant-1',
     isPaid: true,
@@ -302,6 +306,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
     if (path === '/bills/shared/share-token-1/join') {
       return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
     }
+    if (path === '/guest/bills/share-token-1/summary') return route.fulfill(ok(guestSummary({ selected })))
     if (path === '/guest/bills/share-token-1/items') {
       selected = true
       return route.fulfill(ok(guestSummary({ selected })))
@@ -372,7 +377,7 @@ test('expired guest links leave owner settlement available and closed bills disa
   })
 
   await login(page)
-  await page.goto('/split-bill/bill-1')
+  await page.goto('/split-bill/bill-1?tab=payment')
   await expect(page.getByText('This guest link has expired.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Mark paid' })).toBeEnabled()
   await page.getByRole('button', { name: 'Mark paid' }).click()
@@ -514,6 +519,7 @@ test('every split page opens at its top with a Back button that stays on screen'
     if (path === '/bills/shared/share-token-1/join') {
       return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
     }
+    if (path === '/guest/bills/share-token-1/summary') return route.fulfill(ok(guestSummary()))
     return route.fulfill(ok([]))
   })
 
@@ -527,6 +533,7 @@ test('every split page opens at its top with a Back button that stays on screen'
   await expect(page.getByRole('heading', { name: 'Dinner Table' })).not.toBeInViewport()
   await expect(toFriends).toBeInViewport()
 
+  await page.getByRole('button', { name: /^You/ }).click()
   await page.getByRole('button', { name: 'Pick my items' }).click()
   await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
   await page.getByRole('link', { name: 'Back to Bill' }).click()
@@ -674,6 +681,7 @@ function billItem() {
     unitPrice: '12.0000',
     lineTotal: '12.0000',
     claimantCount: 0,
+    claimedQuantity: '0.0000',
   }
 }
 
@@ -698,8 +706,9 @@ function ownerBill(state: { joined?: boolean; selected?: boolean; paid?: boolean
     allocationVersion: state.selected || state.paid ? 1 : 0,
     expiresAt: '2099-08-01T00:00:00Z',
     shareToken: 'share-token-1',
+    inExpenses: false,
     paymentQrProfile: undefined,
-    items: [{ ...billItem(), claimantCount: state.selected ? 1 : 0 }],
+    items: [{ ...billItem(), claimantCount: state.selected ? 1 : 0, claimedQuantity: state.selected ? '1.0000' : '0.0000' }],
     participants,
   }
 }
@@ -723,7 +732,7 @@ function guestBill(state: { selected?: boolean } = {}) {
     allocationVersion: state.selected ? 1 : 0,
     expiresAt: '2099-08-01T00:00:00Z',
     paymentQrProfile: undefined,
-    items: [{ ...billItem(), claimantCount: state.selected ? 1 : 0 }],
+    items: [{ ...billItem(), claimantCount: state.selected ? 1 : 0, claimedQuantity: state.selected ? '1.0000' : '0.0000' }],
   }
 }
 
@@ -731,6 +740,9 @@ function participant(state: { selected?: boolean; paid?: boolean } = {}) {
   return {
     id: 'participant-1',
     displayName: 'Alex',
+    isOwner: false,
+    onDuit: false,
+    removable: false,
     selectedItems: state.selected
       ? [{
         itemId: 'item-1',
@@ -777,6 +789,7 @@ function guestSummary(state: { selected?: boolean } = {}) {
     unallocatedServiceCharge: '0.0000',
     unallocatedTotal: state.selected ? '0.0000' : '12.0000',
     isPaid: false,
+    inExpenses: false,
     allocationVersion: state.selected ? 1 : 0,
     currency: 'MYR',
     paymentQrProfile: undefined,

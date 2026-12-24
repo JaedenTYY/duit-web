@@ -1,5 +1,6 @@
 import { config, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
 import AddTransactionModal from './AddTransactionModal.vue'
 
 // The sheet teleports to <body>; render it in place so the wrapper can find its fields.
@@ -48,7 +49,7 @@ describe('AddTransactionModal', () => {
   it('starts a new expense in the preferred currency with an empty exchange rate', () => {
     auth.user = { preferredCurrency: 'SGD' }
     const wrapper = mount(AddTransactionModal)
-    expect((wrapper.get('#transaction-currency').element as HTMLSelectElement).value).toBe('SGD')
+    expect(wrapper.getComponent(CurrencyPicker).props('modelValue')).toBe('SGD')
     expect(wrapper.text()).toMatch(/rate/i)
   })
 
@@ -56,8 +57,7 @@ describe('AddTransactionModal', () => {
     const wrapper = mount(AddTransactionModal)
     await wrapper.get('input[placeholder="0.00"]').setValue('12.50')
     await wrapper.get('input[placeholder="e.g. Village Grocer"]').setValue('Coffee House')
-    await wrapper.get('select').setValue('MYR')
-    await wrapper.findAll('select')[1].setValue('food')
+    await wrapper.get('select').setValue('food')
 
     const checkbox = wrapper.get('input[type="checkbox"]')
     expect((checkbox.element as HTMLInputElement).checked).toBe(false)
@@ -114,9 +114,8 @@ describe('AddTransactionModal', () => {
       },
     })
 
-    const currencySelect = wrapper.findAll('select')[0]
-    await currencySelect.setValue('MYR')
-    await currencySelect.setValue('SGD')
+    await wrapper.getComponent(CurrencyPicker).setValue('MYR')
+    await wrapper.getComponent(CurrencyPicker).setValue('SGD')
 
     const decimalInputs = wrapper.findAll('input[inputmode="decimal"]')
     expect((decimalInputs[1].element as HTMLInputElement).value).toBe('')
@@ -152,7 +151,7 @@ describe('AddTransactionModal', () => {
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
     expect(wrapper.find('input[placeholder="e.g. Village Grocer"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Merchant cannot be changed')
-    await wrapper.findAll('select')[1].setValue('transport')
+    await wrapper.get('select').setValue('transport')
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true)
     await wrapper.get('form').trigger('submit')
 

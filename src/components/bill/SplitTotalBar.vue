@@ -8,6 +8,8 @@ defineProps<{
   service: string
   discount: string
   total: string
+  /** Worked out here from picks that are not saved yet, so it can be a sen or two off. */
+  estimated?: boolean
   disabled?: boolean
   loading?: boolean
   actionLabel?: string
@@ -22,9 +24,9 @@ const emit = defineEmits<{
   <aside class="split-total glass glass-sheet">
     <div class="split-total-main">
       <span>Your share <small>Includes tax and service</small></span
-      ><strong>{{ formatCurrency(total, currency) }}</strong>
+      ><strong><small v-if="estimated">About </small>{{ formatCurrency(total, currency) }}</strong>
     </div>
-    <details>
+    <details v-if="!estimated && Number(total)">
       <summary class="disclosure">See breakdown</summary>
       <dl>
         <div>
@@ -86,10 +88,21 @@ const emit = defineEmits<{
   font-size: 12px;
   font-weight: 400;
 }
+.split-total button {
+  margin-top: 12px;
+}
+.split-total details + button {
+  margin-top: 0;
+}
 .split-total-main strong {
+  flex: none;
   font-size: 23px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.split-total-main strong small {
+  display: inline;
+  font-size: 14px;
 }
 .split-total details {
   color: var(--muted);

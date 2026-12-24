@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   createFromReviewedReceipt,
   joinSharedBill,
   recordSharedBillExpense,
 } from '@/api/generated/bill-controller/bill-controller'
 import { selectItems } from '@/api/generated/guest-bill-controller/guest-bill-controller'
-import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
-import type { BillResponse } from '@/api/generated/model'
+import { addSplitGroupBill, getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
+import type { BillResponse, SplitGroupResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { noteMissedPhoto, saveReceiptPhoto } from '@/lib/driveReceipts'
 import type { ReceiptExtractionResponse } from '@/types'
+import CountStepper from '@/components/shared/CountStepper.vue'
+import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
+import { itemShares } from '@/utils/billShares'
 import {
   addDecimalStrings,
   CURRENCY_CATALOGUE,
@@ -28,8 +31,8 @@ interface DraftItem {
   unitPrice: string
   /** The person making the split had this. */
   mine: boolean
-  /** How many of them they had; empty means shared equally with whoever else picks it. */
-  units: string
+  /** How many of them they had, when there is more than one. */
+  units: number
 }
 
 const props = defineProps<{
@@ -55,7 +58,7 @@ const draft = ref({
   serviceCharge: money(receipt.serviceCharge ?? '0'),
   total: money(receipt.total),
   items: receipt.lineItems.map((item): DraftItem => ({
-    name: item.name, quantity: formatQuantity(item.qty), unitPrice: money(item.unitPrice), mine: false, units: '',
+    name: item.name, quantity: formatQuantity(item.qty), unitPrice: money(item.unitPrice), mine: false, units: 1,
   })),
 })
 const fxRate = ref('')
@@ -71,16 +74,27 @@ const addsUpTo = computed(() =>
   roundDecimalForDisplay(addDecimalStrings([subtotal.value, amount(draft.value.tax), amount(draft.value.serviceCharge)]), scale.value))
 const totalDiffers = computed(() => roundDecimalForDisplay(amount(draft.value.total), scale.value) !== addsUpTo.value)
 const needsFxRate = computed(() => draft.value.currency !== 'MYR' && draft.value.items.some((item) => item.mine))
-// Whole units only, like the page where friends pick: "2 of 3 teh tarik".
-const units = (item: DraftItem) => Math.min(Math.floor(Number(amount(item.quantity))), 20)
+const units = (item: DraftItem) => itemShares({ quantity: amount(item.quantity) }) ?? 1
 // An item with something missing stays open, so the form can point at it.
 const isOpen = (item: DraftItem) =>
   editing.value === item || !item.name || !decimal.test(item.quantity) || !decimal.test(item.unitPrice)
 
 function addItem() {
-  draft.value.items.push({ name: '', quantity: '1', unitPrice: '', mine: false, units: '' })
+  draft.value.items.push({ name: '', quantity: '1', unitPrice: '', mine: false, units: 1 })
   editing.value = draft.value.items.at(-1)!
 }
+
+// Every receipt in a group is in the group's currency.
+const group = ref<SplitGroupResponse>()
+const otherCurrency = computed(() => group.value && group.value.currency !== startCurrency)
+async function loadGroup() {
+  if (!props.groupId || group.value) return
+  const { data } = await getSplitGroup(props.groupId)
+  group.value = data
+  draft.value.currency = data.currency
+  if (data.fxRate) fxRate.value = String(Number(data.fxRate))
+}
+onMounted(() => { loadGroup().catch(() => undefined) })
 
 /** Puts the owner on their own bill with the items they ticked, and their part in their expenses. */
 async function claimMine(bill: BillResponse, ticked: DraftItem[]) {
@@ -94,7 +108,7 @@ async function claimMine(bill: BillResponse, ticked: DraftItem[]) {
     if (at < 0) continue
     const [saved] = unclaimed.splice(at, 1)
     itemIds.push(saved.id)
-    if (item.units && Number(item.units) <= units(item)) quantities[saved.id] = item.units
+    if (units(item) > 1) quantities[saved.id] = String(Math.min(item.units, units(item)))
   }
   const { data: { participantToken, summary } } = await joinSharedBill(bill.shareToken)
   await selectItems(bill.shareToken, { participantToken, itemIds, quantities, expectedAllocationVersion: summary.allocationVersion })
@@ -105,9 +119,14 @@ async function submit() {
   if (saving.value) return
   saving.value = true
   error.value = null
-  const { merchantName, currency, tax, serviceCharge, total, items } = draft.value
   const { extractionId } = props.extraction
   try {
+    if (props.groupId && !group.value) {
+      await loadGroup()
+      // Only now known to be in another currency, so the amounts need a look first.
+      if (otherCurrency.value) return
+    }
+    const { merchantName, currency, tax, serviceCharge, total, items } = draft.value
     const { data: bill } = await createFromReviewedReceipt({
       extractionId, merchantName, currency, subtotal: subtotal.value, tax, serviceCharge, total,
       items: items.map(({ name, quantity, unitPrice }) => ({ name, quantity, unitPrice })),
@@ -161,10 +180,10 @@ async function submit() {
             </label>
             <b>{{ formatCurrency(lineTotal(item), draft.currency) }}</b>
             <button type="button" class="split-link" :aria-label="`Edit ${item.name}`" @click="editing = item">Edit</button>
-            <select v-if="item.mine && units(item) > 1" v-model="item.units" class="receipt-input split-units" :aria-label="`How many of item ${index + 1} you had`">
-              <option value="">Shared equally</option>
-              <option v-for="n in units(item)" :key="n" :value="String(n)">I had {{ n }} of {{ formatQuantity(item.quantity) }}</option>
-            </select>
+            <div v-if="item.mine && units(item) > 1" class="split-units">
+              <span>How many did you have?</span>
+              <CountStepper v-model="item.units" :label="`${item.name} you had`" :min="1" :max="units(item)" />
+            </div>
           </template>
         </li>
       </ul>
@@ -176,13 +195,13 @@ async function submit() {
         <span class="receipt-label">Total paid</span>
         <input v-model.trim="draft.total" class="receipt-input" required inputmode="decimal" :pattern="DECIMAL" autocomplete="off" />
       </label>
-      <label>
-        <span class="receipt-label">Currency</span>
-        <select v-model="draft.currency" class="receipt-input px-3">
-          <option v-for="(_, code) in CURRENCY_CATALOGUE" :key="code">{{ code }}</option>
-        </select>
-      </label>
+      <CurrencyPicker v-model="draft.currency" label="Currency" :disabled="groupId !== undefined" />
     </div>
+
+    <p v-if="otherCurrency" class="receipt-warning" role="status">
+      This group is in {{ draft.currency }}, but the receipt looks like {{ startCurrency }}. Change the prices to
+      {{ draft.currency }} before you create the split.
+    </p>
 
     <div v-if="totalDiffers" class="receipt-warning" role="status">
       This adds up to {{ formatCurrency(addsUpTo, draft.currency) }}. If the total is right, Duit shares out the
@@ -191,7 +210,7 @@ async function submit() {
     </div>
 
     <label v-if="needsFxRate" class="block">
-      <span class="receipt-label">Exchange Rate (to MYR)</span>
+      <span class="receipt-label">Exchange rate: 1 {{ draft.currency }} in ringgit</span>
       <input v-model.trim="fxRate" class="receipt-input" required inputmode="decimal" pattern="[0-9]{1,4}([.][0-9]{1,6})?" autocomplete="off" />
     </label>
 
@@ -248,7 +267,13 @@ async function submit() {
   accent-color: var(--accent);
 }
 .split-units {
+  display: flex;
   flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
 }
 .split-fields {
   display: grid;

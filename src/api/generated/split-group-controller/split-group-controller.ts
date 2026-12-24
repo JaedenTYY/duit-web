@@ -32,12 +32,14 @@ import type {
 
 import type {
   AddGroupBillRequest,
+  AddSplitGroupMemberRequest,
   ApiError,
   ApiResponseJoinSplitGroupResponse,
   ApiResponseListSplitGroupSummaryResponse,
   ApiResponseSplitGroupResponse,
   CreateSplitGroupRequest,
-  SetGroupBillPayerRequest
+  SetGroupBillPayerRequest,
+  UpdateSplitGroupRequest
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -294,7 +296,74 @@ export function useGetSplitGroup<TData = Awaited<ReturnType<typeof getSplitGroup
 
 
 
-export const addSplitGroupBill = (
+/**
+ * The currency can change only while the group has no receipts. The rate can always change.
+ * @summary Change a group's currency and exchange rate
+ */
+export const updateSplitGroup = (
+    id: MaybeRefOrGetter<string>,
+    updateSplitGroupRequest: MaybeRefOrGetter<UpdateSplitGroupRequest>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+updateSplitGroupRequest = toValue(updateSplitGroupRequest);
+
+      return orvalMutator<ApiResponseSplitGroupResponse>(
+      {url: `/split-groups/${id}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateSplitGroupRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getUpdateSplitGroupMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSplitGroup>>, TError,{id: string;data: UpdateSplitGroupRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof updateSplitGroup>>, TError,{id: string;data: UpdateSplitGroupRequest}, TContext> => {
+
+const mutationKey = ['updateSplitGroup'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSplitGroup>>, {id: string;data: UpdateSplitGroupRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSplitGroup(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSplitGroupMutationResult = NonNullable<Awaited<ReturnType<typeof updateSplitGroup>>>
+    export type UpdateSplitGroupMutationBody = UpdateSplitGroupRequest
+    export type UpdateSplitGroupMutationError = ApiError
+
+    /**
+ * @summary Change a group's currency and exchange rate
+ */
+export const useUpdateSplitGroup = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSplitGroup>>, TError,{id: string;data: UpdateSplitGroupRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof updateSplitGroup>>,
+        TError,
+        {id: string;data: UpdateSplitGroupRequest},
+        TContext
+      > => {
+      return useMutation(getUpdateSplitGroupMutationOptions(options), queryClient);
+    }
+    export const addSplitGroupBill = (
     id: MaybeRefOrGetter<string>,
     addGroupBillRequest: MaybeRefOrGetter<AddGroupBillRequest>,
  signal?: AbortSignal
@@ -471,6 +540,136 @@ const {mutation: mutationOptions} = options ?
         TContext
       > => {
       return useMutation(getCloseSplitGroupMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Add someone by name, such as a friend without a phone
+ */
+export const addSplitGroupMember = (
+    id: MaybeRefOrGetter<string>,
+    addSplitGroupMemberRequest: MaybeRefOrGetter<AddSplitGroupMemberRequest>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+addSplitGroupMemberRequest = toValue(addSplitGroupMemberRequest);
+
+      return orvalMutator<ApiResponseSplitGroupResponse>(
+      {url: `/split-groups/${id}/members`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: addSplitGroupMemberRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getAddSplitGroupMemberMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSplitGroupMember>>, TError,{id: string;data: AddSplitGroupMemberRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof addSplitGroupMember>>, TError,{id: string;data: AddSplitGroupMemberRequest}, TContext> => {
+
+const mutationKey = ['addSplitGroupMember'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSplitGroupMember>>, {id: string;data: AddSplitGroupMemberRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addSplitGroupMember(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSplitGroupMemberMutationResult = NonNullable<Awaited<ReturnType<typeof addSplitGroupMember>>>
+    export type AddSplitGroupMemberMutationBody = AddSplitGroupMemberRequest
+    export type AddSplitGroupMemberMutationError = ApiError
+
+    /**
+ * @summary Add someone by name, such as a friend without a phone
+ */
+export const useAddSplitGroupMember = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSplitGroupMember>>, TError,{id: string;data: AddSplitGroupMemberRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof addSplitGroupMember>>,
+        TError,
+        {id: string;data: AddSplitGroupMemberRequest},
+        TContext
+      > => {
+      return useMutation(getAddSplitGroupMemberMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Remove someone you added by name
+ */
+export const removeSplitGroupMember = (
+    id: MaybeRefOrGetter<string>,
+    memberId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+memberId = toValue(memberId);
+
+      return orvalMutator<ApiResponseSplitGroupResponse>(
+      {url: `/split-groups/${id}/members/${memberId}`, method: 'DELETE', signal
+    },
+      );
+    }
+
+
+
+
+export const getRemoveSplitGroupMemberMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSplitGroupMember>>, TError,{id: string;memberId: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeSplitGroupMember>>, TError,{id: string;memberId: string}, TContext> => {
+
+const mutationKey = ['removeSplitGroupMember'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeSplitGroupMember>>, {id: string;memberId: string}> = (props) => {
+          const {id,memberId} = props ?? {};
+
+          return  removeSplitGroupMember(id,memberId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveSplitGroupMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeSplitGroupMember>>>
+
+    export type RemoveSplitGroupMemberMutationError = ApiError
+
+    /**
+ * @summary Remove someone you added by name
+ */
+export const useRemoveSplitGroupMember = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSplitGroupMember>>, TError,{id: string;memberId: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof removeSplitGroupMember>>,
+        TError,
+        {id: string;memberId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveSplitGroupMemberMutationOptions(options), queryClient);
     }
     export const reopenSplitGroup = (
     id: MaybeRefOrGetter<string>,

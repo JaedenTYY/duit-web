@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent } from 'vue'
+import { defineComponent, reactive } from 'vue'
 import ReceiptUploadModal from './ReceiptUploadModal.vue'
 
 const mocks = vi.hoisted(() => ({
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   receipt: {
     uploading: false, confirming: false, error: null, extraction: { extractionId: 'extraction-1' },
-    uploadReceipt: vi.fn(), confirmExtraction: vi.fn(), reset: vi.fn(),
+    uploadReceipt: vi.fn(), cancelUpload: vi.fn(), confirmExtraction: vi.fn(), reset: vi.fn(),
   },
   transaction: {
     categories: [], fetchCategories: vi.fn(), recordCreatedTransaction: vi.fn(),
@@ -20,7 +20,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: mocks.push }), RouterLink: { template: '<a><slot /></a>' } }))
 vi.mock('@/lib/driveReceipts', () => ({ saveReceiptPhoto: mocks.saveReceiptPhoto, noteMissedPhoto: mocks.noteMissedPhoto }))
 vi.mock('@/api/generated/usage-controller/usage-controller', () => ({ getUsage: vi.fn().mockResolvedValue({ data: [] }) }))
-vi.mock('@/stores/receipt', () => ({ useReceiptStore: () => mocks.receipt }))
+const receipt = reactive(mocks.receipt)
+const consent = reactive({ asking: null as string | null })
+vi.mock('@/stores/receipt', () => ({ useReceiptStore: () => receipt }))
+vi.mock('@/stores/consent', () => ({ useConsentStore: () => consent }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => mocks.transaction }))
 
 const UploadStep = defineComponent({ emits: ['file-selected'], template: '<div class="upload-step" />' })
@@ -93,5 +96,25 @@ describe('ReceiptUploadModal and Google Drive', () => {
     expect(wrapper.find('.receipt-choice').exists()).toBe(false)
     wrapper.getComponent(SplitStep).vm.$emit('created', { id: 'bill-1' })
     expect(mocks.push).toHaveBeenCalledWith({ name: 'split-group', params: { id: 'group-1' } })
+  })
+
+  it('counts the seconds while a photo is read, only after the permission question, and can be cancelled', async () => {
+    receipt.uploading = true
+    consent.asking = 'receipt_scan'
+    const wrapper = mountModal()
+    expect(wrapper.text()).not.toContain('elapsed')
+
+    consent.asking = null
+    await flushPromises()
+    expect(wrapper.text()).toContain('0s elapsed')
+    vi.advanceTimersByTime(5000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('5s elapsed')
+
+    await wrapper.findAll('button').find(button => button.text() === 'Cancel')!.trigger('click')
+    expect(receipt.cancelUpload).toHaveBeenCalledOnce()
+    receipt.uploading = false
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('elapsed')
   })
 })

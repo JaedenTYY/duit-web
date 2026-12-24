@@ -161,15 +161,16 @@ test('owner bill with long content has no horizontal page overflow at audited mo
   await loginWithDocumentNavigation(page, userA.email)
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    await page.goto('/split-bill/bill-long')
-    await expect(page.getByRole('heading', { name: /Very long receipt item name/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Mark paid/ })).toBeVisible()
+    for (const [tab, name] of [['items', /Very long receipt item name/], ['payment', /Mark paid/]] as const) {
+      await page.goto(`/split-bill/bill-long?tab=${tab}`)
+      await expect(page.getByRole('button', { name })).toBeVisible()
 
-    const overflow = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth,
-      clientWidth: document.documentElement.clientWidth,
-    }))
-    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1)
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }))
+      expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1)
+    }
   }
 })
 
@@ -352,11 +353,16 @@ function longOwnerBill() {
         unitPrice: '102880.6575',
         lineTotal: '1234567.8900',
         claimantCount: 1,
+        claimedQuantity: '12.0000',
       },
     ],
+    inExpenses: false,
     participants: [
       {
         id: 'participant-long',
+        isOwner: false,
+        onDuit: false,
+        removable: false,
         displayName: 'Very long participant display name '.repeat(12),
         selectedItems: [
           {

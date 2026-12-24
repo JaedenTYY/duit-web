@@ -13,7 +13,7 @@ export interface BillSummaryResponse {
   merchantName?: string;
   /** Joined people marked as paid. */
   paidCount: number;
-  /** Other people on the bill. The owner's own row is not counted. */
+  /** Everyone on the bill except whoever paid it. */
   participantCount: number;
   status: string;
   totalAmount: string;

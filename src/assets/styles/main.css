@@ -1162,6 +1162,23 @@ details[open] > .disclosure::after {
   width: 18px;
   height: 18px;
 }
+/* A small action beside a heading, such as Add or Change. */
+.pill-soft {
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-btn);
+  background: var(--accent-tint);
+  color: var(--accent-deep);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pill-soft:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 /* Small caps label above a group of cards. */
 .group-label {
   margin: 0 0 10px 4px;

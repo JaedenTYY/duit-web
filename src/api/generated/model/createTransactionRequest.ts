@@ -5,7 +5,6 @@
  * Backend API for Duit, an AI-powered personal finance and receipt-based bill splitting app.
  * OpenAPI spec version: 0.1.0
  */
-import type { CreateTransactionRequestCurrency } from './createTransactionRequestCurrency.ts';
 
 export interface CreateTransactionRequest {
   /**
@@ -14,8 +13,11 @@ export interface CreateTransactionRequest {
      */
   amount: string;
   categoryId?: string;
-  /** @minLength 1 */
-  currency: CreateTransactionRequestCurrency;
+  /**
+     * ISO 4217 code of any currency in use, such as MYR or THB.
+     * @minLength 1
+     */
+  currency: string;
   /**
      * @minLength 0
      * @maxLength 500

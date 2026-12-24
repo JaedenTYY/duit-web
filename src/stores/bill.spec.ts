@@ -1,12 +1,15 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bill, GuestBill, GuestBillSummary } from '@/types'
+import { OWNER } from '@/utils/billShares'
 import { useBillStore } from './bill'
 import {
   getBill,
+  joinSharedBill,
   markPaid,
   setBillDiscount,
   setPaymentQrProfile,
+  updateBillItems,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestBill,
@@ -25,9 +28,11 @@ vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
   createFromReceipt: vi.fn(),
   getBill: vi.fn(),
   getParticipants: vi.fn(),
+  joinSharedBill: vi.fn(),
   markPaid: vi.fn(),
   setBillDiscount: vi.fn(),
   setPaymentQrProfile: vi.fn(),
+  updateBillItems: vi.fn(),
 }))
 vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => ({
   getGuestBill: vi.fn(),
@@ -85,6 +90,7 @@ const ownerBill: Bill = {
   unallocatedServiceCharge: '0.0000',
   unallocatedTotal: '10.0000',
   expiresAt: '2027-01-01T00:00:00Z',
+  inExpenses: false,
   items: [],
   participants: [],
 }
@@ -501,6 +507,30 @@ describe('bill split mutation integrity', () => {
     expect(store.error).toContain('Mark them unpaid')
     expect(store.bill?.totalAmount).toBe('7.5000')
     expect(store.saving).toBe(false)
+  })
+
+  it('puts owners on their own bill before giving them their first share', async () => {
+    const joined = asGeneratedBill({
+      ...ownerBill,
+      allocationVersion: 5,
+      participants: [{ id: 'me', isOwner: true }] as Bill['participants'],
+    })
+    vi.mocked(getBill).mockResolvedValueOnce({ data: asGeneratedBill(ownerBill), meta: meta() }).mockResolvedValue({ data: joined, meta: meta() })
+    vi.mocked(updateBillItems).mockResolvedValue({ data: joined, meta: meta() })
+    const store = useBillStore()
+    await store.fetchBill('bill-id')
+
+    expect(await store.updateItems('bill-id', [{ itemId: 'teh', shareCount: 2, shares: { [OWNER]: 1, aina: 1 } }])).toBe(true)
+    expect(joinSharedBill).toHaveBeenCalledWith(SHARE_TOKEN)
+    // Joining moved the bill on by one. A friend's change in between must still be a conflict.
+    expect(updateBillItems).toHaveBeenCalledWith('bill-id', {
+      items: [{ itemId: 'teh', shareCount: 2, shares: { me: 1, aina: 1 } }], expectedAllocationVersion: 5,
+    })
+
+    vi.mocked(updateBillItems).mockRejectedValueOnce(apiError('ERR_BILL_ITEM_TAKEN_409', 409, 'Taken'))
+    expect(await store.updateItems('bill-id', [{ itemId: 'teh', name: 'Teh Ais' }])).toBe(false)
+    expect(joinSharedBill).toHaveBeenCalledTimes(1)
+    expect(store.error).toContain('Someone already claimed some of that')
   })
 })
 

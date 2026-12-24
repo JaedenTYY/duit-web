@@ -7,6 +7,16 @@
  */
 
 export interface CreateSplitGroupRequest {
+  /** ISO 4217 code every receipt in the group must use. Defaults to MYR. */
+  currency?: string;
+  /** MYR per unit of the group's currency. Only fills in the rate later, when someone records their share. Ignored for MYR. */
+  fxRate?: string;
+  /**
+     * People to add by name. Anyone else can still join from the link.
+     * @minItems 0
+     * @maxItems 50
+     */
+  memberNames: string[];
   /**
      * Group or event name, e.g. Penang trip.
      * @minLength 1

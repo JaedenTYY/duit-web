@@ -44,9 +44,23 @@ describe('receipt store generated contract behavior', () => {
 
     await expect(store.uploadReceipt(file)).resolves.toEqual(extraction)
 
-    expect(uploadReceipt).toHaveBeenCalledWith({ file })
+    expect(uploadReceipt).toHaveBeenCalledWith({ file }, expect.any(AbortSignal))
     expect(store.extraction).toEqual(extraction)
     expect(store.extraction?.duplicateImageWarning).toBe(true)
+  })
+
+  it('stops waiting when the scan is cancelled, without showing an error', async () => {
+    vi.mocked(uploadReceipt).mockImplementation((_body, signal) => new Promise((_, reject) => {
+      signal!.addEventListener('abort', () => reject(new Error('canceled')))
+    }))
+    const store = useReceiptStore()
+    const upload = store.uploadReceipt(new File(['receipt'], 'receipt.jpg', { type: 'image/jpeg' }))
+    await vi.waitFor(() => expect(uploadReceipt).toHaveBeenCalled())
+    store.cancelUpload()
+
+    await expect(upload).rejects.toThrow('canceled')
+    expect(store.uploading).toBe(false)
+    expect(store.error).toBeNull()
   })
 
   it('blocks unsupported files before the generated upload call', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addDecimalStrings, multiplyDecimalStrings, percentOf, roundDecimalForDisplay, trimDecimalForEditing, validateAmountInput, validateFxRateInput } from './financialDecimal'
-import { formatCurrency } from './currency'
+import { addDecimalStrings, multiplyDecimalStrings, percentOf, roundDecimalForDisplay, trimDecimalForEditing, validateAmountInput, validateFxRateInput, validatePriceInput } from './financialDecimal'
+import { currencyName, formatCurrency } from './currency'
 
 describe('financial decimal helpers', () => {
   it.each(['', '0', '-1', '+1', '1e2', '1,000', '1.00000', '100000000'])(
@@ -13,6 +13,13 @@ describe('financial decimal helpers', () => {
     expect(validateAmountInput('0.10')).toBeNull()
     expect(validateAmountInput('12.3456')).toBeNull()
     expect(validateAmountInput('99999999.9999')).toBeNull()
+  })
+
+  it('allows only as many decimals as the currency has', () => {
+    expect(validatePriceInput('12.50', 'MYR')).toBeNull()
+    expect(validatePriceInput('12.505', 'MYR')).toBe('Use at most 2 decimal places.')
+    expect(validatePriceInput('1200.5', 'JPY')).toBe('Use at most 0 decimal places.')
+    expect(validatePriceInput('1.234', 'KWD')).toBeNull()
   })
 
   it.each(['0', '-1', '1e2', '1,000', '1.0000000', '10000'])(
@@ -48,6 +55,9 @@ describe('financial decimal helpers', () => {
     expect(formatCurrency(value, 'USD')).toBe('US$ 12.35')
     expect(formatCurrency(value, 'THB')).toBe('฿ 12.35')
     expect(formatCurrency(value, 'IDR')).toBe('Rp 12')
+    expect(formatCurrency(value, 'JPY')).toBe('¥ 12')
+    expect(formatCurrency(value, 'KWD')).toBe('KWD 12.346')
+    expect(currencyName('KWD')).toBe('Kuwaiti Dinar')
     expect(value).toBe('12.3456')
     expect(roundDecimalForDisplay('1.0050', 2)).toBe('1.01')
   })

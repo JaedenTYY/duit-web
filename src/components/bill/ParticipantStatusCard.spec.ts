@@ -10,7 +10,7 @@ function card(overrides: Partial<BillParticipant> = {}) {
     selectedItems: [{ itemId: 'i-1', itemName: 'Mee goreng', allocatedAmount: '22.0000' }],
     ...overrides,
   } as BillParticipant
-  const wrapper = mount(ParticipantStatusCard, { props: { participant, currency: 'MYR' } })
+  const wrapper = mount(ParticipantStatusCard, { props: { participant, tone: 1, owes: 'Owes you', currency: 'MYR' } })
   return { wrapper, buttons: () => wrapper.findAll('button').map((button) => button.text()) }
 }
 
@@ -18,16 +18,20 @@ describe('ParticipantStatusCard', () => {
   it('shows what a friend picked and lets the owner mark them paid or remind them', async () => {
     const { wrapper, buttons } = card()
     expect(wrapper.text()).toContain('Mee goreng')
+    expect(wrapper.text()).toContain('Owes you')
     expect(buttons()).toEqual(['Remind', 'Mark paid'])
 
     await wrapper.findAll('button')[1]!.trigger('click')
     expect(wrapper.emitted('toggle-paid')).toEqual([['p-1', true]])
   })
 
-  it('offers no payment actions for someone who owes nothing yet, or for the owner', () => {
+  it('offers no payment actions for someone who owes nothing yet', () => {
     expect(card({ totalOwed: '0.0000', selectedItems: [] }).buttons()).toEqual([])
+  })
+
+  it('lets owners mark their own part paid when a friend paid the bill, without reminding themselves', () => {
     const { wrapper, buttons } = card({ isOwner: true })
-    expect(buttons()).toEqual([])
+    expect(buttons()).toEqual(['Mark paid'])
     expect(wrapper.get('h3').text()).toBe('You')
   })
 

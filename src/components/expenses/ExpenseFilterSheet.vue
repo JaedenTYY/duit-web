@@ -37,9 +37,12 @@ const ROW = 44
 const wheel = ref<HTMLElement | null>(null)
 const wheelTop = ref(0)
 let settle: ReturnType<typeof setTimeout> | undefined
+// The row a tap, key or reset is scrolling to. A slow device can rest on another row first; that is not a choice.
+let heading: number | null = null
 
 function centre(value: string, smooth = true) {
   const index = sources.findIndex((option) => option.value === value)
+  heading = Math.abs((wheel.value?.scrollTop ?? 0) - index * ROW) > 2 ? index : null
   wheel.value?.scrollTo({ top: index * ROW, behavior: smooth ? 'smooth' : 'auto' })
 }
 
@@ -55,7 +58,8 @@ function onWheelScroll() {
     const top = wheel.value?.scrollTop ?? 0
     const index = Math.round(top / ROW)
     // A smooth scroll can pause mid-way on a slow device; only a wheel resting on a row is a choice.
-    if (Math.abs(top - index * ROW) > 2) return
+    if (Math.abs(top - index * ROW) > 2 || (heading !== null && heading !== index)) return
+    heading = null
     const option = sources[Math.min(Math.max(index, 0), sources.length - 1)]
     if (option) draft.source = option.value
   }, 120)
@@ -136,6 +140,8 @@ function reset() {
             role="radiogroup"
             aria-label="Source"
             @scroll.passive="onWheelScroll"
+            @pointerdown="heading = null"
+            @wheel.passive="heading = null"
             @keydown="onWheelKey"
           >
             <button

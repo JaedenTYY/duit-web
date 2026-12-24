@@ -13,6 +13,9 @@ const { route, router, api, billApi, guestApi } = vi.hoisted(() => ({
     setSplitGroupBillPayer: vi.fn(),
     closeSplitGroup: vi.fn(),
     reopenSplitGroup: vi.fn(),
+    addSplitGroupMember: vi.fn(),
+    removeSplitGroupMember: vi.fn(),
+    updateSplitGroup: vi.fn(),
   },
   billApi: { getBill: vi.fn(), setBillDiscount: vi.fn() },
   guestApi: { getGuestSplitGroup: vi.fn(), joinSplitGroup: vi.fn() },
@@ -31,8 +34,8 @@ function group(viewerParticipantToken: string | null = 'participant-alex') {
     currency: 'MYR',
     shareToken: 'group-share',
     members: [
-      { id: 'jae', displayName: 'Jae', isOwner: true, isViewer: false },
-      { id: 'alex', displayName: 'Alex', isOwner: false, isViewer: true },
+      { id: 'jae', displayName: 'Jae', isOwner: true, isViewer: false, removable: false },
+      { id: 'alex', displayName: 'Alex', isOwner: false, isViewer: true, removable: false },
     ],
     bills: [
       {
@@ -160,5 +163,63 @@ describe('SplitGroupView', () => {
     await wrapper.get('select').setValue('alex')
 
     expect(api.setSplitGroupBillPayer).toHaveBeenCalledWith('group-1', 'bill-1', { paidByMemberId: 'alex' })
+  })
+
+  it('lets the owner add someone by name and take them out again', async () => {
+    route.params = { id: 'group-1' }
+    api.getSplitGroup.mockResolvedValue({ data: group() })
+    const withMei = group()
+    withMei.members.push({ id: 'mei', displayName: 'Mei', isOwner: false, isViewer: false, removable: true })
+    withMei.balances.push({ memberId: 'mei', paid: '0.0000', owed: '0.0000', net: '0.0000' })
+    api.addSplitGroupMember.mockResolvedValue({ data: withMei })
+    api.removeSplitGroupMember.mockResolvedValue({ data: group() })
+    const wrapper = mount(SplitGroupView, { global: { stubs: { QRShareCard: true, teleport: true } } })
+    await flushPromises()
+    // Alex joined on their own phone, so they are not the owner's to remove.
+    expect(wrapper.find('[aria-label="Remove Alex"]').exists()).toBe(false)
+
+    await wrapper.get('[aria-label="Add someone"]').trigger('click')
+    await wrapper.get('.add-person input').setValue(' Mei ')
+    await wrapper.get('.add-person').trigger('submit')
+    await flushPromises()
+    expect(api.addSplitGroupMember).toHaveBeenCalledWith('group-1', { displayName: 'Mei' })
+    expect(wrapper.find('.add-person').exists()).toBe(false)
+
+    await wrapper.get('[aria-label="Remove Mei"]').trigger('click')
+    await wrapper.get('.group-confirm button').trigger('click')
+    await flushPromises()
+    expect(api.removeSplitGroupMember).toHaveBeenCalledWith('group-1', 'mei')
+    expect(wrapper.find('[aria-label="Remove Mei"]').exists()).toBe(false)
+  })
+
+  it('keeps the currency once there are receipts, but not the rate', async () => {
+    route.params = { id: 'group-1' }
+    const baht = (bills = group().bills) => ({ data: { ...group(), bills, currency: 'THB', fxRate: '0.130000' } })
+    api.getSplitGroup.mockResolvedValue(baht())
+    api.updateSplitGroup.mockResolvedValue(baht())
+    const wrapper = mount(SplitGroupView, { global: { stubs: { QRShareCard: true } } })
+    await flushPromises()
+    const form = wrapper.get('form[aria-labelledby="currency-title"]')
+    expect(form.get('.currency-value').attributes('disabled')).toBeDefined()
+    expect((form.get('input').element as HTMLInputElement).value).toBe('0.13')
+    expect(form.find('[type="submit"]').exists()).toBe(false)
+
+    await form.get('input').setValue('0.14')
+    await form.trigger('submit')
+    await flushPromises()
+    expect(api.updateSplitGroup).toHaveBeenCalledWith('group-1', { currency: 'THB', fxRate: '0.14' })
+  })
+
+  it('forgets the old rate when a new group changes currency', async () => {
+    route.params = { id: 'group-1' }
+    api.getSplitGroup.mockResolvedValue({ data: { ...group(), bills: [], currency: 'THB', fxRate: '0.130000' } })
+    api.updateSplitGroup.mockResolvedValue({ data: { ...group(), bills: [], currency: 'JPY' } })
+    const wrapper = mount(SplitGroupView, { global: { stubs: { QRShareCard: true } } })
+    await flushPromises()
+
+    await wrapper.getComponent({ name: 'CurrencyPicker' }).setValue('JPY')
+    await wrapper.get('form[aria-labelledby="currency-title"]').trigger('submit')
+    await flushPromises()
+    expect(api.updateSplitGroup).toHaveBeenCalledWith('group-1', { currency: 'JPY', fxRate: undefined })
   })
 })

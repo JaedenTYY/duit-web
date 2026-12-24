@@ -6,7 +6,7 @@ import {
   CURRENCY_CATALOGUE,
   isSupportedCurrency,
   percentOf,
-  validateAmountInput,
+  validatePriceInput,
 } from '@/utils/financialDecimal'
 
 const props = defineProps<{
@@ -27,11 +27,8 @@ const fullTotal = computed(() => addDecimalStrings([props.total, props.discount]
 const hasDiscount = computed(() => Number(props.discount) > 0)
 
 const problem = computed(() => {
-  const invalid = validateAmountInput(amount.value)
+  const invalid = validatePriceInput(amount.value, props.currency)
   if (invalid) return invalid
-  if ((amount.value.trim().split('.')[1] ?? '').length > decimals.value) {
-    return `Use at most ${decimals.value} decimal places.`
-  }
   return Number(paidAfter(amount.value)) > 0 ? null : 'The discount must be less than the bill total.'
 })
 
