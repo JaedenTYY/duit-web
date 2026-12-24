@@ -25,9 +25,12 @@ export const useReceiptStore = defineStore('receipt', () => {
   const confirming = ref(false)
   const extraction = ref<ReceiptExtractionResponse | null>(null)
   const error = ref<string | null>(null)
+  let scan: AbortController | null = null
 
   async function uploadReceipt(file: File): Promise<ReceiptExtractionResponse> {
     const scope = captureUserScopeEpoch()
+    const controller = new AbortController()
+    scan = controller
     uploading.value = true
     error.value = null
     try {
@@ -37,7 +40,7 @@ export const useReceiptStore = defineStore('receipt', () => {
       }
 
       if (!(await useConsentStore().ensure('receipt_scan'))) throw new Error(consentPurposes.receipt_scan.declined)
-      const response = await uploadReceiptContract({ file })
+      const response = await uploadReceiptContract({ file }, controller.signal)
       throwIfUserScopeStale(scope)
       const data = response.data
       extraction.value = data
@@ -45,11 +48,17 @@ export const useReceiptStore = defineStore('receipt', () => {
     } catch (err: unknown) {
       if (isUserScopeStaleError(err)) throw err
       if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
-      error.value = _extractError(err)
+      // Stopping a scan is a choice, not a problem to report.
+      if (!controller.signal.aborted) error.value = _extractError(err)
       throw err
     } finally {
       if (isCurrentUserScope(scope)) uploading.value = false
     }
+  }
+
+  /** Stops waiting. The photo may already have been read, so the scan can still count towards the day's limit. */
+  function cancelUpload() {
+    scan?.abort()
   }
 
   async function confirmExtraction(payload: ConfirmExtractionPayload): Promise<Transaction> {
@@ -97,6 +106,7 @@ export const useReceiptStore = defineStore('receipt', () => {
     extraction,
     error,
     uploadReceipt,
+    cancelUpload,
     confirmExtraction,
     reset,
   }

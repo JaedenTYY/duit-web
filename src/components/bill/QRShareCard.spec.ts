@@ -48,4 +48,15 @@ describe('QRShareCard', () => {
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith('https://duit.example/guest/bills/share-token')
   })
+
+  it('opens the share sheet on a phone', async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    Object.assign(navigator, { share })
+    const wrapper = mount(QRShareCard, { props: { shareUrl: 'https://duit.example/guest/bills/share-token' } })
+    await wrapper.get('button').trigger('click')
+    Reflect.deleteProperty(navigator, 'share')
+
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://duit.example/guest/bills/share-token' }))
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled()
+  })
 })

@@ -8,8 +8,8 @@ import { getUsage } from '@/api/generated/usage-controller/usage-controller'
 import type { UsageResponse } from '@/api/generated/model'
 import { clockTime, usageText } from '@/lib/usage'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
-import { CURRENCY_CATALOGUE } from '@/utils/financialDecimal'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
@@ -61,8 +61,7 @@ async function saveQr(provider: string) {
   if (!paymentQr.error.value) pendingQr.value = ''
 }
 
-async function changeCurrency(event: Event) {
-  const next = (event.target as HTMLSelectElement).value
+async function changeCurrency(next: string) {
   if (!user.value || next === user.value.preferredCurrency) return
   currencySaving.value = true
   currencyError.value = null
@@ -164,21 +163,17 @@ async function handleLogout() {
         <section class="you-section" aria-labelledby="you-pref-title">
           <h2 id="you-pref-title" class="group-label">Preferences</h2>
           <div class="grp">
-            <label class="row">
+            <div class="row">
               <div class="rt">
                 <b>Default Currency</b>
                 <span>New expenses start in this currency</span>
               </div>
-              <select
-                class="you-select"
-                :value="user?.preferredCurrency || 'MYR'"
+              <CurrencyPicker
+                :model-value="user?.preferredCurrency || 'MYR'"
                 :disabled="currencySaving"
-                aria-label="Default currency"
-                @change="changeCurrency"
-              >
-                <option v-for="(_, code) in CURRENCY_CATALOGUE" :key="code" :value="code">{{ code }}</option>
-              </select>
-            </label>
+                @update:model-value="changeCurrency"
+              />
+            </div>
             <RouterLink :to="{ path: '/dashboard', query: { tour: '1' } }" class="row">
               <div class="rt"><b>Replay Walkthrough</b></div>
               <span class="you-go" aria-hidden="true">›</span>
@@ -225,6 +220,10 @@ async function handleLogout() {
           <div class="grp">
             <RouterLink to="/settings/privacy" class="row">
               <div class="rt"><b>Privacy &amp; Data</b></div>
+              <span class="you-go" aria-hidden="true">›</span>
+            </RouterLink>
+            <RouterLink :to="{ name: 'terms' }" class="row">
+              <div class="rt"><b>Terms and Conditions</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
             <button type="button" class="row you-signout" :disabled="logoutPending" @click="handleLogout">
@@ -440,17 +439,6 @@ async function handleLogout() {
 
 .you-qr-upload.busy {
   opacity: 0.6;
-}
-
-.you-select {
-  min-height: 40px;
-  padding: 0 32px 0 12px;
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--radius-field);
-  background-color: #ffffff;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 600;
 }
 
 /* .row span styles the two-line text, so these need the extra class weight. */

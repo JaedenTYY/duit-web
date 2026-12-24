@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import type { BillParticipant } from '@/types'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import PersonAvatar from '@/components/bill/PersonAvatar.vue'
 import { formatCurrency } from '@/utils/currency'
 
 defineProps<{
   participant: BillParticipant
+  /** Picks the colour of their initial. */
+  tone: number
+  /** Said until they are marked paid, such as "Owes you". */
+  owes: string
   currency: string
   saving?: boolean
 }>()
@@ -17,7 +22,8 @@ const emit = defineEmits<{
 
 <template>
   <article class="participant-row">
-    <div class="participant-line">
+    <div class="participant-line participant-name">
+      <PersonAvatar :name="participant.isOwner ? 'You' : participant.displayName" :tone="tone" />
       <h3>{{ participant.isOwner ? 'You' : participant.displayName }}</h3>
       <strong class="num">{{ formatCurrency(participant.totalOwed, currency) }}</strong>
     </div>
@@ -36,12 +42,10 @@ const emit = defineEmits<{
     </details>
     <p v-else>Nothing picked yet</p>
 
-    <slot />
-
-    <div v-if="!participant.isOwner && (participant.isPaid || Number(participant.totalOwed) > 0)" class="participant-actions">
+    <div v-if="participant.isPaid || Number(participant.totalOwed) > 0" class="participant-actions">
       <span v-if="participant.isPaid" class="participant-paid"><AppIcon name="check" :stroke-width="2.5" />Paid</span>
-      <span v-else>Not paid yet</span>
-      <button v-if="!participant.isPaid" type="button" class="participant-text" @click="emit('remind', participant.id)">
+      <span v-else>{{ owes }}</span>
+      <button v-if="!participant.isPaid && !participant.isOwner" type="button" class="participant-text" @click="emit('remind', participant.id)">
         Remind
       </button>
       <button
@@ -69,7 +73,15 @@ const emit = defineEmits<{
   justify-content: space-between;
   gap: 16px;
 }
-.participant-line > :first-child {
+.participant-name {
+  align-items: center;
+  gap: 12px;
+}
+.participant-name h3 {
+  flex: 1;
+}
+.participant-line > h3,
+.participant-line > :first-child:not(.person-avatar) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -85,9 +97,11 @@ const emit = defineEmits<{
   line-height: 22px;
   font-weight: 600;
 }
+/* Lined up with the name, past the initial. */
 .participant-row p,
-.participant-row details {
-  margin: 2px 0 0;
+.participant-row details,
+.participant-actions {
+  margin: 2px 0 0 52px;
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
@@ -114,7 +128,6 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 16px;
-  margin-top: 8px;
   color: var(--muted);
   font-size: 14px;
 }

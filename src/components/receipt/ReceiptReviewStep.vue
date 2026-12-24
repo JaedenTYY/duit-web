@@ -10,8 +10,9 @@ import { formatCurrency, formatQuantity } from '@/utils/currency'
 import { hardToReadNote } from '@/utils/receiptFile'
 import { logger } from '@/utils/logger'
 import CategorySuggestion from '../transactions/CategorySuggestion.vue'
+import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
+import DateField from '@/components/shared/DateField.vue'
 import { useMerchantCategorisation } from '@/composables/useMerchantCategorisation'
-import type { ConfirmExtractionRequestCurrency } from '@/api/generated/model'
 import {
   normalizeDecimalInput,
   trimDecimalForEditing,
@@ -22,6 +23,7 @@ import {
   dateOnlyToLocalDateTimeInput,
   instantToLocalDateTimeInput,
   localDateTimeInputToInstant,
+  moveToDay,
 } from '@/utils/localDateTime'
 
 const props = defineProps<{
@@ -54,6 +56,14 @@ const occurredAt = ref(
       : dateOnlyToLocalDateTimeInput(props.extraction.extractedData.date)
     : instantToLocalDateTimeInput(new Date().toISOString())
 )
+
+const scannedAt = occurredAt.value
+const occurredOn = computed({
+  get: () => occurredAt.value.slice(0, 10),
+  set: (day: string) => {
+    occurredAt.value = moveToDay(scannedAt, day, Boolean(props.extraction.extractedData.date))
+  },
+})
 
 const showFxRate = computed(() => currency.value !== 'MYR')
 const hardToRead = computed(() => hardToReadNote(props.extraction))
@@ -151,7 +161,7 @@ function handleConfirm() {
   emit('confirm', {
     extractionId: props.extraction.extractionId,
     amount: normalizeDecimalInput(amount.value),
-    currency: currency.value as ConfirmExtractionRequestCurrency,
+    currency: currency.value,
     merchantName: merchantName.value || undefined,
     categoryId: categoryId.value || undefined,
     description: description.value || undefined,
@@ -196,20 +206,11 @@ function handleConfirm() {
             class="receipt-input"
           />
         </div>
-        <div>
-          <label class="receipt-label">Currency</label>
-          <select v-model="currency" class="receipt-input px-3">
-            <option>MYR</option>
-            <option>SGD</option>
-            <option>IDR</option>
-            <option>USD</option>
-            <option>THB</option>
-          </select>
-        </div>
+        <CurrencyPicker v-model="currency" label="Currency" />
       </div>
 
       <div v-if="showFxRate">
-        <label class="receipt-label">Exchange Rate (to MYR)</label>
+        <label class="receipt-label">Exchange rate: 1 {{ currency }} in ringgit</label>
         <input
           v-model="fxRate"
           type="text"
@@ -288,15 +289,7 @@ function handleConfirm() {
         <input v-model="description" type="text" class="receipt-input" />
       </div>
 
-      <div>
-        <label class="receipt-label">Date & Time</label>
-        <input
-          v-model="occurredAt"
-          type="datetime-local"
-          required
-          class="receipt-input bg-white"
-        />
-      </div>
+      <DateField v-model="occurredOn" label="Date" />
 
       <div class="grid grid-cols-[0.8fr_1.2fr] gap-3 pt-2">
         <button type="button" class="btn b2" @click="emit('back')">Re-scan</button>

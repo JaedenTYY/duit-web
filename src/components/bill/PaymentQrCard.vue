@@ -2,14 +2,17 @@
 import type { GuestPaymentQrProfile, PaymentQrProfile } from '@/types'
 import PaymentQrFrame from '@/components/bill/PaymentQrFrame.vue'
 
-defineProps<{
+withDefaults(defineProps<{
   profile: PaymentQrProfile | GuestPaymentQrProfile | null
-}>()
+  title?: string
+  /** Said when there are no payment details to show. */
+  missing?: string
+}>(), { title: 'Payment Details', missing: 'The bill owner has not added payment details yet.' })
 </script>
 
 <template>
   <section class="payment-qr">
-    <h2>Payment Details</h2>
+    <h2>{{ title }}</h2>
     <PaymentQrFrame
       v-if="profile?.qrImageUrl"
       :image-url="profile.qrImageUrl"
@@ -20,7 +23,7 @@ defineProps<{
       <p><strong>{{ profile.displayName }}</strong><small>{{ profile.provider }}</small></p>
       <p v-if="profile.qrPayload" class="payment-note">{{ profile.qrPayload }}</p>
     </div>
-    <p v-else class="payment-empty">The bill owner has not added payment details yet.</p>
+    <p v-else class="payment-empty">{{ missing }}</p>
   </section>
 </template>
 

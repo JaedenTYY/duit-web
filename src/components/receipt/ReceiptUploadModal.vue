@@ -6,10 +6,12 @@ import {
   type ConfirmExtractionPayload,
 } from '@/stores/receipt'
 import { useTransactionStore } from '@/stores/transaction'
+import { useConsentStore } from '@/stores/consent'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import AppSheet from '@/components/shared/AppSheet.vue'
 import UsageLeft from '@/components/shared/UsageLeft.vue'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
+import ScanOverlay from './ScanOverlay.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
 import SplitReviewStep from './SplitReviewStep.vue'
 import type { BillResponse } from '@/api/generated/model'
@@ -31,6 +33,7 @@ const emit = defineEmits<{
 const router = useRouter()
 const receiptStore = useReceiptStore()
 const transactionStore = useTransactionStore()
+const consentStore = useConsentStore()
 
 const step = ref<'upload' | 'choose' | 'reviewing' | 'splitting' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
@@ -41,6 +44,8 @@ const retryingDrive = ref(false)
 const creatingSplit = ref(false)
 let closed = false
 let closeTimer: number | undefined
+// The wait starts once the permission question, if any, is answered.
+const scanning = computed(() => receiptStore.uploading && !consentStore.asking)
 // The photo the scan line sweeps over while Duit reads it.
 const previewUrl = ref<string | null>(null)
 watch(selectedFile, (file) => {
@@ -160,17 +165,9 @@ function closeModal() {
 <template>
   <AppSheet :title="title" :busy="isWorking" @close="closeModal">
     <div class="receipt-content">
-      <div v-if="isWorking" class="receipt-working" role="status">
-        <div
-          v-if="receiptStore.uploading && previewUrl"
-          class="receipt-scan"
-          aria-hidden="true"
-        >
-          <img :src="previewUrl" alt="" />
-          <span class="receipt-scan-line" />
-        </div>
-        <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{ receiptStore.uploading ? 'Reading your receipt…' : creatingSplit ? 'Creating your split…' : 'Saving your expense…' }}</strong>
-        <p>Keep this open while Duit reads the details.</p>
+      <ScanOverlay v-if="scanning" :photo="previewUrl" @cancel="receiptStore.cancelUpload()" />
+      <div v-else-if="isWorking && !receiptStore.uploading" class="receipt-working" role="status">
+        <span class="receipt-spinner" aria-hidden="true" /><strong>{{ creatingSplit ? 'Creating your split…' : 'Saving your expense…' }}</strong>
       </div>
       <p v-if="receiptStore.error" role="alert" class="receipt-error">
         {{ receiptStore.error }}
@@ -260,35 +257,6 @@ function closeModal() {
 .receipt-content > :not(.receipt-working) {
   animation: rise var(--dur-base) var(--ease-out) backwards;
 }
-.receipt-scan {
-  position: relative;
-  width: 150px;
-  height: 200px;
-  margin-bottom: 18px;
-  overflow: hidden;
-  border-radius: 12px;
-  box-shadow: 0 12px 30px -12px rgb(14 90 82 / 45%);
-}
-.receipt-scan img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.receipt-scan-line {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 40px;
-  background: linear-gradient(180deg, transparent, rgb(47 179 163 / 8%) 35%, rgb(47 179 163 / 28%) 65%, rgb(47 179 163 / 60%) 88%, #2fb3a3);
-  animation: scan 1.6s var(--ease-out) infinite alternate;
-}
-@keyframes scan {
-  from {
-    transform: translateY(-40px);
-  }
-  to {
-    transform: translateY(200px);
-  }
-}
 .receipt-help {
   margin: 0 0 18px;
   color: var(--muted);
@@ -308,10 +276,6 @@ function closeModal() {
 }
 .receipt-working strong {
   font-size: 15px;
-}
-.receipt-working p {
-  color: var(--muted);
-  font-size: 13px;
 }
 .receipt-spinner {
   width: 34px;

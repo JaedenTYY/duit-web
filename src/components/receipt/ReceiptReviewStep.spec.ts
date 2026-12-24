@@ -66,7 +66,7 @@ describe('ReceiptReviewStep', () => {
 
     expect(wrapper.text()).not.toContain('Use this category for future transactions from this merchant')
 
-    await wrapper.findAll('select')[1].setValue('food')
+    await wrapper.get('select').setValue('food')
     const checkbox = wrapper.get('input[type="checkbox"]')
     expect((checkbox.element as HTMLInputElement).checked).toBe(false)
 
@@ -97,7 +97,7 @@ describe('ReceiptReviewStep', () => {
 
   it('preserves exact receipt money and Instant in the confirmation payload', async () => {
     const wrapper = mount(ReceiptReviewStep, { props: { extraction, categories } })
-    await wrapper.findAll('select')[1].setValue('food')
+    await wrapper.get('select').setValue('food')
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('confirm')?.[0]?.[0]).toMatchObject({
@@ -109,7 +109,7 @@ describe('ReceiptReviewStep', () => {
 
   it('does not emit confirmation for exponent comma zero or excess precision input', async () => {
     const wrapper = mount(ReceiptReviewStep, { props: { extraction, categories } })
-    await wrapper.findAll('select')[1].setValue('food')
+    await wrapper.get('select').setValue('food')
     const amount = wrapper.get('input[inputmode="decimal"]')
 
     for (const invalid of ['1e2', '1,000', '0', '-1', '1.00000', '100000000']) {
@@ -144,7 +144,7 @@ describe('ReceiptReviewStep', () => {
     const wrapper = mount(ReceiptReviewStep, {
       props: { extraction, categories },
     })
-    await wrapper.findAll('select')[1].setValue('food')
+    await wrapper.get('select').setValue('food')
     await wrapper.get('input[type="checkbox"]').setValue(true)
     await wrapper.get('input[placeholder="e.g. Kopitiam"]').setValue('   ')
 
@@ -161,7 +161,7 @@ describe('ReceiptReviewStep', () => {
       props: { extraction, categories, confirming: true },
     })
 
-    await wrapper.findAll('select')[1].setValue('food')
+    await wrapper.get('select').setValue('food')
     await wrapper.get('form').trigger('submit')
 
     expect(wrapper.emitted('confirm')).toBeUndefined()

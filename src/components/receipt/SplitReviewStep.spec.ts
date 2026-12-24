@@ -6,7 +6,7 @@ import {
   recordSharedBillExpense,
 } from '@/api/generated/bill-controller/bill-controller'
 import { selectItems } from '@/api/generated/guest-bill-controller/guest-bill-controller'
-import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
+import { addSplitGroupBill, getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReceiptExtractionResponse } from '@/types'
 import SplitReviewStep from './SplitReviewStep.vue'
 
@@ -15,7 +15,7 @@ vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
   createFromReviewedReceipt: vi.fn(), joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(),
 }))
 vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => ({ selectItems: vi.fn() }))
-vi.mock('@/api/generated/split-group-controller/split-group-controller', () => ({ addSplitGroupBill: vi.fn() }))
+vi.mock('@/api/generated/split-group-controller/split-group-controller', () => ({ addSplitGroupBill: vi.fn(), getSplitGroup: vi.fn() }))
 
 // The sample receipt given to testers: four lines, 10% service charge, no tax.
 const line = (name: string, qty: string, unitPrice: string, total: string) => ({ name, qty, unitPrice, lineTotal: total })
@@ -47,6 +47,7 @@ beforeEach(() => {
     items: [saved('tea', 'Teh Ais', '3.0000', '4.0000'), saved('rice', 'Nasi Goreng Kampung', '1.0000', '14.0000'), saved('mee', 'Mee Goreng Mamak', '1.0000', '13.0000')],
   } } as never)
   vi.mocked(joinSharedBill).mockResolvedValue({ data: { participantToken: 'me', summary: { allocationVersion: 4 } } } as never)
+  vi.mocked(getSplitGroup).mockResolvedValue({ data: { currency: 'MYR' } } as never)
 })
 
 it('lists the scanned items like an expense does, and opens one to edit', async () => {
@@ -77,7 +78,8 @@ it('claims what the owner ticked and adds their part to their expenses', async (
   const wrapper = mountWithScan()
   await wrapper.get('[aria-label="I had this: Nasi Goreng Kampung"]').setValue(true)
   await wrapper.get('[aria-label="I had this: Teh Ais"]').setValue(true)
-  await wrapper.get('[aria-label="How many of item 4 you had"]').setValue('2')
+  // One of the three to begin with, then one more.
+  await wrapper.get('[aria-label="More: Teh Ais you had"]').trigger('click')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
 
@@ -126,4 +128,27 @@ it('adds the split to the group it was opened from', async () => {
   await wrapper.get('form').trigger('submit')
   await flushPromises()
   expect(addSplitGroupBill).toHaveBeenCalledWith('group-1', { billId: 'bill-1' })
+})
+
+it("uses the group's currency and rate, and says so when the receipt looks like another one", async () => {
+  vi.mocked(getSplitGroup).mockResolvedValue({ data: { currency: 'THB', fxRate: '0.130000' } } as never)
+  const wrapper = mountWithScan('group-1')
+  await flushPromises()
+  expect(wrapper.get('.currency-value').attributes('disabled')).toBeDefined()
+  expect(wrapper.text()).toContain('This group is in THB, but the receipt looks like MYR')
+
+  await wrapper.get('[aria-label="I had this: Teh Ais"]').setValue(true)
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(createFromReviewedReceipt).toHaveBeenCalledWith(expect.objectContaining({ currency: 'THB' }))
+  expect(recordSharedBillExpense).toHaveBeenCalledWith('share-1', { participantToken: 'me', fxRate: '0.13' })
+})
+
+it("does not make a split until it knows the group's currency", async () => {
+  vi.mocked(getSplitGroup).mockRejectedValue(new Error('offline'))
+  const wrapper = mountWithScan('group-1')
+  await wrapper.get('form').trigger('submit')
+  await flushPromises()
+  expect(createFromReviewedReceipt).not.toHaveBeenCalled()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(true)
 })

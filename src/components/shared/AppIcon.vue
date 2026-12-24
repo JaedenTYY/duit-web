@@ -1,6 +1,7 @@
 <script setup lang="ts">
 export type AppIconName =
   | 'home'
+  | 'calendar'
   | 'camera'
   | 'card'
   | 'list'
@@ -56,6 +57,12 @@ withDefaults(
       stroke-linecap="round"
       stroke-linejoin="round"
       d="m4 10 8-6 8 6v9a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9Z"
+    />
+    <path
+      v-else-if="name === 'calendar'"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      d="M4 9.5h16M8 3v4m8-4v4M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
     />
     <g v-else-if="name === 'camera'">
       <path

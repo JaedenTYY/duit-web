@@ -6,10 +6,6 @@ import type { Transaction, CategorisationResult } from '@/types'
 import { logger } from '@/utils/logger'
 import CategorySuggestion from './CategorySuggestion.vue'
 import { useMerchantCategorisation } from '@/composables/useMerchantCategorisation'
-import type {
-  CreateTransactionRequestCurrency,
-  UpdateTransactionRequestCurrency,
-} from '@/api/generated/model'
 import {
   normalizeDecimalInput,
   trimDecimalForEditing,
@@ -19,12 +15,15 @@ import {
 import {
   instantToLocalDateTimeInput,
   localDateTimeInputToInstant,
+  moveToDay,
 } from '@/utils/localDateTime'
 import {
   createTransactionOperationIdentity,
   transactionOperationExpired,
 } from '@/utils/transactionOperation'
 import AppSheet from '@/components/shared/AppSheet.vue'
+import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
+import DateField from '@/components/shared/DateField.vue'
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -147,11 +146,15 @@ async function forgetPreference(merchantId: string) {
 
 const originalRateDate = ref(props.transaction ? occurredAt.value.slice(0, 10) : null)
 
-function clearRateOnDateChange() {
-  if (!originalRateDate.value || !showFxRate.value || !occurredAt.value) return
-  const nextDate = occurredAt.value.slice(0, 10)
-  if (nextDate !== originalRateDate.value) fxRate.value = ''
-}
+const openedAt = occurredAt.value
+const occurredOn = computed({
+  get: () => occurredAt.value.slice(0, 10),
+  set: (day: string) => {
+    occurredAt.value = moveToDay(props.transaction ? occurredAt.value : openedAt, day, isEditing.value)
+    // The rate belonged to the old day.
+    if (originalRateDate.value && showFxRate.value && day !== originalRateDate.value) fxRate.value = ''
+  },
+})
 
 async function handleSubmit() {
   const amountError = validateAmountInput(amount.value)
@@ -167,8 +170,7 @@ async function handleSubmit() {
   try {
     const sharedPayload = {
       amount: normalizeDecimalInput(amount.value),
-      currency: currency.value as CreateTransactionRequestCurrency &
-        UpdateTransactionRequestCurrency,
+      currency: currency.value,
       categoryId: categoryId.value || undefined,
       description: description.value || undefined,
       occurredAt: localDateTimeInputToInstant(occurredAt.value),
@@ -244,19 +246,10 @@ function applyCurrentTransaction(current: Transaction) {
               placeholder="0.00"
             />
           </div>
-          <div>
-            <label for="transaction-currency">Currency</label
-            ><select id="transaction-currency" v-model="currency">
-              <option>MYR</option>
-              <option>SGD</option>
-              <option>IDR</option>
-              <option>USD</option>
-              <option>THB</option>
-            </select>
-          </div>
+          <CurrencyPicker v-model="currency" label="Currency" />
         </div>
         <div v-if="showFxRate">
-          <label for="transaction-rate">Exchange rate to MYR</label
+          <label for="transaction-rate">Exchange rate: 1 {{ currency }} in ringgit</label
           ><input
             id="transaction-rate"
             v-model="fxRate"
@@ -323,16 +316,7 @@ function applyCurrentTransaction(current: Transaction) {
             placeholder="Add a note"
           />
         </div>
-        <div>
-          <label for="transaction-date">Date and time</label
-          ><input
-            id="transaction-date"
-            v-model="occurredAt"
-            @change="clearRateOnDateChange"
-            type="datetime-local"
-            required
-          />
-        </div>
+        <DateField v-model="occurredOn" label="Date" />
       </div>
     </form>
     <template #footer>

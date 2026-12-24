@@ -5,7 +5,6 @@
  * Backend API for Duit, an AI-powered personal finance and receipt-based bill splitting app.
  * OpenAPI spec version: 0.1.0
  */
-import type { ConfirmExtractionRequestCurrency } from './confirmExtractionRequestCurrency.ts';
 
 export interface ConfirmExtractionRequest {
   /**
@@ -14,8 +13,11 @@ export interface ConfirmExtractionRequest {
      */
   amount: string;
   categoryId?: string;
-  /** @minLength 1 */
-  currency: ConfirmExtractionRequestCurrency;
+  /**
+     * ISO 4217 code of any currency in use, such as MYR or THB.
+     * @minLength 1
+     */
+  currency: string;
   description?: string;
   extractionId: string;
   /** Positive plain decimal string in MYR per source-currency unit; maximum scale 6. */

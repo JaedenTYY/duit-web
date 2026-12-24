@@ -1,14 +1,19 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import {
+  addBillParticipant as addBillParticipantContract,
+  answerPayerQr as answerPayerQrContract,
   getBill as getBillContract,
   getParticipants as getParticipantsContract,
   joinSharedBill as joinSharedBillContract,
   markPaid as markPaidContract,
   recordSharedBillExpense as recordSharedBillExpenseContract,
+  removeBillParticipant as removeBillParticipantContract,
   renewGuestLink as renewGuestLinkContract,
   setBillDiscount as setBillDiscountContract,
+  setBillPayer as setBillPayerContract,
   setPaymentQrProfile as setPaymentQrProfileContract,
+  updateBillItems as updateBillItemsContract,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestBill as getGuestBillContract,
@@ -25,8 +30,10 @@ import {
 import type { Bill, GuestBill, GuestBillSummary, PaymentQrProfile } from '@/types'
 import type {
   CreatePaymentQrProfileRequest,
+  UpdateBillItemRequest,
   UpdatePaymentQrProfileRequest,
 } from '@/api/generated/model'
+import { OWNER } from '@/utils/billShares'
 import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import {
@@ -206,28 +213,77 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
-  async function setDiscount(billId: string, discountAmount: string): Promise<void> {
+  /** An owner's change that answers with the whole bill. False, with `error` set, when it was not saved. */
+  async function changeBill(
+    billId: string,
+    fallback: string,
+    change: (expectedAllocationVersion: number) => Promise<{ data: Bill }>,
+  ): Promise<boolean> {
     const scope = captureUserScopeEpoch()
     const ownerGeneration = ownerBillFetchGeneration
     const expectedAllocationVersion = bill.value?.allocationVersion
     if (expectedAllocationVersion === undefined) {
-      throw new Error('Load the latest bill before changing its discount')
+      throw new Error('Load the latest bill before changing it')
     }
     saving.value = true
     error.value = null
     try {
-      const response = await setBillDiscountContract(billId, { discountAmount, expectedAllocationVersion })
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
+      const response = await change(expectedAllocationVersion)
+      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return false
       bill.value = response.data
+      return true
     } catch (requestError: unknown) {
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
+      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return false
       await refetchOnStaleBill(billId, requestError)
-      if (!isCurrentOwnerBill(scope, billId)) return
-      error.value = billMutationError(requestError, 'Could not save the discount')
+      if (!isCurrentOwnerBill(scope, billId)) return false
+      error.value = billMutationError(requestError, fallback)
+      return false
     } finally {
       if (isCurrentOwnerBill(scope, billId)) saving.value = false
     }
   }
+
+  const setDiscount = (billId: string, discountAmount: string) =>
+    changeBill(billId, 'Could not save the discount', (expectedAllocationVersion) =>
+      setBillDiscountContract(billId, { discountAmount, expectedAllocationVersion }))
+
+  /** Shares given to OWNER put the owner on their own bill first. */
+  const updateItems = (billId: string, items: UpdateBillItemRequest[]) =>
+    changeBill(billId, 'Could not save that change', async (expectedAllocationVersion) => {
+      if (!items.some((item) => item.shares?.[OWNER])) {
+        return updateBillItemsContract(billId, { items, expectedAllocationVersion })
+      }
+      await joinSharedBillContract(bill.value!.shareToken)
+      const mine = (await getBillContract(billId)).data.participants.find((participant) => participant.isOwner)!.id
+      return updateBillItemsContract(billId, {
+        items: items.map((item) => {
+          const { [OWNER]: own, ...shares } = item.shares ?? {}
+          return own ? { ...item, shares: { ...shares, [mine]: own } } : item
+        }),
+        // Joining was one change. Anyone else's change in between is still a conflict.
+        expectedAllocationVersion: expectedAllocationVersion + 1,
+      })
+    })
+
+  const addPerson = (billId: string, displayName: string) =>
+    changeBill(billId, 'Could not add that person', (expectedAllocationVersion) =>
+      addBillParticipantContract(billId, { displayName, expectedAllocationVersion }))
+
+  const removePerson = (billId: string, participantId: string) =>
+    changeBill(billId, 'Could not remove that person', (expectedAllocationVersion) =>
+      removeBillParticipantContract(billId, participantId, { expectedAllocationVersion }))
+
+  /** No participant means the owner paid. */
+  const setPayer = (billId: string, participantId?: string) =>
+    changeBill(billId, 'Could not change who paid', () => setBillPayerContract(billId, { participantId }))
+
+  /** Puts the owner's own part of their bill in their expenses. */
+  const recordOwnShare = (billId: string, shareToken: string, fxRate?: string) =>
+    changeBill(billId, 'Could not add your share to your expenses', async () => {
+      const { participantToken: token } = (await joinSharedBillContract(shareToken)).data
+      await recordSharedBillExpenseContract(shareToken, { participantToken: token, fxRate })
+      return getBillContract(billId)
+    })
 
   async function fetchPaymentProfiles(): Promise<void> {
     const scope = captureUserScopeEpoch()
@@ -398,11 +454,9 @@ export const useBillStore = defineStore('bill', () => {
     } catch (requestError: unknown) {
       if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
         const { code } = extractApiFailure(requestError)
-        error.value = code === 'ERR_RECEIPT_CONFLICT_409'
-          ? 'Your items are saved. This receipt is already in your expenses, so it was not added again.'
-          : code === 'ERR_BILL_004'
+        error.value = code === 'ERR_BILL_004'
             ? 'Your items are saved, but this name on the split belongs to another Duit account.'
-            : extractError(requestError, 'Your items are saved, but your share could not be added to your expenses')
+            : billMutationError(requestError, 'Your items are saved, but your share could not be added to your expenses')
       }
       throw requestError
     } finally {
@@ -410,7 +464,26 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
-  // quantities: units per item ("2" of 3); an item left out is shared equally.
+  /** The payer's answer to showing their own saved QR to everyone on this bill. */
+  async function answerPayerQr(shareToken: string, show: boolean): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    const generation = guestBillFetchGeneration
+    if (!participantToken.value) throw new Error('Join the bill before answering')
+    saving.value = true
+    error.value = null
+    try {
+      const { data } = await answerPayerQrContract(shareToken, { participantToken: participantToken.value, show })
+      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) guestSummary.value = data
+    } catch (requestError: unknown) {
+      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
+        error.value = extractError(requestError, 'Could not save your answer')
+      }
+    } finally {
+      if (isCurrentUserScope(scope)) saving.value = false
+    }
+  }
+
+  // quantities: shares per item ("2" of 3); an item left out is shared equally.
   async function selectGuestItems(shareToken: string, itemIds: string[], quantities: Record<string, string> = {}): Promise<void> {
     const generation = guestBillFetchGeneration
     if (!isCurrentGuestBillRequest(shareToken, generation)) return
@@ -574,7 +647,10 @@ export const useBillStore = defineStore('bill', () => {
       return 'Someone already claimed some of that. The list now shows what is left, so pick a smaller number.'
     }
     if (failure.code === 'ERR_BILL_PAID_ALLOCATION_CONFLICT_409') {
-      return 'This split includes a participant already marked paid. Mark them unpaid before changing allocations.'
+      return "Someone on this split is already marked paid, so this can't change. Mark them unpaid first."
+    }
+    if (failure.code === 'ERR_RECEIPT_CONFLICT_409') {
+      return 'Your items are saved. This receipt is already in your expenses, so it was not added again.'
     }
     return extractError(requestError, fallback)
   }
@@ -584,13 +660,13 @@ export const useBillStore = defineStore('bill', () => {
     if (failure.code === 'ERR_BILL_EXPIRED_410') {
       return {
         code: 'ERR_BILL_EXPIRED_410',
-        message: 'This bill split has expired. The link can be reviewed only where already available; new guest updates are disabled.',
+        message: 'This link has expired. Ask the person who shared it for a new one.',
       }
     }
     if (failure.code === 'ERR_BILL_CLOSED_410') {
       return {
         code: 'ERR_BILL_CLOSED_410',
-        message: 'This bill split is closed. New joins and allocation changes are disabled.',
+        message: "This split is closed, so it can't change any more.",
       }
     }
     return null
@@ -645,6 +721,11 @@ export const useBillStore = defineStore('bill', () => {
     markPaid,
     setBillPaymentProfile,
     setDiscount,
+    updateItems,
+    addPerson,
+    removePerson,
+    setPayer,
+    recordOwnShare,
     fetchPaymentProfiles,
     createPaymentProfile,
     updatePaymentProfile,
@@ -653,6 +734,7 @@ export const useBillStore = defineStore('bill', () => {
     joinGuestBill,
     joinAsUser,
     recordShare,
+    answerPayerQr,
     selectGuestItems,
     fetchGuestSummary,
     resetOwnerBill,

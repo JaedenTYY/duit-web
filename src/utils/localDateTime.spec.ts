@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateOnlyToLocalDateTimeInput, formatExpiry, instantToLocalDateTimeInput, localDateTimeInputToInstant } from './localDateTime'
+import { dateOnlyToLocalDateTimeInput, formatExpiry, instantToLocalDateTimeInput, localDateTimeInputToInstant, moveToDay } from './localDateTime'
 
 describe('Malaysia local datetime conversion', () => {
   it('round trips Malaysian midnight across its UTC date boundary', () => {
@@ -20,6 +20,12 @@ describe('Malaysia local datetime conversion', () => {
 
   it('represents a receipt calendar date at local noon without UTC parsing', () => {
     expect(dateOnlyToLocalDateTimeInput('2026-07-25')).toBe('2026-07-25T12:00')
+  })
+
+  it('keeps a real time when the day changes, and uses noon when the time was only when it was typed', () => {
+    expect(moveToDay('2026-12-24T23:10', '2026-12-20', true)).toBe('2026-12-20T23:10')
+    expect(moveToDay('2026-12-24T23:10', '2026-12-20', false)).toBe('2026-12-20T12:00')
+    expect(moveToDay('2026-12-24T23:10', '2026-12-24', false)).toBe('2026-12-24T23:10')
   })
 })
 

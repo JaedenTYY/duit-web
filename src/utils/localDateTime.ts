@@ -42,6 +42,14 @@ export function dateOnlyToLocalDateTimeInput(value: string): string {
   return `${value}T12:00`
 }
 
+/**
+ * Moves a local date and time to another day. A real time is kept; the moment someone happened to type
+ * the expense says nothing about an earlier day, so that becomes noon.
+ */
+export function moveToDay(original: string, day: string, timeIsReal: boolean): string {
+  return timeIsReal || original.startsWith(day) ? `${day}${original.slice(10)}` : dateOnlyToLocalDateTimeInput(day)
+}
+
 export function currentReportingYearMonth(now = new Date()): { year: number; month: number } {
   const parts = dateTimeParts(now, REPORTING_TIME_ZONE)
   return { year: Number(parts.year), month: Number(parts.month) }

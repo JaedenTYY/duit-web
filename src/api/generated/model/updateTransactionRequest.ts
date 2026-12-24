@@ -5,13 +5,13 @@
  * Backend API for Duit, an AI-powered personal finance and receipt-based bill splitting app.
  * OpenAPI spec version: 0.1.0
  */
-import type { UpdateTransactionRequestCurrency } from './updateTransactionRequestCurrency.ts';
 
 export interface UpdateTransactionRequest {
   /** Positive plain decimal string with maximum scale 4. */
   amount?: string;
   categoryId?: string;
-  currency?: UpdateTransactionRequestCurrency;
+  /** ISO 4217 code of any currency in use, such as MYR or THB. */
+  currency?: string;
   /**
      * When omitted or null, description is unchanged; null does not clear the existing value.
      * @minLength 0

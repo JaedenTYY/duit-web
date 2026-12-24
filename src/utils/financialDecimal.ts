@@ -1,20 +1,42 @@
-export const CURRENCY_CATALOGUE = {
+interface CurrencyDisplay {
+  displayScale: number
+  locale: string
+  /** Left out: the browser's own symbol, such as ¥ or €. */
+  symbol?: string
+}
+
+// Every code the API accepts (SupportedCurrency in duit-api), grouped by how many decimals its prices have.
+const otherCurrencies: [displayScale: number, codes: string][] = [
+  [2, `AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CNY COP CRC CUP
+    CVE CZK DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GTQ GYD HKD HNL HTG HUF ILS INR IRR JMD KES KGS KHR
+    KPW KYD KZT LAK LBP LKR LRD LSL MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MZN NAD NGN NIO NOK NPR NZD PAB PEN
+    PGK PHP PKR PLN QAR RON RSD RUB SAR SBD SCR SDG SEK SHP SLE SOS SRD SSP STN SVC SYP SZL TJS TMT TOP TRY TTD TWD TZS
+    UAH UYU UZS VED VES WST XCD XCG YER ZAR ZMW ZWG`],
+  [0, 'BIF CLP DJF GNF ISK JPY KMF KRW PYG RWF UGX VND VUV XAF XOF XPF'],
+  [3, 'BHD IQD JOD KWD LYD OMR TND'],
+]
+
+/** Every currency Duit supports. The ones used most here come first, the rest by code. */
+export const CURRENCY_CATALOGUE: Record<string, CurrencyDisplay> = {
   MYR: { displayScale: 2, locale: 'ms-MY', symbol: 'RM' },
   SGD: { displayScale: 2, locale: 'en-SG', symbol: 'S$' },
   IDR: { displayScale: 0, locale: 'id-ID', symbol: 'Rp' },
   USD: { displayScale: 2, locale: 'en-US', symbol: 'US$' },
   THB: { displayScale: 2, locale: 'th-TH', symbol: '฿' },
-} as const
-
-export type SupportedCurrency = keyof typeof CURRENCY_CATALOGUE
+  ...Object.fromEntries(
+    otherCurrencies
+      .flatMap(([displayScale, codes]) => codes.split(/\s+/).map((code): [string, CurrencyDisplay] => [code, { displayScale, locale: 'en-MY' }]))
+      .sort(([a], [b]) => a.localeCompare(b)),
+  ),
+}
 
 const amountMaximum = '99999999.9999'
 const fxMaximum = '9999.999999'
 const unsignedDecimal = /^[0-9]+(?:\.[0-9]+)?$/
 const displayDecimal = /^-?[0-9]+(?:\.[0-9]+)?$/
 
-export function isSupportedCurrency(value: string): value is SupportedCurrency {
-  return value in CURRENCY_CATALOGUE
+export function isSupportedCurrency(value: string): boolean {
+  return Object.hasOwn(CURRENCY_CATALOGUE, value)
 }
 
 export function normalizeDecimalInput(value: string): string {
@@ -23,6 +45,14 @@ export function normalizeDecimalInput(value: string): string {
 
 export function validateAmountInput(value: string): string | null {
   return validatePositiveDecimal(value, 4, amountMaximum, 'Amount')
+}
+
+/** An amount with no more decimals than prices in this currency have. */
+export function validatePriceInput(value: string, currency: string): string | null {
+  const invalid = validateAmountInput(value)
+  if (invalid) return invalid
+  const decimals = CURRENCY_CATALOGUE[currency]?.displayScale ?? 2
+  return (value.trim().split('.')[1] ?? '').length > decimals ? `Use at most ${decimals} decimal places.` : null
 }
 
 export function validateFxRateInput(value: string): string | null {
@@ -43,6 +73,12 @@ export function addDecimalStrings(values: string[], scale = 4): string {
 export function multiplyDecimalStrings(left: string, right: string): string {
   const digits = (decimalToScaledInteger(left, 4) * decimalToScaledInteger(right, 4)).toString().padStart(9, '0')
   return roundDecimalForDisplay(`${digits.slice(0, -8)}.${digits.slice(-8)}`, 4)
+}
+
+/** What `count` of a total's equal `parts` cost. For showing only: the API decides what each person owes. */
+export function partOf(total: string, count: number, parts: number): string {
+  const digits = ((decimalToScaledInteger(total, 4) * BigInt(count) * 10_000n) / BigInt(parts)).toString().padStart(9, '0')
+  return `${digits.slice(0, -8)}.${digits.slice(-8)}`
 }
 
 /** "12.0000" as "12.00" for editing. Keeps more places when they matter, so 3.3333 stays 3.3333. */

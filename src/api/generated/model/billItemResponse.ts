@@ -8,11 +8,13 @@
 
 export interface BillItemResponse {
   claimantCount: number;
-  /** Units of this line taken by claims that name a quantity. Shared claims are not counted here. */
+  /** Shares of this line already taken. People sharing it equally are not counted here. */
   claimedQuantity: string;
   id: string;
   lineTotal: string;
   name: string;
   quantity: string;
+  /** How many shares the owner split this line into. Null: its own quantity counts. */
+  shareCount?: number;
   unitPrice: string;
 }

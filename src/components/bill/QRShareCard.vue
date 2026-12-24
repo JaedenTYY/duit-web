@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
+import { shareMessage } from '@/utils/shareMessage'
 
 const props = defineProps<{
   shareUrl: string
 }>()
 
-const emit = defineEmits<{
-  (event: 'copied'): void
-}>()
+// Phones open their own share sheet; elsewhere the link is copied.
+const canShare = 'share' in navigator
 
 const qrDataUrl = ref('')
 const qrLoading = ref(false)
@@ -48,11 +48,14 @@ async function renderQr() {
   }
 }
 
-async function copyLink() {
+async function shareLink() {
+  if (canShare) {
+    await shareMessage('Pick what you had:', props.shareUrl)
+    return
+  }
   try {
     await navigator.clipboard.writeText(props.shareUrl)
     copyState.value = 'copied'
-    emit('copied')
     window.setTimeout(() => {
       copyState.value = 'idle'
     }, 1500)
@@ -67,65 +70,57 @@ watch(() => props.shareUrl, renderQr)
 
 <template>
   <section class="share-card">
-    <h2>Invite People</h2>
-    <p>Guests can open this link or scan the code. No account needed.</p>
-    <div class="share-inner">
-      <div class="share-qr">
-        <img
-          v-if="qrDataUrl"
-          :src="qrDataUrl"
-          alt="QR code for the guest bill share link"
-        /><span v-else>{{
-          qrLoading
-            ? 'Preparing QR…'
-            : qrError || 'QR appears when link is ready.'
-        }}</span>
-      </div>
-      <div class="share-actions">
-        <p v-if="copyState === 'error'" class="share-url">{{ shareUrl }}</p>
-        <button type="button" class="btn b1" :disabled="!shareUrl" @click="copyLink">
-          {{
-            copyState === 'copied'
-              ? 'Link copied'
-              : copyState === 'error'
-                ? 'Try copying again'
-                : 'Copy invite link'
-          }}
-        </button>
-      </div>
+    <h2>Ask everyone to scan</h2>
+    <p>They pick what they had on their own phone. No app or account needed.</p>
+    <div class="share-qr">
+      <img
+        v-if="qrDataUrl"
+        :src="qrDataUrl"
+        alt="QR code for the guest bill share link"
+      /><span v-else>{{
+        qrLoading
+          ? 'Preparing QR…'
+          : qrError || 'QR appears when link is ready.'
+      }}</span>
     </div>
+    <p v-if="copyState === 'error'" class="share-url">{{ shareUrl }}</p>
+    <button type="button" class="btn b1" :disabled="!shareUrl" @click="shareLink">
+      {{
+        copyState === 'copied'
+          ? 'Link copied'
+          : copyState === 'error'
+            ? 'Try copying again'
+            : canShare
+              ? 'Share link'
+              : 'Copy link'
+      }}
+    </button>
   </section>
 </template>
 <style scoped>
 .share-card {
-  padding: 20px;
+  padding: 24px 20px 20px;
   border-radius: var(--radius-card);
   background: #fff;
+  text-align: center;
 }
 .share-card h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 18px;
 }
 .share-card > p {
-  margin: 6px 0 18px;
+  margin: 6px 0 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 19px;
+  font-size: 14px;
+  line-height: 20px;
 }
-.share-inner {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
+/* Big enough to scan from across a table. */
 .share-qr {
   display: grid;
   place-items: center;
-  width: 132px;
-  height: 132px;
-  flex: none;
-  padding: 7px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
+  width: 208px;
+  height: 208px;
+  margin: 16px auto;
 }
 .share-qr img {
   width: 100%;
@@ -133,29 +128,11 @@ watch(() => props.shareUrl, renderQr)
 }
 .share-qr span {
   color: var(--muted);
-  font-size: 12px;
-  text-align: center;
+  font-size: 13px;
 }
-.share-actions {
-  min-width: 0;
-  flex: 1;
-}
-.share-url {
+.share-card > .share-url {
   margin: 0 0 12px;
   overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 12px;
-}
-.share-actions button {
-  height: 48px;
-}
-@media (max-width: 420px) {
-  .share-inner {
-    align-items: stretch;
-    flex-direction: column;
-  }
-  .share-qr {
-    margin: auto;
-  }
+  font-size: 13px;
 }
 </style>

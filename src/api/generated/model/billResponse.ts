@@ -7,6 +7,7 @@
  */
 import type { BillItemResponse } from './billItemResponse.ts';
 import type { BillParticipantResponse } from './billParticipantResponse.ts';
+import type { BillPayerResponse } from './billPayerResponse.ts';
 import type { PaymentQrProfileResponse } from './paymentQrProfileResponse.ts';
 
 export interface BillResponse {
@@ -14,11 +15,17 @@ export interface BillResponse {
   currency: string;
   discountAmount: string;
   expiresAt: string;
+  /** The group this bill is in. People and who paid are then set on the group. */
+  groupId?: string;
   id: string;
+  /** The owner's part of this bill is in their own expenses. */
+  inExpenses: boolean;
   items: BillItemResponse[];
   lineAdjustment: string;
   merchantName?: string;
   participants: BillParticipantResponse[];
+  /** Who paid, when it was not the bill's owner. Always null for a group's bill. */
+  payer?: BillPayerResponse;
   paymentQrProfile?: PaymentQrProfileResponse;
   serviceCharge: string;
   shareToken: string;

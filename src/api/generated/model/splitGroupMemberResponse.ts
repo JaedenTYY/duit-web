@@ -12,4 +12,6 @@ export interface SplitGroupMemberResponse {
   isOwner: boolean;
   /** True for the member this response was built for (the owner, or the guest holding X-Member-Token). */
   isViewer: boolean;
+  /** Added by name and not a payer, so the group's owner can take them out again. */
+  removable: boolean;
 }

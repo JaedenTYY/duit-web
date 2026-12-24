@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BillParticipantItemResponse } from './billParticipantItemResponse.ts';
+import type { GuestBillPayerResponse } from './guestBillPayerResponse.ts';
 import type { GuestPaymentQrProfileResponse } from './guestPaymentQrProfileResponse.ts';
 
 export interface GuestBillSummaryResponse {
@@ -13,6 +14,8 @@ export interface GuestBillSummaryResponse {
   currency: string;
   discountShare: string;
   displayName: string;
+  /** MYR per unit of the bill's currency, as set on its group. Fills in the rate when this share is recorded. */
+  fxRate?: string;
   /** This person is signed in to Duit and the bill is in their expenses. */
   inExpenses: boolean;
   isPaid: boolean;
@@ -20,6 +23,8 @@ export interface GuestBillSummaryResponse {
   paidAllocationVersion?: number;
   paidAmount?: string;
   paidAt?: string;
+  /** Who paid, when it was not the person who created the bill. */
+  payer?: GuestBillPayerResponse;
   paymentQrProfile?: GuestPaymentQrProfileResponse;
   selectedItems: BillParticipantItemResponse[];
   serviceChargeShare: string;

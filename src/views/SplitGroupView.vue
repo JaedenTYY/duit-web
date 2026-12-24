@@ -2,26 +2,38 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  addSplitGroupMember,
   closeSplitGroup,
   getSplitGroup,
   joinSharedSplitGroup,
+  removeSplitGroupMember,
   reopenSplitGroup,
   setSplitGroupBillPayer,
+  updateSplitGroup,
 } from '@/api/generated/split-group-controller/split-group-controller'
 import { getBill, setBillDiscount } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestSplitGroup,
   joinSplitGroup,
 } from '@/api/generated/guest-split-group-controller/guest-split-group-controller'
-import type { JoinSplitGroupResponse, SplitGroupBillResponse, SplitGroupResponse } from '@/api/generated/model'
+import type {
+  JoinSplitGroupResponse,
+  SplitGroupBillResponse,
+  SplitGroupMemberResponse,
+  SplitGroupResponse,
+} from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
+import { validateFxRateInput } from '@/utils/financialDecimal'
 import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage'
+import AddPersonSheet from '@/components/bill/AddPersonSheet.vue'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
 import SplitInvite from '@/components/bill/SplitInvite.vue'
 import { useAuthStore } from '@/stores/auth'
+import AppSheet from '@/components/shared/AppSheet.vue'
+import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
@@ -53,6 +65,10 @@ const shareUrl = computed(() =>
 )
 const names = computed(
   () => new Map(group.value?.members.map(member => [member.id, member.displayName]) ?? []),
+)
+// People the owner added by name, who can be taken out again.
+const added = computed(
+  () => new Map(group.value?.members.filter(member => member.removable).map(member => [member.id, member]) ?? []),
 )
 const viewer = computed(() => group.value?.members.find(member => member.isViewer) ?? null)
 const ownerMemberId = computed(() => group.value?.members.find(member => member.isOwner)?.id ?? '')
@@ -177,6 +193,43 @@ function setPayer(bill: SplitGroupBillResponse, paidByMemberId: string) {
   void run(() => setSplitGroupBillPayer(id, bill.billId, { paidByMemberId }), 'Could not change who paid')
 }
 
+const adding = ref(false)
+const removing = ref<SplitGroupMemberResponse | null>(null)
+
+async function addPerson(displayName: string) {
+  const id = ownerGroupId.value
+  if (!id) return
+  await run(() => addSplitGroupMember(id, { displayName }), 'Could not add them')
+  if (!error.value) adding.value = false
+}
+
+async function removePerson() {
+  const id = ownerGroupId.value
+  const member = removing.value
+  if (!id || !member) return
+  await run(() => removeSplitGroupMember(id, member.id), 'Could not remove them')
+  if (!error.value) removing.value = null
+}
+
+const currency = ref('MYR')
+const fxRate = ref('')
+const savedRate = computed(() => (group.value?.fxRate ? String(Number(group.value.fxRate)) : ''))
+watch([() => group.value?.currency, savedRate], ([code, rate]) => {
+  currency.value = code ?? 'MYR'
+  fxRate.value = rate
+})
+const rate = computed(() => (currency.value === 'MYR' ? '' : fxRate.value.trim()))
+const rateProblem = computed(() => (rate.value ? validateFxRateInput(rate.value) : null))
+const currencyChanged = computed(() => currency.value !== group.value?.currency || rate.value !== savedRate.value)
+// A rate belongs to one currency.
+watch(currency, (next) => { fxRate.value = next === group.value?.currency ? savedRate.value : '' })
+
+function saveCurrency() {
+  const id = ownerGroupId.value
+  if (!id) return
+  void run(() => updateSplitGroup(id, { currency: currency.value, fxRate: rate.value || undefined }), 'Could not save the currency')
+}
+
 function addReceipt() {
   void router.push({ name: 'split-bill', query: { group: ownerGroupId.value ?? undefined } })
 }
@@ -200,7 +253,7 @@ function toggleOpen() {
       </template>
     </PageHeader>
 
-    <ErrorBanner :message="error" />
+    <ErrorBanner class="mb-5" :message="adding || removing ? null : error" />
 
     <SplitInvite v-if="needsJoin" :busy="busy" :disabled="!isOpen" @guest="joinAsGuest" @account="joinAsAccount" />
 
@@ -275,14 +328,18 @@ function toggleOpen() {
                 :disabled="busy"
                 @save="setDiscount(bill, $event)"
               />
-              <button
-                v-if="bill.viewerParticipantToken && isOpen"
-                type="button"
-                class="btn b2 group-pick"
-                @click="pickItems(bill)"
-              >
-                Pick my items
-              </button>
+              <div v-if="isOpen" class="group-actions">
+                <button v-if="bill.viewerParticipantToken" type="button" class="btn b2 group-pick" @click="pickItems(bill)">
+                  Pick my items
+                </button>
+                <RouterLink
+                  v-if="isOwner"
+                  class="btn b2 group-pick"
+                  :to="{ name: 'owner-bill-split', params: { id: bill.billId } }"
+                >
+                  Everyone's items
+                </RouterLink>
+              </div>
             </li>
           </ul>
         </section>
@@ -290,17 +347,45 @@ function toggleOpen() {
 
       <div class="group-column">
         <section class="group-card" aria-labelledby="people-title">
-          <h2 id="people-title" class="section-title">People</h2>
+          <div class="group-row">
+            <h2 id="people-title" class="section-title">People</h2>
+            <button v-if="isOwner && isOpen" type="button" class="pill-soft" aria-label="Add someone" @click="adding = true">Add</button>
+          </div>
           <ul class="group-list">
             <li v-for="balance in group.balances" :key="balance.memberId" class="group-row">
-              <span>
+              <span class="group-name">
                 {{ names.get(balance.memberId) }}
                 <small v-if="balance.memberId === viewer?.id">(you)</small>
               </span>
               <span class="group-sub">paid {{ money(balance.paid) }} · share {{ money(balance.owed) }}</span>
+              <span v-if="isOwner && isOpen && added.has(balance.memberId)" class="group-remind">
+                <button
+                  type="button"
+                  :aria-label="`Remove ${names.get(balance.memberId)}`"
+                  @click="removing = added.get(balance.memberId) ?? null"
+                >
+                  Remove
+                </button>
+              </span>
             </li>
           </ul>
         </section>
+
+        <form v-if="isOwner && isOpen" class="group-card" aria-labelledby="currency-title" @submit.prevent="saveCurrency">
+          <h2 id="currency-title" class="section-title">Currency</h2>
+          <CurrencyPicker v-model="currency" named :disabled="busy || group.bills.length > 0" />
+          <p v-if="group.bills.length">Every receipt here is in {{ group.currency }}, so it can't change now.</p>
+          <template v-if="currency !== 'MYR'">
+            <label class="field">
+              Exchange rate: 1 {{ currency }} in ringgit
+              <input v-model="fxRate" inputmode="decimal" autocomplete="off" placeholder="Optional" :disabled="busy" />
+            </label>
+            <p :role="rateProblem ? 'alert' : undefined">
+              {{ rateProblem ?? 'Fills in the rate when someone adds their share to their expenses in ringgit.' }}
+            </p>
+          </template>
+          <button v-if="currencyChanged" type="submit" class="btn b2" :disabled="busy || rateProblem !== null">Save</button>
+        </form>
 
         <template v-if="isOwner">
           <QRShareCard v-if="isOpen" :share-url="shareUrl" />
@@ -310,6 +395,16 @@ function toggleOpen() {
         </template>
       </div>
     </div>
+
+    <AddPersonSheet v-if="adding" :busy="busy" :error="error" @add="addPerson" @close="adding = false" />
+    <AppSheet v-else-if="removing" :title="`Remove ${removing.displayName}?`" :busy="busy" @close="removing = null">
+      <div class="group-confirm">
+        <ErrorBanner :message="error" />
+        <p>What they had on each receipt can be picked again by someone else.</p>
+        <button type="button" class="btn b1" :disabled="busy" @click="removePerson">Remove</button>
+        <button type="button" class="btn b2" :disabled="busy" @click="removing = null">Keep</button>
+      </div>
+    </AppSheet>
   </main>
 </template>
 
@@ -364,6 +459,9 @@ main {
   gap: 12px;
   min-width: 0;
 }
+.group-name {
+  flex: 1 1 auto;
+}
 .group-transfer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -398,9 +496,23 @@ main {
   padding: 0 18px;
 }
 .group-pick {
-  justify-self: start;
   height: 44px;
   font-size: 14px;
+}
+.group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.group-confirm {
+  display: grid;
+  gap: 12px;
+}
+.group-confirm p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
 }
 .group-list {
   display: grid;
