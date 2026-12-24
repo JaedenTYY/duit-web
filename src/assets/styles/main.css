@@ -30,6 +30,8 @@
   --saffron: #d9a23a;
   --saffron-tint: #fbf0d9;
   --saffron-deep: #9a5f0f;
+  /* Saffron is too pale for a thin icon on the light tab highlight. */
+  --gold: #b07a16;
   /* Third accent: reserved for insight / AI moments. */
   --plum: #6a4c93;
   --plum-deep: #4f3770;
@@ -477,6 +479,12 @@ h1 {
   background: var(--accent-tint);
   color: var(--accent);
   font-weight: 600;
+}
+
+/* The current page's icon, in the sidebar and in the bottom bar. */
+.nav-link.selected svg,
+.mobile-navigation .selected svg {
+  color: var(--gold);
 }
 
 .nav-badge {

@@ -185,7 +185,7 @@ describe('PrivacySettingsView', () => {
     const wrapper = mount(PrivacySettingsView)
     await flushPromises()
 
-    expect(wrapper.get('a[href="https://docs.google.com/spreadsheets/d/1AbC_def-456"]').text()).toBe('Open it')
+    expect(wrapper.get('a[href="https://docs.google.com/spreadsheets/d/1AbC_def-456"]').text()).toBe('Open in Google Sheets')
     expect(mocks.routerReplace).toHaveBeenCalledWith({ query: {} })
   })
 

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { startDriveExport } from '@/api/generated/drive-export-controller/drive-export-controller'
 import { connectDrive, disconnectDrive, driveStatus } from '@/api/generated/drive-receipt-controller/drive-receipt-controller'
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import SetupNext from '@/components/shared/SetupNext.vue'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
@@ -236,8 +237,17 @@ async function handleAccountDeletion(): Promise<void> {
       <p>Makes a new Sheet with all your transactions.</p>
       <p v-if="driveResult === 'saved'" class="privacy-ok" role="status">
         Your Sheet is saved in Google Drive.
-        <a :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`" target="_blank" rel="noopener noreferrer">Open it</a>
       </p>
+      <a
+        v-if="driveResult === 'saved'"
+        class="btn b1"
+        :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open in Google Sheets
+        <AppIcon name="external" class="privacy-open-icon" />
+      </a>
       <button
         type="button"
         data-testid="privacy-drive-export"
@@ -452,9 +462,13 @@ async function handleAccountDeletion(): Promise<void> {
   font-weight: 600;
   cursor: pointer;
 }
-.card a {
+.card a:not(.btn) {
   color: var(--accent);
   font-weight: 600;
+}
+.privacy-open-icon {
+  width: 18px;
+  height: 18px;
 }
 .privacy-next {
   margin: 0;
