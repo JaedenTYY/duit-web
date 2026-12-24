@@ -18,6 +18,9 @@ vi.mock('@/api/generated/financial-habits-controller/financial-habits-controller
   saveFinancialHabits: vi.fn(),
 }))
 
+const getLegalStatus = vi.hoisted(() => vi.fn())
+vi.mock('@/api/generated/legal-controller/legal-controller', () => ({ getLegalStatus, confirmLegalDocuments: vi.fn() }))
+
 const COMPLETED = {
   data: {
     habits: {
@@ -47,6 +50,7 @@ describe('authenticationGuard', () => {
     vi.stubGlobal('localStorage', createMemoryStorage())
     setActivePinia(createPinia())
     getFinancialHabits.mockReset().mockResolvedValue(COMPLETED)
+    getLegalStatus.mockReset().mockResolvedValue({ data: { actionRequired: false } })
   })
 
   afterEach(() => {
@@ -108,6 +112,47 @@ describe('authenticationGuard', () => {
     await authenticationGuard(route('/dashboard', 'dashboard', {}), route('/login', 'login', { hideNav: true }), next)
 
     expect(next).toHaveBeenCalledWith({ name: 'welcome' })
+  })
+
+  it('asks an account that has not confirmed the current documents, before anything else', async () => {
+    getLegalStatus.mockResolvedValue({ data: { actionRequired: true } })
+    getFinancialHabits.mockResolvedValue({ data: {} })
+    useAuthStore().setSession('access-token', USER, '2026-07-27T00:15:00.000Z')
+    const next = vi.fn()
+
+    await authenticationGuard(route('/friends', 'split-groups', {}), route('/login', 'login', { hideNav: true }), next)
+
+    expect(next).toHaveBeenCalledWith({ name: 'legal-update', query: { redirect: '/friends' } })
+  })
+
+  it.each(['/settings/privacy', '/settings/privacy/permissions', '/settings/privacy/activity', '/terms', '/privacy'])(
+    'never blocks %s, so people can always read, download or delete their data', async (path) => {
+      getLegalStatus.mockResolvedValue({ data: { actionRequired: true } })
+      getFinancialHabits.mockResolvedValue({ data: {} })
+      useAuthStore().setSession('access-token', USER, '2026-07-27T00:15:00.000Z')
+      const next = vi.fn()
+
+      await authenticationGuard(router.resolve(path) as RouteLocationNormalized, route('/dashboard', 'dashboard', {}), next)
+
+      expect(next).toHaveBeenCalledWith()
+    })
+
+  it('lets people in when the check fails, and asks again on the next page', async () => {
+    getLegalStatus.mockRejectedValueOnce(new Error('offline'))
+    useAuthStore().setSession('access-token', USER, '2026-07-27T00:15:00.000Z')
+    const next = vi.fn()
+    await authenticationGuard(route('/dashboard', 'dashboard', {}), route('/login', 'login', { hideNav: true }), next)
+    expect(next).toHaveBeenLastCalledWith()
+
+    getLegalStatus.mockResolvedValue({ data: { actionRequired: true } })
+    await authenticationGuard(route('/friends', 'split-groups', {}), route('/dashboard', 'dashboard', {}), next)
+    expect(next).toHaveBeenLastCalledWith({ name: 'legal-update', query: { redirect: '/friends' } })
+  })
+
+  it.each(['/terms', '/privacy'])('opens %s without an account', async (path) => {
+    const next = vi.fn()
+    await authenticationGuard(router.resolve(path) as RouteLocationNormalized, route('/', 'landing', { hideNav: true }), next)
+    expect(next).toHaveBeenCalledWith()
   })
 
   it('requires sign-in for the welcome questions even though they hide the nav', async () => {

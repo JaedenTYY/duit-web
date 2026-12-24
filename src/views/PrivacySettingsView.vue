@@ -4,10 +4,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { startDriveExport } from '@/api/generated/drive-export-controller/drive-export-controller'
 import { connectDrive, disconnectDrive, driveStatus } from '@/api/generated/drive-receipt-controller/drive-receipt-controller'
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import SetupNext from '@/components/shared/SetupNext.vue'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { consentPurposes } from '@/lib/consentPurposes'
 import {
   ACCOUNT_DELETION_PHRASE,
   deleteAccount,
@@ -16,6 +18,7 @@ import {
 import { completeAccountDeletion } from '@/lib/sessionCoordinator'
 import { useAuthStore } from '@/stores/auth'
 import { useAvatarStore } from '@/stores/avatar'
+import { useConsentStore } from '@/stores/consent'
 import { useGmailStore } from '@/stores/gmail'
 
 interface VisibleFailure {
@@ -26,6 +29,7 @@ interface VisibleFailure {
 const authStore = useAuthStore()
 const avatarStore = useAvatarStore()
 const gmailStore = useGmailStore()
+const consentStore = useConsentStore()
 const exportPassword = ref('')
 const exportPending = ref(false)
 const exportFailure = ref<VisibleFailure | null>(null)
@@ -46,6 +50,16 @@ const driveResult = ref<'saved' | 'connected' | 'failed' | null>(
 const drivePending = ref(false)
 const driveFailure = ref<VisibleFailure | null>(null)
 const receiptPhotosOn = ref<boolean | null>(null)
+
+// Sharing and retention open the part of the Privacy Notice that covers them, so there is one text to keep right.
+const pages = [
+  { name: 'Terms and Conditions', to: '/terms' },
+  { name: 'Privacy Notice', to: '/privacy' },
+  { name: 'AI Processing Permissions', about: 'Receipts, statements, Gmail, reviews and Drive', to: '/settings/privacy/permissions' },
+  { name: 'Data Sharing Information', about: 'Who receives your data', to: '/privacy#section-11' },
+  { name: 'Data Retention Information', about: 'How long data is kept', to: '/privacy#section-14' },
+  { name: 'Privacy Activity', about: 'What you agreed to, allowed and turned off', to: '/settings/privacy/activity' },
+]
 
 const gmailMode = ref<'retain' | 'delete'>('retain')
 const gmailDeletionConfirmed = ref(false)
@@ -80,6 +94,12 @@ onMounted(() => {
   )
 })
 
+async function driveAllowed(): Promise<boolean> {
+  if (await consentStore.ensure('drive_storage')) return true
+  driveFailure.value = { message: consentPurposes.drive_storage.declined, requestId: null }
+  return false
+}
+
 async function handleReceiptPhotos(): Promise<void> {
   if (drivePending.value || receiptPhotosOn.value === null) return
   drivePending.value = true
@@ -90,6 +110,7 @@ async function handleReceiptPhotos(): Promise<void> {
       await disconnectDrive()
       receiptPhotosOn.value = false
     } else {
+      if (!(await driveAllowed())) return
       window.location.assign((await connectDrive()).data.authorizationUrl)
     }
   } catch (error: unknown) {
@@ -109,6 +130,7 @@ async function handleDriveExport(): Promise<void> {
   driveFailure.value = null
   driveResult.value = null
   try {
+    if (!(await driveAllowed())) return
     const response = await startDriveExport()
     window.location.assign(response.data.authorizationUrl)
   } catch (error: unknown) {
@@ -191,11 +213,18 @@ async function handleAccountDeletion(): Promise<void> {
 <template>
   <div class="privacy-page">
     <PageHeader
-      eyebrow="Profile"
-      title="Your Data and Account"
-      :back="{ name: 'settings' }"
+      title="Privacy & Data"
+      :back="{ to: { name: 'settings' }, label: 'Profile' }"
     />
 
+    <nav class="grp" aria-label="Privacy information">
+      <RouterLink v-for="page in pages" :key="page.name" :to="page.to" class="row">
+        <div class="rt"><b>{{ page.name }}</b><span v-if="page.about">{{ page.about }}</span></div>
+        <span class="privacy-go" aria-hidden="true">›</span>
+      </RouterLink>
+    </nav>
+
+    <h2 class="group-label">Connected Services</h2>
     <section class="card">
       <div class="privacy-head">
         <h2>Google Drive</h2>
@@ -236,8 +265,17 @@ async function handleAccountDeletion(): Promise<void> {
       <p>Makes a new Sheet with all your transactions.</p>
       <p v-if="driveResult === 'saved'" class="privacy-ok" role="status">
         Your Sheet is saved in Google Drive.
-        <a :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`" target="_blank" rel="noopener noreferrer">Open it</a>
       </p>
+      <a
+        v-if="driveResult === 'saved'"
+        class="btn b1"
+        :href="`https://docs.google.com/spreadsheets/d/${driveFileId}`"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open in Google Sheets
+        <AppIcon name="external" class="privacy-open-icon" />
+      </a>
       <button
         type="button"
         data-testid="privacy-drive-export"
@@ -300,6 +338,7 @@ async function handleAccountDeletion(): Promise<void> {
       </fieldset>
     </section>
 
+    <h2 class="group-label">Your Account</h2>
     <section class="card">
       <h2>Download My Data</h2>
       <p>A ZIP of everything Duit keeps about you.</p>
@@ -344,7 +383,7 @@ async function handleAccountDeletion(): Promise<void> {
     </section>
 
     <section class="card privacy-delete">
-      <h2>Delete Account</h2>
+      <h2>Delete My Account</h2>
       <p>
         This permanently deletes your account and your Duit records, and signs you out everywhere.
         Backups and outside providers may take longer. An avatar saved on another device stays there.
@@ -452,12 +491,23 @@ async function handleAccountDeletion(): Promise<void> {
   font-weight: 600;
   cursor: pointer;
 }
-.card a {
+.card a:not(.btn) {
   color: var(--accent);
   font-weight: 600;
 }
+.privacy-open-icon {
+  width: 18px;
+  height: 18px;
+}
 .privacy-next {
   margin: 0;
+}
+.privacy-page > .group-label {
+  margin: var(--space-3) 0 0;
+}
+.privacy-go {
+  color: var(--muted);
+  font-size: 20px;
 }
 .privacy-on {
   background: #e4f1e8;

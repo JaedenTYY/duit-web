@@ -1,14 +1,17 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
 import { getSchedule, saveSchedule } from '@/api/generated/insight-controller/insight-controller'
 import WeeklyInsightScheduleForm from './WeeklyInsightScheduleForm.vue'
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('@/api/generated/insight-controller/insight-controller', () => ({
   getSchedule: vi.fn(),
   saveSchedule: vi.fn(),
 }))
 
 it('makes schedule availability visible and saves the opted-in timezone', async () => {
+  setActivePinia(createPinia())
   const meta = { requestId: 'fixture', timestamp: '2026-12-16T00:00:00Z' }
   vi.mocked(getSchedule).mockResolvedValue({
     meta,

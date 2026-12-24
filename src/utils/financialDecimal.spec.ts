@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDecimalStrings, percentOf, roundDecimalForDisplay, validateAmountInput, validateFxRateInput } from './financialDecimal'
+import { addDecimalStrings, multiplyDecimalStrings, percentOf, roundDecimalForDisplay, trimDecimalForEditing, validateAmountInput, validateFxRateInput } from './financialDecimal'
 import { formatCurrency } from './currency'
 
 describe('financial decimal helpers', () => {
@@ -30,6 +30,15 @@ describe('financial decimal helpers', () => {
     expect(percentOf('84.1000', 15, 2)).toBe('12.62') // 12.615 rounds half up
     expect(percentOf('0.0500', 10, 2)).toBe('0.01')
     expect(percentOf('150000.0000', 20, 0)).toBe('30000')
+  })
+
+  it('multiplies a quantity by a price like the API, and tidies amounts for editing', () => {
+    expect(multiplyDecimalStrings('3.0000', '4.0000')).toBe('12.0000')
+    expect(multiplyDecimalStrings('3', '3.3333')).toBe('9.9999')
+    expect(multiplyDecimalStrings('0.3333', '0.3333')).toBe('0.1111') // 0.11108889
+    expect(trimDecimalForEditing('12.0000', 'MYR')).toBe('12.00')
+    expect(trimDecimalForEditing('3.3333', 'MYR')).toBe('3.3333')
+    expect(trimDecimalForEditing('15000.0000', 'IDR')).toBe('15000')
   })
 
   it('formats every supported currency without mutating the input', () => {

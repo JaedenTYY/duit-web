@@ -4,26 +4,60 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   createFromReviewedReceipt,
   createFromTransaction,
+  joinSharedBill,
+  recordSharedBillExpense,
 } from '@/api/generated/bill-controller/bill-controller'
-import { uploadReceipt as uploadReceiptContract } from '@/api/generated/receipt-controller/receipt-controller'
+import { selectItems } from '@/api/generated/guest-bill-controller/guest-bill-controller'
 import { getTransaction } from '@/api/generated/transaction-controller/transaction-controller'
 import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
-import type { ReviewedBillRequest, TransactionResponse } from '@/api/generated/model'
+import type { BillResponse, TransactionResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { noteMissedPhoto, saveReceiptPhoto } from '@/lib/driveReceipts'
-import { CURRENCY_CATALOGUE, isSupportedCurrency } from '@/utils/financialDecimal'
-import { normalizeReceiptUploadError } from '@/utils/receiptFile'
-import { formatCurrency } from '@/utils/currency'
+import { useReceiptStore } from '@/stores/receipt'
+import type { ReceiptExtractionResponse } from '@/types'
+import {
+  addDecimalStrings,
+  CURRENCY_CATALOGUE,
+  isSupportedCurrency,
+  multiplyDecimalStrings,
+  roundDecimalForDisplay,
+  trimDecimalForEditing,
+  type SupportedCurrency,
+} from '@/utils/financialDecimal'
+import { hardToReadNote } from '@/utils/receiptFile'
+import { formatCurrency, formatQuantity } from '@/utils/currency'
 import BillUploadCard from '@/components/bill/BillUploadCard.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
-import AppIcon from '@/components/shared/AppIcon.vue'
+
+interface DraftItem {
+  name: string
+  quantity: string
+  unitPrice: string
+  /** The person making the split had this. */
+  mine: boolean
+  /** How many of them they had; empty means shared equally with whoever else picks it. */
+  units: string
+}
+interface Draft {
+  extractionId: string
+  merchantName: string
+  currency: SupportedCurrency
+  tax: string
+  serviceCharge: string
+  total: string
+  items: DraftItem[]
+}
+
+const DECIMAL = '[0-9]{1,8}([.][0-9]{1,4})?'
 
 const route = useRoute()
 const router = useRouter()
-const draft = ref<ReviewedBillRequest | null>(null)
+const receiptStore = useReceiptStore()
+const draft = ref<Draft | null>(null)
+const hardToRead = ref<string | null>(null)
+const fxRate = ref('')
 const recorded = ref<TransactionResponse | null>(null)
-const uploading = ref(false)
 // Kept until the split is made, so the photo can then go to Google Drive.
 const scannedPhoto = ref<File | null>(null)
 const saving = ref(false)
@@ -45,51 +79,102 @@ watch(transactionId, async (id, _previous, onCleanup) => {
   }
 }, { immediate: true })
 
-async function uploadReceipt(file: File) {
-  uploading.value = true
+// A receipt scanned from the + button arrives here already read.
+watch(() => receiptStore.scanToSplit, (scan) => {
+  if (!scan) return
+  receiptStore.scanToSplit = null
+  startDraft(scan.extraction, scan.photo)
+}, { immediate: true })
+
+const scale = computed(() => CURRENCY_CATALOGUE[draft.value?.currency ?? 'MYR'].displayScale)
+// A field can be half-typed; it counts as nothing until it is a number.
+const amount = (value: string) => new RegExp(`^${DECIMAL}$`).test(value) ? value : '0'
+const lineTotal = (item: DraftItem) => multiplyDecimalStrings(amount(item.quantity), amount(item.unitPrice))
+const subtotal = computed(() => roundDecimalForDisplay(addDecimalStrings((draft.value?.items ?? []).map(lineTotal)), scale.value))
+const addsUpTo = computed(() => draft.value
+  ? roundDecimalForDisplay(addDecimalStrings([subtotal.value, amount(draft.value.tax), amount(draft.value.serviceCharge)]), scale.value)
+  : '0')
+const totalDiffers = computed(() =>
+  Boolean(draft.value) && roundDecimalForDisplay(amount(draft.value!.total), scale.value) !== addsUpTo.value
+)
+const needsFxRate = computed(() => draft.value?.currency !== 'MYR' && Boolean(draft.value?.items.some((item) => item.mine)))
+// Whole units only, like the page where friends pick: "2 of 3 teh tarik".
+const units = (item: DraftItem) => Math.min(Math.floor(Number(amount(item.quantity))), 20)
+
+function startDraft({ extractionId, extractedData: receipt, confidence }: ReceiptExtractionResponse, photo: File) {
+  const currency = isSupportedCurrency(receipt.currency) ? receipt.currency : 'MYR'
+  const money = (value: string) => trimDecimalForEditing(value, currency)
   error.value = null
-  try {
-    const { data } = await uploadReceiptContract({ file })
-    scannedPhoto.value = file
-    const receipt = data.extractedData
-    draft.value = {
-      extractionId: data.extractionId,
-      merchantName: receipt.merchantName ?? '',
-      currency: isSupportedCurrency(receipt.currency) ? receipt.currency : 'MYR',
-      subtotal: receipt.subtotal ?? receipt.total,
-      tax: receipt.tax ?? '0',
-      serviceCharge: receipt.serviceCharge ?? '0',
-      total: receipt.total,
-      items: receipt.lineItems.map(item => ({
-        name: item.name,
-        quantity: item.qty,
-        unitPrice: item.unitPrice,
-      })),
-    }
-  } catch (failure) {
-    error.value = normalizeReceiptUploadError(apiFailureMessage(extractApiFailure(failure), 'Could not read the receipt'))
-  } finally {
-    uploading.value = false
+  scannedPhoto.value = photo
+  hardToRead.value = hardToReadNote({ confidence, extractedData: receipt })
+  draft.value = {
+    extractionId,
+    merchantName: receipt.merchantName ?? '',
+    currency,
+    tax: money(receipt.tax ?? '0'),
+    serviceCharge: money(receipt.serviceCharge ?? '0'),
+    total: money(receipt.total),
+    items: receipt.lineItems.map((item) => ({
+      name: item.name, quantity: formatQuantity(item.qty), unitPrice: money(item.unitPrice), mine: false, units: '',
+    })),
   }
 }
 
+async function uploadReceipt(file: File) {
+  error.value = null
+  try {
+    startDraft(await receiptStore.uploadReceipt(file), file)
+  } catch {
+    error.value = receiptStore.error
+  }
+}
+
+/** Puts the owner on their own bill with the items they ticked, and their part in their expenses. */
+async function claimMine(bill: BillResponse, ticked: DraftItem[]) {
+  const unclaimed = [...bill.items]
+  const itemIds: string[] = []
+  const quantities: Record<string, string> = {}
+  for (const item of ticked) {
+    // Matched by what they say: saved items can come back in another order.
+    const at = unclaimed.findIndex((saved) =>
+      saved.name === item.name && Number(saved.quantity) === Number(item.quantity) && Number(saved.unitPrice) === Number(item.unitPrice))
+    if (at < 0) continue
+    const [saved] = unclaimed.splice(at, 1)
+    itemIds.push(saved.id)
+    if (item.units && Number(item.units) <= units(item)) quantities[saved.id] = item.units
+  }
+  const { data: { participantToken, summary } } = await joinSharedBill(bill.shareToken)
+  await selectItems(bill.shareToken, { participantToken, itemIds, quantities, expectedAllocationVersion: summary.allocationVersion })
+  await recordSharedBillExpense(bill.shareToken, { participantToken, fxRate: needsFxRate.value ? fxRate.value : undefined })
+}
+
 async function submitSplit() {
-  const currentDraft = draft.value
+  const current = draft.value
   const id = recorded.value?.id
-  if (!id && !currentDraft) return
+  if (!id && !current) return
   saving.value = true
   error.value = null
   try {
-    const response = id
+    const { data: bill } = id
       ? await createFromTransaction(id)
-      : await createFromReviewedReceipt(currentDraft!)
-    if (!id) void saveReceiptPhoto(currentDraft!.extractionId, scannedPhoto.value).then(noteMissedPhoto)
-    if (groupId.value) {
-      await addSplitGroupBill(groupId.value, { billId: response.data.id })
-      void router.push({ name: 'split-group', params: { id: groupId.value } })
-      return
-    }
-    void router.push({ name: 'owner-bill-split', params: { id: response.data.id } })
+      : await createFromReviewedReceipt({
+        extractionId: current!.extractionId,
+        merchantName: current!.merchantName,
+        currency: current!.currency,
+        subtotal: subtotal.value,
+        tax: current!.tax,
+        serviceCharge: current!.serviceCharge,
+        total: current!.total,
+        items: current!.items.map(({ name, quantity, unitPrice }) => ({ name, quantity, unitPrice })),
+      })
+    if (!id) void saveReceiptPhoto(current!.extractionId, scannedPhoto.value).then(noteMissedPhoto)
+    if (groupId.value) await addSplitGroupBill(groupId.value, { billId: bill.id })
+    const ticked = id ? [] : current!.items.filter((item) => item.mine)
+    // The split is made by now. If this part fails, its page still offers "Pick my items".
+    if (ticked.length) await claimMine(bill, ticked).catch(() => undefined)
+    void router.push(groupId.value
+      ? { name: 'split-group', params: { id: groupId.value } }
+      : { name: 'owner-bill-split', params: { id: bill.id } })
   } catch (failure) {
     error.value = apiFailureMessage(extractApiFailure(failure), 'Could not create the split')
   } finally {
@@ -101,222 +186,276 @@ async function submitSplit() {
 <template>
   <div>
     <PageHeader
-      eyebrow="Friends"
       :title="groupId ? 'Add a Receipt to the Group' : 'Split a Bill'"
-      :back="groupId ? { name: 'split-group', params: { id: groupId } } : { name: 'split-groups' }"
+      :back="groupId
+        ? { to: { name: 'split-group', params: { id: groupId } }, label: 'Group' }
+        : { to: { name: 'split-groups' }, label: 'Friends' }"
     />
 
-    <div class="split-start-grid">
-      <section class="split-start-main">
-        <ErrorBanner :message="error" />
-        <section v-if="transactionId" class="review-split" aria-labelledby="recorded-title">
-          <h2 id="recorded-title">Split a Recorded Transaction</h2>
-          <template v-if="recorded">
-            <p>{{ recorded.merchantName || recorded.description || 'Recorded expense' }}</p>
-            <p>{{ formatCurrency(recorded.amount, recorded.currency) }}</p>
-            <p>Duit will share this expense using the amount already recorded.</p>
-            <button type="button" class="btn b1" :disabled="saving" @click="submitSplit">
-              Create split
-            </button>
-          </template>
-        </section>
-        <form v-else-if="draft" class="review-split" @submit.prevent="submitSplit">
-          <h2>Review Receipt Items</h2>
-          <p>The guest link becomes available after you create the split.</p>
-          <label>Merchant name <input v-model.trim="draft.merchantName" maxlength="255" /></label>
+    <div class="split-start">
+      <ErrorBanner :message="error" />
+      <section v-if="transactionId" class="split-recorded" aria-labelledby="recorded-title">
+        <h2 id="recorded-title">Split a Recorded Transaction</h2>
+        <template v-if="recorded">
+          <p>{{ recorded.merchantName || recorded.description || 'Recorded expense' }}</p>
+          <p>{{ formatCurrency(recorded.amount, recorded.currency) }}</p>
+          <p>Duit will share this expense using the amount already recorded.</p>
+          <button type="button" class="btn b1" :disabled="saving" @click="submitSplit">
+            Create split
+          </button>
+        </template>
+      </section>
+
+      <form v-else-if="draft" class="split-edit" @submit.prevent="submitSplit">
+        <p v-if="hardToRead" class="split-warning">{{ hardToRead }}</p>
+
+        <section class="split-card split-shop">
+          <label>Shop <input v-model.trim="draft.merchantName" maxlength="255" autocomplete="off" /></label>
           <label>Currency
             <select v-model="draft.currency">
               <option v-for="(_, code) in CURRENCY_CATALOGUE" :key="code">{{ code }}</option>
             </select>
           </label>
-          <fieldset v-for="(item, index) in draft.items" :key="index">
-            <legend>Item {{ index + 1 }}</legend>
-            <label>Name <input v-model.trim="item.name" required maxlength="255" /></label>
-            <label>Quantity <input v-model.trim="item.quantity" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-            <label>Unit price <input v-model.trim="item.unitPrice" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-            <button type="button" class="btn b3 review-remove" :aria-label="`Remove item ${index + 1}`" @click="draft.items.splice(index, 1)">Remove</button>
-          </fieldset>
-          <button v-if="draft.items.length < 200" type="button" class="btn b2" @click="draft.items.push({ name: '', quantity: '1', unitPrice: '' })">
-            Add item
-          </button>
-          <label>Subtotal <input v-model.trim="draft.subtotal" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <label>Tax <input v-model.trim="draft.tax" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <label>Service charge <input v-model.trim="draft.serviceCharge" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <label>Total <input v-model.trim="draft.total" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <button type="submit" class="btn b1" :disabled="saving || draft.items.length === 0">
-            Create split
-          </button>
-          <button type="button" class="btn b3 review-other" :disabled="saving" @click="draft = null">Choose another receipt</button>
-        </form>
-        <BillUploadCard v-else :uploading="uploading" @upload="uploadReceipt" />
-      </section>
-
-      <aside class="split-side">
-        <section class="split-card" aria-labelledby="split-how-title">
-          <h2 id="split-how-title" class="section-title tone-plum">How It Works</h2>
-          <ol class="split-steps">
-            <li><span>1</span>Scan the receipt and check the items.</li>
-            <li><span>2</span>Share the link. Friends pick what they had.</li>
-            <li><span>3</span>They pay you back through their own bank or eWallet.</li>
-          </ol>
-          <p class="split-note">Duit works out the shares. It never handles the money.</p>
         </section>
-      </aside>
+
+        <section class="split-card" aria-labelledby="items-title">
+          <h2 id="items-title">Items</h2>
+          <p class="split-hint">Fix anything that's wrong, and tick what you had.</p>
+          <ul class="split-items">
+            <li v-for="(item, index) in draft.items" :key="index">
+              <div class="split-name">
+                <input v-model.trim="item.name" :aria-label="`Item ${index + 1} name`" placeholder="Item name" required maxlength="255" autocomplete="off" />
+                <button type="button" :aria-label="`Remove item ${index + 1}`" @click="draft.items.splice(index, 1)">×</button>
+              </div>
+              <div class="split-price">
+                <input v-model.trim="item.quantity" class="split-qty" :aria-label="`Item ${index + 1} quantity`" required inputmode="decimal" :pattern="DECIMAL" autocomplete="off" />
+                <span aria-hidden="true">×</span>
+                <input v-model.trim="item.unitPrice" class="split-each" :aria-label="`Item ${index + 1} price each`" placeholder="0.00" required inputmode="decimal" :pattern="DECIMAL" autocomplete="off" />
+                <b>{{ formatCurrency(lineTotal(item), draft.currency) }}</b>
+              </div>
+              <div class="split-mine">
+                <label><input v-model="item.mine" type="checkbox" :aria-label="`I had this: ${item.name || `item ${index + 1}`}`" /> I had this</label>
+                <select v-if="item.mine && units(item) > 1" v-model="item.units" :aria-label="`How many of item ${index + 1} you had`">
+                  <option value="">Shared equally</option>
+                  <option v-for="n in units(item)" :key="n" :value="String(n)">{{ n }} of {{ formatQuantity(item.quantity) }}</option>
+                </select>
+              </div>
+            </li>
+          </ul>
+          <button
+            v-if="draft.items.length < 200"
+            type="button"
+            class="btn b2 split-add"
+            @click="draft.items.push({ name: '', quantity: '1', unitPrice: '', mine: false, units: '' })"
+          >
+            Add an item
+          </button>
+        </section>
+
+        <section class="split-card split-sums">
+          <p><span>Items</span><b>{{ formatCurrency(subtotal, draft.currency) }}</b></p>
+          <label>Service charge <input v-model.trim="draft.serviceCharge" required inputmode="decimal" :pattern="DECIMAL" autocomplete="off" /></label>
+          <label>Tax <input v-model.trim="draft.tax" required inputmode="decimal" :pattern="DECIMAL" autocomplete="off" /></label>
+          <label class="split-total">Total paid <input v-model.trim="draft.total" required inputmode="decimal" :pattern="DECIMAL" autocomplete="off" /></label>
+          <div v-if="totalDiffers" class="split-warning" role="status">
+            This adds up to {{ formatCurrency(addsUpTo, draft.currency) }}. If the total is right, Duit shares out the
+            difference, such as a discount or rounding.
+            <button type="button" @click="draft.total = addsUpTo">Change the total to {{ formatCurrency(addsUpTo, draft.currency) }}</button>
+          </div>
+        </section>
+
+        <label v-if="needsFxRate" class="split-card split-rate">
+          Exchange rate: 1 {{ draft.currency }} in MYR
+          <input v-model.trim="fxRate" required inputmode="decimal" pattern="[0-9]{1,4}([.][0-9]{1,6})?" autocomplete="off" />
+        </label>
+
+        <button type="submit" class="btn b1" :disabled="saving || draft.items.length === 0">
+          {{ saving ? 'Creating…' : 'Create split' }}
+        </button>
+        <button type="button" class="btn b3 split-other" :disabled="saving" @click="draft = null">Choose another receipt</button>
+      </form>
+
+      <BillUploadCard v-else :uploading="receiptStore.uploading" @upload="uploadReceipt" />
+      <p class="split-note">
+        Friends pick what they had from your link and pay you back directly. Duit works out the shares and never
+        handles the money.
+      </p>
     </div>
   </div>
 </template>
 
 <style scoped>
-.review-split {
+.split-start {
+  max-width: 640px;
+}
+.split-recorded,
+.split-edit {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
+}
+.split-recorded,
+.split-card {
   padding: 20px;
   border-radius: var(--radius-card);
   background: var(--panel);
 }
-.review-split > :not(label),
-.review-split > label:first-of-type {
-  grid-column: 1 / -1;
-}
-.review-split h2 {
+.split-start h2 {
+  margin: 0;
   font-size: 18px;
 }
-.review-split p {
+.split-recorded p,
+.split-hint {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
   line-height: 20px;
 }
-.review-split fieldset {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+.split-edit input:not([type='checkbox']),
+.split-edit select {
   min-width: 0;
-  margin: 0;
-  padding: 0 0 var(--space-4);
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-}
-.review-split legend {
   min-height: 44px;
-  padding: 10px 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.review-split fieldset label:first-of-type {
-  grid-column: 1 / -1;
-}
-.review-remove {
-  position: absolute;
-  top: -44px;
-  right: 0;
-}
-.review-other {
-  justify-self: center;
-}
-.review-split label {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.review-split input,
-.review-split select {
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-field);
   background-color: var(--panel);
+  color: var(--ink);
   font-size: 15px;
   font-weight: 400;
 }
-
-.split-start-grid {
+.split-shop {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  gap: 32px;
-  margin-top: 24px;
-}
-
-.split-side {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-}
-
-.split-card {
-  display: grid;
-  gap: 14px;
-  padding: 24px;
-  border-radius: var(--radius-card);
-  background: var(--panel);
-}
-
-.split-card h2 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.split-card p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.split-card-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 11px;
-  border-radius: 12px;
-  background: #e2eeea;
-  color: var(--accent-deep);
-}
-
-.split-steps {
-  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
   gap: 12px;
+}
+.split-shop label,
+.split-rate {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.split-items {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.split-items li {
+  display: grid;
+  gap: 8px;
+  padding: 16px 0 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.split-name,
+.split-price,
+.split-mine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.split-name input {
+  flex: 1;
+}
+.split-name button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 24px;
+  cursor: pointer;
+}
+.split-price span {
+  color: var(--muted);
+}
+.split-qty {
+  width: 60px;
+  text-align: center;
+}
+.split-each {
+  width: 104px;
+  text-align: right;
+}
+.split-price b {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+.split-mine {
+  justify-content: space-between;
+  min-height: 44px;
+}
+.split-mine label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 15px;
+}
+.split-mine input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.split-add {
+  width: 100%;
+  margin-top: 16px;
+}
+.split-sums {
+  display: grid;
+  gap: 8px;
+}
+.split-sums > p,
+.split-sums > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: 0;
+  font-size: 15px;
+}
+.split-sums b {
+  padding-right: 13px;
+  font-weight: 600;
+}
+.split-sums input {
+  width: 128px;
+  text-align: right;
+}
+.split-total,
+.split-edit .split-total input {
+  font-weight: 700;
+}
+.split-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--saffron-tint);
   font-size: 14px;
   line-height: 20px;
 }
-
-.split-steps li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.split-steps span {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 8px;
-  background: #e2eeea;
-  color: var(--accent-deep);
-  font-size: 13px;
+.split-warning button {
+  display: block;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
   font-weight: 600;
+  text-align: left;
+  cursor: pointer;
 }
-
+.split-other {
+  justify-self: center;
+}
 .split-note {
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
-}
-
-@media (max-width: 1079px) {
-  .split-start-grid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
+  margin: 16px 4px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
 }
 </style>

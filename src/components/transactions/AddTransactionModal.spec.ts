@@ -88,13 +88,13 @@ describe('AddTransactionModal', () => {
       },
     })
 
-    expect((wrapper.get('input[name="amount"]').element as HTMLInputElement).value).toBe('12.5000')
+    expect((wrapper.get('input[name="amount"]').element as HTMLInputElement).value).toBe('12.50')
     const decimalInputs = wrapper.findAll('input[inputmode="decimal"]')
     expect((decimalInputs[1].element as HTMLInputElement).value).toBe('3.200000')
     await wrapper.get('form').trigger('submit')
 
     expect(store.updateTransaction).toHaveBeenCalledWith('transaction-1', expect.objectContaining({
-      amount: '12.5000',
+      amount: '12.50',
       fxRate: '3.200000',
       occurredAt: '2026-07-01T00:00:00.000Z',
       expectedVersion: 7,
@@ -208,7 +208,7 @@ describe('AddTransactionModal', () => {
 
     const dialog = wrapper.get('[role="dialog"]')
     expect(dialog.attributes('aria-modal')).toBe('true')
-    expect(dialog.attributes('aria-labelledby')).toBe('transaction-dialog-title')
+    expect(wrapper.get(`#${dialog.attributes('aria-labelledby')}`).text()).toBe('Add an Expense')
     expect(dialog.element.contains(document.activeElement)).toBe(true)
     const focusable = dialog.findAll('button, input, select')
       .filter((item) => item.attributes('disabled') === undefined)

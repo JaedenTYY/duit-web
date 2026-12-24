@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   login: vi.fn(),
   register: vi.fn(),
   replace: vi.fn(),
+  refetch: vi.fn(),
   push: vi.fn(),
   route: { name: 'login', query: {} as Record<string, unknown> },
   cooldownActive: { value: true },
@@ -54,6 +55,18 @@ vi.mock('@/composables/useRetryAfterCooldown', () => ({
   }),
 }))
 
+vi.mock('@/composables/useLegalDocument', async () => {
+  const { ref } = await import('vue')
+  return {
+    legalLanguage: ref('en'),
+    useLegalDocument: (type: string) => ({
+      data: ref({ type, version: type === 'terms' ? '1.0' : '1.1', content: `# ${type}\n\n## 1. First\n\nText`, effectiveAt: '2026-12-24T00:00:00Z' }),
+      isError: ref(false),
+      refetch: mocks.refetch,
+    }),
+  }
+})
+
 describe('LoginView rate-limit cooldown', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -90,15 +103,18 @@ describe('LoginView validation and submission', () => {
     mocks.cooldownActive.value = false
   })
 
-  async function submit(email: string, password: string, fullName?: string) {
+  async function submit(email: string, password: string, fullName?: string, ticks: string[] = ['accept-terms', 'acknowledge-privacy']) {
     const wrapper = mount(LoginView)
-    if (fullName !== undefined) await wrapper.get('input[type="text"]').setValue(fullName)
+    if (fullName !== undefined) {
+      await wrapper.get('input[type="text"]').setValue(fullName)
+      for (const tick of ticks) await wrapper.get(`[data-testid="${tick}"]`).setValue(true)
+    }
     await wrapper.get('input[type="email"]').setValue(email)
     await wrapper.get('input[type="password"]').setValue(password)
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => {
       expect(wrapper.get('[data-testid="auth-submit"]').attributes('disabled')).toBeUndefined()
-      expect(mocks.login.mock.calls.length + mocks.register.mock.calls.length + wrapper.findAll('.auth-error').length).toBeGreaterThan(0)
+      expect(mocks.login.mock.calls.length + mocks.register.mock.calls.length + wrapper.findAll('[role="alert"], .auth-error').filter(message => message.text()).length).toBeGreaterThan(0)
     })
     await flushPromises()
     return wrapper
@@ -160,9 +176,61 @@ describe('LoginView validation and submission', () => {
     mocks.route.name = 'register'
     mocks.register.mockResolvedValue({})
     await submit('aina@example.com', '12345678', 'Ai')
-    expect(mocks.register).toHaveBeenCalledWith({ email: 'aina@example.com', password: '12345678', fullName: 'Ai' })
+    expect(mocks.register).toHaveBeenCalledWith({
+      email: 'aina@example.com', password: '12345678', fullName: 'Ai',
+      acceptedTermsVersion: '1.0', acknowledgedPrivacyVersion: '1.1', legalLanguage: 'en',
+    })
     expect(mocks.replace).toHaveBeenCalledWith('/dashboard')
     expect(mocks.login).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [['acknowledge-privacy'], 'Agree to the Terms and Conditions to continue.'],
+    [['accept-terms'], 'Confirm that you have read the Privacy Notice to continue.'],
+  ])('does not create an account with only %j ticked', async (ticks, message) => {
+    mocks.route.name = 'register'
+    const wrapper = await submit('aina@example.com', '12345678', 'Aina', ticks)
+    expect(wrapper.text()).toContain(message)
+    expect(mocks.register).not.toHaveBeenCalled()
+  })
+
+  it('shows missing ticks together with the other errors, and starts with both boxes empty', async () => {
+    mocks.route.name = 'register'
+    const wrapper = await submit('aina@example.com', 'short', 'Aina', [])
+    expect(wrapper.text()).toContain('Password must be at least 8 characters.')
+    expect(wrapper.text()).toContain('Agree to the Terms and Conditions to continue.')
+    expect(wrapper.findAll<HTMLInputElement>('input[type="checkbox"]').map(box => box.element.checked)).toEqual([false, false])
+  })
+
+  it('keeps what was typed while a document is open', async () => {
+    mocks.route.name = 'register'
+    const wrapper = mount(LoginView, { attachTo: document.body })
+    await wrapper.get('input[type="email"]').setValue('aina@example.com')
+    await wrapper.get('[data-testid="accept-terms"]').setValue(true)
+    await wrapper.get('a[href="/privacy"]').trigger('click')
+    await flushPromises()
+    const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(sheet.textContent).toContain('1. First')
+    sheet.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click()
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(wrapper.get<HTMLInputElement>('input[type="email"]').element.value).toBe('aina@example.com')
+    expect(wrapper.get<HTMLInputElement>('[data-testid="accept-terms"]').element.checked).toBe(true)
+    expect(wrapper.get<HTMLInputElement>('[data-testid="acknowledge-privacy"]').element.checked).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('loads the newer documents and asks again when the version changed meanwhile', async () => {
+    mocks.route.name = 'register'
+    mocks.refetch.mockReset()
+    mocks.register.mockRejectedValue({ response: { status: 409, data: { error: {
+      code: 'ERR_LEGAL_VERSION_409', message: 'The Terms or Privacy Notice changed. Please read the new version.',
+    } } } })
+    const wrapper = await submit('aina@example.com', '12345678', 'Aina')
+    expect(wrapper.text()).toContain('Please read the new version.')
+    expect(mocks.refetch).toHaveBeenCalledTimes(2)
+    expect(wrapper.get<HTMLInputElement>('[data-testid="accept-terms"]').element.checked).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('input[type="email"]').element.value).toBe('aina@example.com')
   })
 
   it('keeps API validation failures visible without navigating', async () => {

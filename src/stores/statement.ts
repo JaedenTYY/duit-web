@@ -10,6 +10,8 @@ import {
 } from '@/api/generated/statement-controller/statement-controller'
 import { logger } from '@/utils/logger'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { consentPurposes } from '@/lib/consentPurposes'
+import { useConsentStore } from '@/stores/consent'
 import {
   captureUserScopeEpoch,
   isCurrentUserScope,
@@ -35,6 +37,10 @@ export const useStatementStore = defineStore('statement', () => {
     refreshError.value = null
     result.value = null
     try {
+      if (!(await useConsentStore().ensure('statement_import'))) {
+        if (isCurrentUserScope(scope)) error.value = consentPurposes.statement_import.declined
+        return null
+      }
       const response = await uploadStatementContract({ file })
       throwIfUserScopeStale(scope)
       upload.value = response.data

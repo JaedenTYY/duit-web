@@ -155,7 +155,7 @@ for (const width of [390, 1280]) {
 
         const editor = page.getByRole('dialog', { name: 'Edit transaction' })
         await expect(editor.getByLabel('Amount')).toHaveValue(
-          transaction.amount
+          '349.015'
         )
         await expect(editor.getByLabel('Category')).toHaveValue(
           transaction.categoryId ?? ''
@@ -164,7 +164,7 @@ for (const width of [390, 1280]) {
           transaction.description ?? ''
         )
         await editor
-          .getByRole('button', { name: 'Close transaction dialog' })
+          .getByRole('button', { name: 'Close', exact: true })
           .click()
       }
     }

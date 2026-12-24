@@ -16,6 +16,7 @@ import type {
   GmailSyncResponse,
 } from '@/api/generated/model'
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('@/api/generated/gmail-controller/gmail-controller', () => ({
   confirm1: vi.fn(),
   connect: vi.fn(),

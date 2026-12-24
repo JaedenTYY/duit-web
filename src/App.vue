@@ -10,12 +10,15 @@ import OnboardingWalkthrough from '@/components/shared/OnboardingWalkthrough.vue
 import { missedDrivePhoto } from '@/lib/driveReceipts'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import { useAvatarStore } from '@/stores/avatar'
+import PermissionPrompt from '@/components/legal/PermissionPrompt.vue'
+import { useConsentStore } from '@/stores/consent'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const avatarStore = useAvatarStore()
 const billStore = useBillStore()
+const consentStore = useConsentStore()
 const showAddSheet = ref(false)
 const showCaptureModal = ref(false)
 const hideNav = computed(() => route.meta.hideNav === true)
@@ -159,7 +162,7 @@ function openPage(to: string) {
         <p>
           <template v-if="missedDrivePhoto === 'reconnect'">
             Google Drive access has ended, so the receipt photo wasn't saved. Turn on receipt photos again in
-            <RouterLink :to="{ name: 'privacy-settings' }" @click="missedDrivePhoto = null">Privacy settings</RouterLink>.
+            <RouterLink :to="{ name: 'privacy-settings' }" @click="missedDrivePhoto = null">Privacy &amp; Data</RouterLink>.
           </template>
           <template v-else-if="missedDrivePhoto === 'unknown'">
             Duit couldn't check whether to save the receipt photo to Google Drive, so it wasn't sent.
@@ -245,5 +248,7 @@ function openPage(to: string) {
       @close="showCaptureModal = false"
       @success="showCaptureModal = false"
     />
+
+    <PermissionPrompt v-if="consentStore.asking" :key="consentStore.asking" :purpose="consentStore.asking" />
   </div>
 </template>

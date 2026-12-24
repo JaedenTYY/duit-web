@@ -1,22 +1,19 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from 'vue-router'
+import BackLink from '@/components/shared/BackLink.vue'
 
 defineProps<{
-  eyebrow?: string
   title: string
   description?: string
-  /** Where the Back button goes; no button when left out. */
-  back?: RouteLocationRaw
+  /** The page above this one; no Back button when left out. */
+  back?: { to: RouteLocationRaw; label: string }
 }>()
 </script>
 
 <template>
-  <header class="page-heading">
+  <BackLink v-if="back" :to="back.to" :label="back.label" />
+  <header class="page-heading" :class="{ 'has-back': back }">
     <div>
-      <RouterLink v-if="back" :to="back" class="round-btn page-back" aria-label="Back">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-      </RouterLink>
-      <p v-if="eyebrow" class="page-eyebrow">{{ eyebrow }}</p>
       <h1>{{ title }}</h1>
       <p v-if="description" class="page-description">{{ description }}</p>
     </div>
@@ -35,23 +32,15 @@ defineProps<{
   min-height: 48px;
   margin-bottom: var(--space-5);
 }
+.page-heading.has-back {
+  min-height: 0;
+}
 .page-heading h1 {
   margin: 0;
   font-size: 34px;
   line-height: 40px;
   font-weight: 700;
   letter-spacing: -0.03em;
-}
-.page-back {
-  margin-bottom: var(--space-3);
-}
-.page-eyebrow {
-  margin: 0 0 var(--space-1);
-  color: var(--saffron-deep);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
 }
 .page-description {
   margin: var(--space-2) 0 0;

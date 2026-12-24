@@ -21,6 +21,7 @@ import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import AppSheet from '@/components/shared/AppSheet.vue'
 import PaymentQrFrame from '@/components/bill/PaymentQrFrame.vue'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 
@@ -167,28 +168,18 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="showQr" class="friends-qr-layer" @click.self="showQr = false">
-      <section class="friends-qr-sheet" role="dialog" aria-modal="true" aria-labelledby="friends-qr-title">
-        <header class="friends-qr-head">
-          <h2 id="friends-qr-title">My Payment QR</h2>
-          <button type="button" class="round-btn" aria-label="Close" @click="showQr = false">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
-        </header>
-        <PaymentQrFrame
-          v-if="paymentQr.profile.value?.qrImageUrl"
-          :image-url="paymentQr.profile.value.qrImageUrl"
-          :name="paymentQr.profile.value.displayName"
-          :provider="paymentQr.profile.value.provider"
-        />
-        <div v-else-if="!paymentQr.loading.value" class="friends-empty">
-          <p>Add the QR from your bank or eWallet app so friends can pay you back.</p>
-          <RouterLink to="/settings" class="pill-btn">Add on Profile</RouterLink>
-        </div>
-      </section>
-    </div>
+    <AppSheet v-if="showQr" title="My Payment QR" @close="showQr = false">
+      <PaymentQrFrame
+        v-if="paymentQr.profile.value?.qrImageUrl"
+        :image-url="paymentQr.profile.value.qrImageUrl"
+        :name="paymentQr.profile.value.displayName"
+        :provider="paymentQr.profile.value.provider"
+      />
+      <div v-else-if="!paymentQr.loading.value" class="friends-empty">
+        <p>Add the QR from your bank or eWallet app so friends can pay you back.</p>
+        <RouterLink to="/settings" class="pill-btn">Add on Profile</RouterLink>
+      </div>
+    </AppSheet>
   </div>
 </template>
 
@@ -322,41 +313,6 @@ onMounted(async () => {
   margin: 8px 0 0 4px;
   color: var(--accent);
   font-size: 13px;
-}
-.friends-qr-layer {
-  position: fixed;
-  z-index: 120;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(28, 27, 25, 0.42);
-}
-.friends-qr-sheet {
-  display: grid;
-  gap: 20px;
-  width: 100%;
-  max-width: 440px;
-  padding: 20px 20px calc(28px + env(safe-area-inset-bottom, 0px));
-  border-radius: 28px 28px 0 0;
-  background: var(--paper);
-}
-.friends-qr-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.friends-qr-head h2 {
-  margin: 0;
-  font-size: 22px;
-}
-@media (min-width: 861px) {
-  .friends-qr-layer {
-    align-items: center;
-  }
-  .friends-qr-sheet {
-    border-radius: 28px;
-  }
 }
 @media (max-width: 899px) {
   .friends-grid {

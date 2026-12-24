@@ -89,9 +89,8 @@ async function confirmExtraction(extraction: EmailExtraction) {
 <template>
   <div class="gmail-page">
     <PageHeader
-      eyebrow="Import"
       title="Gmail Receipts"
-      :back="{ name: 'dashboard' }"
+      :back="{ to: { name: 'inbox' }, label: 'Import' }"
     />
 
     <ErrorBanner
@@ -183,7 +182,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
       >
         <h2
           id="gmail-review-title"
-          class="section-title tone-saffron"
+          class="section-title"
         >
           To Review
           <span

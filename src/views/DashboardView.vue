@@ -302,7 +302,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           class="home-section"
           aria-labelledby="home-review-title"
         >
-          <h2 id="home-review-title" class="section-title tone-saffron">
+          <h2 id="home-review-title" class="section-title">
             To Review
             <span v-if="toReviewCount" class="home-count tag num">{{
               toReviewCount
@@ -730,27 +730,15 @@ a.row:hover .rt b {
 }
 
 .home-week {
+  gap: var(--space-2);
+  padding: 20px 20px 12px;
   border-radius: var(--radius-card);
   background: var(--panel);
 }
 
-.home-week {
-  gap: var(--space-2);
-  padding: 20px 20px 12px;
-  border-top: 4px solid var(--plum);
-  background: linear-gradient(180deg, var(--plum-tint), var(--panel) 55%);
-}
-
-.home-week .home-link {
-  color: var(--plum);
-}
-
 .home-week h2 {
-  color: var(--plum);
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 20px;
+  line-height: 26px;
 }
 
 .home-week-headline {
@@ -787,31 +775,17 @@ a.row:hover .rt b {
 }
 
 .home-week-chart li:last-child .home-week-bar {
-  background: var(--plum);
+  background: var(--accent);
 }
 
 .home-plan {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 22px 20px 14px;
-  overflow: hidden;
   border-radius: var(--radius-card);
-  background: linear-gradient(140deg, var(--accent) 0%, var(--accent-deep) 100%);
+  background: var(--accent);
   color: #fff;
-}
-
-.home-plan::after {
-  content: '';
-  position: absolute;
-  top: -60px;
-  right: -40px;
-  width: 180px;
-  height: 180px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(217 162 58 / 0.45), transparent 70%);
-  pointer-events: none;
 }
 
 .home-plan h2 {

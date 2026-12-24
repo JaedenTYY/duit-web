@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import type { Category } from '@/types'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import AppSheet from '@/components/shared/AppSheet.vue'
 import { categoryIcon } from '@/utils/categoryIcon'
 
 export interface ExpenseFilters {
@@ -83,29 +84,8 @@ function reset() {
 </script>
 
 <template>
-  <!-- In <body>, outside the app's 90% zoom: iOS Safari mispositions fixed sheets inside a zoomed parent. -->
-  <Teleport to="body">
-  <div class="filter-layer" @click.self="emit('close')">
-    <form
-      class="filter-sheet"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="filter-title"
-      @submit.prevent="emit('apply', { ...draft })"
-    >
-      <div class="add-sheet-handle" />
-      <header class="filter-head">
-        <div>
-          <p class="filter-eyebrow">Refine</p>
-          <h2 id="filter-title">Filters</h2>
-        </div>
-        <button type="button" class="round-btn" aria-label="Close filters" @click="emit('close')">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
-        </button>
-      </header>
-
+  <AppSheet title="Filters" @close="emit('close')">
+    <form id="expense-filters" class="filter-form" @submit.prevent="emit('apply', { ...draft })">
       <fieldset>
         <legend class="group-label">Category</legend>
         <div class="filter-chips">
@@ -178,54 +158,20 @@ function reset() {
           </div>
         </div>
       </fieldset>
-
-      <footer class="filter-foot">
-        <button type="button" class="filter-reset" @click="reset">Reset</button>
-        <button type="submit" class="pill-btn filter-apply">Apply filters</button>
-      </footer>
     </form>
-  </div>
-  </Teleport>
+    <template #footer>
+      <div class="filter-foot">
+        <button type="button" class="filter-reset" @click="reset">Reset</button>
+        <button type="submit" form="expense-filters" class="pill-btn filter-apply">Apply filters</button>
+      </div>
+    </template>
+  </AppSheet>
 </template>
 
 <style scoped>
-.filter-layer {
-  position: fixed;
-  z-index: 120;
-  inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(28, 27, 25, 0.42);
-}
-.filter-sheet {
+.filter-form {
   display: grid;
   gap: 22px;
-  width: 100%;
-  max-width: 560px;
-  max-height: 92dvh;
-  overflow: auto;
-  padding: 10px 20px 0;
-  border-radius: 28px 28px 0 0;
-  background: var(--paper);
-}
-.filter-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-}
-.filter-eyebrow {
-  margin: 0 0 2px;
-  color: var(--saffron-deep);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-.filter-head h2 {
-  margin: 0;
-  font-size: 28px;
-  letter-spacing: -0.02em;
 }
 fieldset {
   min-width: 0;
@@ -246,7 +192,7 @@ fieldset {
   padding: 0 16px;
   border: 1px solid transparent;
   border-radius: var(--radius-btn);
-  background: var(--panel);
+  background: var(--sunken);
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
@@ -273,7 +219,7 @@ fieldset {
   gap: 4px;
   padding: 12px 16px;
   border-radius: var(--radius-card);
-  background: var(--panel);
+  background: var(--sunken);
   color: var(--caption);
   font-size: 11px;
   font-weight: 700;
@@ -301,7 +247,7 @@ fieldset {
 .filter-wheel-frame {
   position: relative;
   border-radius: var(--radius-card);
-  background: var(--panel);
+  background: var(--sunken);
 }
 /* The middle band the chosen row settles into; clicks pass through to the wheel. */
 .filter-wheel-band {
@@ -359,24 +305,16 @@ fieldset {
   }
 }
 .filter-foot {
-  position: sticky;
-  /* Above the Source wheel's band, which sits at z-index 1. */
-  z-index: 2;
-  bottom: 0;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;
-  margin: 0 -20px;
-  padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--rule);
-  background: var(--paper);
 }
 .filter-reset {
   height: 52px;
   padding: 0 24px;
   border: 0;
   border-radius: var(--radius-btn);
-  background: var(--panel);
+  background: var(--sunken);
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
@@ -384,13 +322,5 @@ fieldset {
 }
 .filter-apply {
   height: 52px;
-}
-@media (min-width: 861px) {
-  .filter-layer {
-    align-items: center;
-  }
-  .filter-sheet {
-    border-radius: 28px;
-  }
 }
 </style>

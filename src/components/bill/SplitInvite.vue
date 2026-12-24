@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import LegalSheet from '@/components/legal/LegalSheet.vue'
 import { useAuthStore } from '@/stores/auth'
 
 // The first thing anyone sees on a split link, for one bill or a whole group.
@@ -14,6 +15,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const asGuest = ref(false)
 const displayName = ref('')
+const readingNotice = ref(false)
 const fullName = computed(() => auth.user?.fullName ?? '')
 // Login and sign-up send people back to this same link.
 const redirect = computed(() => ({ redirect: route.fullPath }))
@@ -32,7 +34,7 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
     <template v-else-if="!asGuest">
       <h2 id="invite-title">How do you want to join?</h2>
       <p>With a Duit account, your share is added to your own expenses. You can also join as a guest.</p>
-      <RouterLink class="btn b1" :to="{ name: 'login', query: redirect }">Log in</RouterLink>
+      <RouterLink class="btn b1" :to="{ name: 'login', query: redirect }">Sign in</RouterLink>
       <RouterLink class="btn b2" :to="{ name: 'register', query: redirect }">Create account</RouterLink>
       <button type="button" class="invite-text" :disabled="disabled" @click="asGuest = true">Continue as guest</button>
     </template>
@@ -49,12 +51,23 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
         autocomplete="name"
         placeholder="e.g. Aina or Mei Ling"
       />
+      <div class="invite-privacy" data-testid="guest-privacy">
+        <p>
+          Duit keeps your name, the items you pick and your share so the bill can be settled. The person who made
+          the bill sees them and can mark you as paid. In a group, everyone sees your name and what you owe.
+        </p>
+        <p>
+          A bill link normally stops working after 7 days, but the bill stays in that person's account. To correct
+          or remove your name, write to the contact in the
+          <a href="/privacy" @click.exact.prevent="readingNotice = true">Privacy Notice</a>.
+        </p>
+      </div>
       <button type="submit" class="btn b1" :disabled="busy || disabled || !displayName.trim()">
         {{ busy ? 'Joining…' : 'Continue' }}
       </button>
       <button type="button" class="invite-text" @click="asGuest = false">Back</button>
-      <small>Your name is only shown to people sharing this bill. Duit does not store your contact details.</small>
     </form>
+    <LegalSheet v-if="readingNotice" type="privacy" :section="9" @close="readingNotice = false" />
   </section>
 </template>
 
@@ -96,10 +109,16 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
   font-size: 15px;
   box-sizing: border-box;
 }
-.invite small {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
+.invite .invite-privacy p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 19px;
+}
+.invite-privacy a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .invite-text {
   min-height: 44px;

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { completedHabits } from './support/financialHabits'
+import { agreeToLegalDocuments, consents, legalDocument } from './support/privacy'
 
 const user = {
   id: 'user-item6',
@@ -45,6 +46,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
         hasMore: false,
       }))
     }
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
     if (path === '/receipt/upload') {
       return route.fulfill(ok(receiptExtraction()))
     }
@@ -84,7 +86,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('dialog').getByRole('button', { name: /Add an expense/ }).click()
 
-  await expect(page.getByRole('heading', { name: 'Review receipt details' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Check the details' })).toBeVisible()
   await expect(page.getByPlaceholder('e.g. Kopitiam')).toHaveValue('Receipt Cafe')
   const category = page.locator('form select').nth(1)
   if (browserName === 'chromium') {
@@ -94,7 +96,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Escape')
     await expect(category.getByRole('option', { name: 'Transport' })).toBeHidden()
-    await expect(page.getByRole('heading', { name: 'Review receipt details' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Check the details' })).toBeVisible()
   }
   await category.selectOption('food')
   await page.getByRole('button', { name: 'Confirm & Save' }).click()
@@ -104,7 +106,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
   await expect(page.getByText('Receipt Cafe').first()).toBeVisible()
   expect(confirmPayload).toMatchObject({
     extractionId: 'receipt-extraction-1',
-    amount: '23.4500',
+    amount: '23.45',
     currency: 'MYR',
     categoryId: 'food',
     rememberMerchantCategory: false,
@@ -139,6 +141,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
     if (path === '/receipt/upload') return route.fulfill(ok(receiptExtraction()))
     if (path === '/bills/from-reviewed-receipt') {
       reviewPayload = JSON.parse(request.postData() ?? '{}')
@@ -180,22 +183,22 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     buffer: Buffer.from('bill receipt image bytes'),
   })
   await page.getByRole('button', { name: 'Review receipt' }).click()
-  await expect(page.getByRole('heading', { name: 'Review receipt items' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Items', exact: true })).toBeVisible()
   expect(reviewPayload).toBeNull()
-  await page.getByLabel('Name', { exact: true }).first().fill('Corrected dish')
-  await page.getByLabel('Total', { exact: true }).fill('53.40')
+  await page.getByLabel('Item 1 name').fill('Corrected dish')
+  await page.getByLabel('Total paid').fill('53.40')
   await page.getByRole('button', { name: 'Create split' }).click()
   await expect(page).toHaveURL(/\/split-bill\/bill-1/)
   expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
   await expect(page.getByText('Dinner Table')).toBeVisible()
-  await expect(page.getByText('No guests yet')).toBeVisible()
+  await expect(page.getByText('Friends show up here once they open your link.')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-owner-split.png'), fullPage: true })
 
   // The friend opens the link on their own device, signed out.
   refreshActive = false
   await page.goto('/guest/bills/share-token-1')
-  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-split-invite.png'), fullPage: true })
@@ -233,6 +236,40 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
 })
 }
 
+test('a receipt scanned from the + button opens the same editor before a split is made', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  let created = false
+  await page.route('**/api/**', async (route) => {
+    const path = apiPath(route.request().url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/login' || path === '/auth/refresh') return route.fulfill(ok(authResponse()))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
+    if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
+    if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
+    if (path === '/receipt/upload') return route.fulfill(ok(receiptExtraction()))
+    if (path.startsWith('/bills/from-')) created = true
+    return route.fulfill(ok([]))
+  })
+  await page.goto('/transactions')
+  await page.getByRole('button', { name: 'Add spending' }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: /Scan a receipt/ }).click()
+  await page.locator('input[type="file"]').setInputFiles({ name: 'dinner.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('receipt') })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: /Split this bill/ }).click()
+
+  await expect(page).toHaveURL('/split-bill')
+  await expect(page.getByLabel('Item 1 name')).toHaveValue('Lunch set')
+  await expect(page.getByLabel('Item 1 price each')).toHaveValue('23.45')
+  await page.getByRole('button', { name: 'Add an item' }).click()
+  await page.getByLabel('Item 2 name').fill('Teh ais')
+  await page.getByLabel('Item 2 price each').fill('3')
+  await page.getByRole('button', { name: 'Change the total to RM 26.45' }).click()
+  await expect(page.getByLabel('Total paid')).toHaveValue('26.45')
+  expect(created).toBe(false)
+})
+
 test('an invited friend signs up, picks items, adds the share and continues to the walkthrough', async ({ page }) => {
   let refreshActive = false
   let selected = false
@@ -248,6 +285,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
     }
     if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse()) : authError())
     if (path === '/financial-habits') return route.fulfill(ok({ habits: null }))
+    if (path.startsWith('/legal/documents/')) return route.fulfill(ok(legalDocument(request.url())))
     if (path === '/guest/bills/share-token-1') return route.fulfill(ok(guestBill({ selected })))
     if (path === '/bills/shared/share-token-1/join') {
       return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
@@ -265,11 +303,12 @@ test('an invited friend signs up, picks items, adds the share and continues to t
 
   await page.goto('/guest/bills/share-token-1')
   // Through the login form first, to prove switching to sign-up keeps the way back.
-  await page.getByRole('link', { name: 'Log in' }).click()
+  await page.getByRole('link', { name: 'Sign in' }).click()
   await page.locator('.auth-switch-btn').click()
   await page.locator('#auth-name').fill('Mei Ling')
   await page.fill('input[type="email"]', user.email)
   await page.fill('input[type="password"]', 'item6-password')
+  await agreeToLegalDocuments(page)
   await page.click('[data-testid="auth-submit"]')
 
   await expect(page).toHaveURL(/\/guest\/bills\/share-token-1/)
@@ -391,6 +430,7 @@ test('statement import selection imports only supported debit rows', async ({ pa
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
     if (path === '/statements/upload') return route.fulfill(ok(statementUpload('pending')))
     if (path === '/statements/upload-1/confirm') {
       confirmPayload = JSON.parse(request.postData() ?? '{}')
@@ -441,6 +481,51 @@ test('form fields stay light when the device uses dark mode', async ({ page }) =
   await page.goto('/login')
   await expect(page.locator('#auth-email')).toBeVisible()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light')
+})
+
+test('every split page opens at its top with a Back button that stays on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await page.route('**/api/**', async (route) => {
+    const path = apiPath(route.request().url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/refresh') return route.fulfill(ok(authResponse()))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
+    if (path === '/bills') {
+      return route.fulfill(ok(Array.from({ length: 12 }, (_, i) => ({
+        id: 'bill-1', merchantName: `Dinner ${i + 1}`, currency: 'MYR', totalAmount: '25.0000', status: 'active',
+        participantCount: 1, paidCount: 0, createdAt: '2026-08-01T00:00:00Z',
+      }))))
+    }
+    if (path === '/bills/bill-1') return route.fulfill(ok(ownerBill({ joined: true, selected: true })))
+    if (path === '/guest/bills/share-token-1') return route.fulfill(ok(guestBill()))
+    if (path === '/bills/shared/share-token-1/join') {
+      return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
+    }
+    return route.fulfill(ok([]))
+  })
+
+  await page.goto('/friends')
+  await page.getByRole('link', { name: /Dinner 12/ }).click()
+  const toFriends = page.getByRole('link', { name: 'Back to Friends' })
+  await expect(page.getByRole('heading', { name: 'Dinner Table' })).toBeInViewport()
+  await expect(toFriends).toBeInViewport()
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(page.getByRole('heading', { name: 'Dinner Table' })).not.toBeInViewport()
+  await expect(toFriends).toBeInViewport()
+
+  await page.getByRole('button', { name: 'Pick my items' }).click()
+  await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to Bill' }).click()
+  await expect(page).toHaveURL(/\/split-bill\/bill-1$/)
+
+  await toFriends.click()
+  await expect(page).toHaveURL(/\/friends$/)
+  for (const path of ['/split-bill', '/friends/new']) {
+    await page.goto(path)
+    await expect(toFriends).toBeInViewport()
+  }
 })
 
 async function login(page: Page) {

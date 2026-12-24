@@ -38,7 +38,8 @@ const taken = computed(() => Number(props.item.claimedQuantity ?? 0))
         ><small
           >{{ formatQuantity(item.quantity) }} × {{ formatCurrency(item.unitPrice, currency)
           }}<span v-if="taken > 0"> · {{ formatQuantity(String(taken)) }} of {{ formatQuantity(item.quantity) }} taken</span
-          ><span v-else-if="item.claimantCount > 0"> · Shared by {{ item.claimantCount }}</span></small
+          ><span v-else-if="item.claimantCount > 1"> · Shared by {{ item.claimantCount }}</span
+          ><span v-else-if="item.claimantCount && !selected"> · Picked by 1</span></small
         ></span
       ><b>{{ formatCurrency(item.lineTotal, currency) }}</b>
     </button>

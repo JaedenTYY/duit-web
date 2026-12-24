@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { BillParticipant } from '@/types'
+import AppIcon from '@/components/shared/AppIcon.vue'
 import { formatCurrency } from '@/utils/currency'
 
 defineProps<{
@@ -16,149 +17,137 @@ const emit = defineEmits<{
 
 <template>
   <article class="participant-row">
-    <span class="participant-avatar" aria-hidden="true">{{
-      participant.displayName.charAt(0).toUpperCase()
-    }}</span>
-    <div class="participant-body">
-      <h3>{{ participant.displayName }}</h3>
-      <p>
-        {{ participant.selectedItems.length }} item{{
-          participant.selectedItems.length === 1 ? '' : 's'
-        }}
-        ·
-        <span v-if="participant.isOwner">You</span>
-        <span v-else :class="participant.isPaid ? 'is-paid' : 'is-waiting'">{{
-          participant.isPaid ? 'Paid' : 'Waiting for payment'
-        }}</span>
-      </p>
-      <details v-if="participant.selectedItems.length">
-        <summary class="disclosure">View items</summary>
-        <div
-          v-for="item in participant.selectedItems"
-          :key="item.itemId"
-          class="participant-item"
-        >
-          <span>{{ item.itemName }}</span
-          ><span>{{ formatCurrency(item.allocatedAmount, currency) }}</span>
-        </div>
-      </details>
-      <p
-        v-if="
-          participant.lineAdjustmentShare !== '0.0000' ||
-          participant.totalAdjustmentShare !== '0.0000'
-        "
-        class="participant-note"
-      >
-        Receipt adjustment included in share.
-      </p>
+    <div class="participant-line">
+      <h3>{{ participant.isOwner ? 'You' : participant.displayName }}</h3>
+      <strong class="num">{{ formatCurrency(participant.totalOwed, currency) }}</strong>
     </div>
-    <div class="participant-end">
-      <strong>{{ formatCurrency(participant.totalOwed, currency) }}</strong
-      ><button
-        v-if="!participant.isOwner"
+
+    <details v-if="participant.selectedItems.length">
+      <summary class="disclosure">
+        <span class="participant-picked">{{ participant.selectedItems.map((item) => item.itemName).join(', ') }}</span>
+      </summary>
+      <div v-for="item in participant.selectedItems" :key="item.itemId" class="participant-line participant-item">
+        <span>{{ item.itemName }}</span>
+        <span class="num">{{ formatCurrency(item.allocatedAmount, currency) }}</span>
+      </div>
+      <p v-if="participant.lineAdjustmentShare !== '0.0000' || participant.totalAdjustmentShare !== '0.0000'">
+        Includes a share of the receipt's rounding.
+      </p>
+    </details>
+    <p v-else>Nothing picked yet</p>
+
+    <slot />
+
+    <div v-if="!participant.isOwner && (participant.isPaid || Number(participant.totalOwed) > 0)" class="participant-actions">
+      <span v-if="participant.isPaid" class="participant-paid"><AppIcon name="check" :stroke-width="2.5" />Paid</span>
+      <span v-else>Not paid yet</span>
+      <button v-if="!participant.isPaid" type="button" class="participant-text" @click="emit('remind', participant.id)">
+        Remind
+      </button>
+      <button
         type="button"
+        :class="participant.isPaid ? 'participant-text' : 'btn b2'"
         :disabled="saving"
         @click="emit('toggle-paid', participant.id, !participant.isPaid)"
       >
         {{ participant.isPaid ? 'Mark unpaid' : 'Mark paid' }}
-      </button><button
-        v-if="!participant.isOwner && !participant.isPaid && Number(participant.totalOwed) > 0"
-        type="button"
-        @click="emit('remind', participant.id)"
-      >
-        Remind
       </button>
     </div>
   </article>
 </template>
+
 <style scoped>
 .participant-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--sunken);
 }
 .participant-row:last-child {
   border-bottom: 0;
 }
-.participant-avatar {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 10px;
-  background: var(--accent-tint);
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 600;
-}
-.participant-body {
-  flex: 1;
-  min-width: 0;
-}
-.participant-body h3 {
-  margin: 1px 0 3px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.participant-body p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.participant-body .is-paid {
-  color: #2e7048;
-  font-weight: 600;
-}
-.participant-body .is-waiting {
-  color: #8f5b00;
-  font-weight: 600;
-}
-.participant-body details {
-  color: var(--accent);
-  font-size: 13px;
-}
-.participant-body summary {
-  display: flex;
-  align-items: center;
-  width: max-content;
-  min-height: 44px;
-  cursor: pointer;
-}
-.participant-item {
+.participant-line {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 6px;
-  color: var(--muted);
+  gap: 16px;
 }
-.participant-note {
-  margin-top: 8px !important;
+.participant-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.participant-end {
-  text-align: right;
+.participant-line > :last-child {
+  flex: none;
 }
-.participant-end strong {
-  display: block;
-  white-space: nowrap;
-  font-size: 15px;
+.participant-row h3 {
+  margin: 0;
+}
+.participant-row h3,
+.participant-row strong {
+  font-size: 16px;
+  line-height: 22px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
-.participant-end button {
-  display: block;
-  margin-left: auto;
-  min-height: 36px;
+.participant-row p,
+.participant-row details {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+.participant-row summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -10px 0 -12px;
+  cursor: pointer;
+}
+.participant-picked {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.participant-item {
+  padding-top: 6px;
+}
+.participant-item:first-of-type {
+  margin-top: 12px;
+}
+.participant-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.participant-actions > span {
+  margin-right: auto;
+}
+.participant-actions .btn {
+  width: auto;
+  height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+.participant-text {
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
-.participant-end button:disabled {
+.participant-text:disabled {
   opacity: 0.5;
+}
+.participant-paid {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #2e7048;
+  font-weight: 600;
+}
+.participant-paid svg {
+  width: 16px;
+  height: 16px;
 }
 </style>

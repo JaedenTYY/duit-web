@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import type { ReceiptExtractionResponse, Transaction } from '@/types'
 import {
   confirmExtraction as confirmExtractionContract,
@@ -8,6 +8,8 @@ import {
 import type { ConfirmExtractionRequest } from '@/api/generated/model'
 import { normalizeReceiptUploadError, validateReceiptImageFile } from '@/utils/receiptFile'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { consentPurposes } from '@/lib/consentPurposes'
+import { useConsentStore } from '@/stores/consent'
 import {
   captureUserScopeEpoch,
   isCurrentUserScope,
@@ -23,6 +25,8 @@ export const useReceiptStore = defineStore('receipt', () => {
   const confirming = ref(false)
   const extraction = ref<ReceiptExtractionResponse | null>(null)
   const error = ref<string | null>(null)
+  // A scan on its way to the split page, which takes it and shows the items.
+  const scanToSplit = shallowRef<{ extraction: ReceiptExtractionResponse; photo: File } | null>(null)
 
   async function uploadReceipt(file: File): Promise<ReceiptExtractionResponse> {
     const scope = captureUserScopeEpoch()
@@ -34,6 +38,7 @@ export const useReceiptStore = defineStore('receipt', () => {
         throw new Error(validationError)
       }
 
+      if (!(await useConsentStore().ensure('receipt_scan'))) throw new Error(consentPurposes.receipt_scan.declined)
       const response = await uploadReceiptContract({ file })
       throwIfUserScopeStale(scope)
       const data = response.data
@@ -72,6 +77,7 @@ export const useReceiptStore = defineStore('receipt', () => {
     uploading.value = false
     confirming.value = false
     extraction.value = null
+    scanToSplit.value = null
     error.value = null
   }
 
@@ -93,6 +99,7 @@ export const useReceiptStore = defineStore('receipt', () => {
     confirming,
     extraction,
     error,
+    scanToSplit,
     uploadReceipt,
     confirmExtraction,
     reset,
