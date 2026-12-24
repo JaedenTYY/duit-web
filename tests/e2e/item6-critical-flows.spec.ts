@@ -188,14 +188,14 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   await expect(page).toHaveURL(/\/split-bill\/bill-1/)
   expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
   await expect(page.getByText('Dinner Table')).toBeVisible()
-  await expect(page.getByText('No guests yet')).toBeVisible()
+  await expect(page.getByText('Friends show up here once they open your link.')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-owner-split.png'), fullPage: true })
 
   // The friend opens the link on their own device, signed out.
   refreshActive = false
   await page.goto('/guest/bills/share-token-1')
-  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-split-invite.png'), fullPage: true })
@@ -265,7 +265,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
 
   await page.goto('/guest/bills/share-token-1')
   // Through the login form first, to prove switching to sign-up keeps the way back.
-  await page.getByRole('link', { name: 'Log in' }).click()
+  await page.getByRole('link', { name: 'Sign in' }).click()
   await page.locator('.auth-switch-btn').click()
   await page.locator('#auth-name').fill('Mei Ling')
   await page.fill('input[type="email"]', user.email)
@@ -441,6 +441,51 @@ test('form fields stay light when the device uses dark mode', async ({ page }) =
   await page.goto('/login')
   await expect(page.locator('#auth-email')).toBeVisible()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light')
+})
+
+test('every split page opens at its top with a Back button that stays on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 })
+  await page.route('**/api/**', async (route) => {
+    const path = apiPath(route.request().url())
+    if (!path) return route.continue()
+    if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
+    if (path === '/auth/refresh') return route.fulfill(ok(authResponse()))
+    if (path === '/financial-habits') return route.fulfill(ok(completedHabits))
+    if (path === '/bills') {
+      return route.fulfill(ok(Array.from({ length: 12 }, (_, i) => ({
+        id: 'bill-1', merchantName: `Dinner ${i + 1}`, currency: 'MYR', totalAmount: '25.0000', status: 'active',
+        participantCount: 1, paidCount: 0, createdAt: '2026-08-01T00:00:00Z',
+      }))))
+    }
+    if (path === '/bills/bill-1') return route.fulfill(ok(ownerBill({ joined: true, selected: true })))
+    if (path === '/guest/bills/share-token-1') return route.fulfill(ok(guestBill()))
+    if (path === '/bills/shared/share-token-1/join') {
+      return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
+    }
+    return route.fulfill(ok([]))
+  })
+
+  await page.goto('/friends')
+  await page.getByRole('link', { name: /Dinner 12/ }).click()
+  const toFriends = page.getByRole('link', { name: 'Back to Friends' })
+  await expect(page.getByRole('heading', { name: 'Dinner Table' })).toBeInViewport()
+  await expect(toFriends).toBeInViewport()
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(page.getByRole('heading', { name: 'Dinner Table' })).not.toBeInViewport()
+  await expect(toFriends).toBeInViewport()
+
+  await page.getByRole('button', { name: 'Pick my items' }).click()
+  await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to Bill' }).click()
+  await expect(page).toHaveURL(/\/split-bill\/bill-1$/)
+
+  await toFriends.click()
+  await expect(page).toHaveURL(/\/friends$/)
+  for (const path of ['/split-bill', '/friends/new']) {
+    await page.goto(path)
+    await expect(toFriends).toBeInViewport()
+  }
 })
 
 async function login(page: Page) {

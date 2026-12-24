@@ -28,7 +28,7 @@ function handleUploadSuccess() {
   <div class="import-page">
     <PageHeader
       title="Import Spending"
-      :back="{ name: 'dashboard' }"
+      :back="{ to: { name: 'dashboard' }, label: 'Home' }"
     />
     <p v-if="saved" class="import-saved" role="status">
       Saved. <RouterLink to="/transactions">See your expenses</RouterLink>

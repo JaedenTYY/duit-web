@@ -6,7 +6,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useBillStore } from '@/stores/bill'
 import { formatCurrency } from '@/utils/currency'
 import { formatExpiry } from '@/utils/localDateTime'
-import EmptyState from '@/components/bill/EmptyState.vue'
+import BackLink from '@/components/shared/BackLink.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import GuestBillItemCard from '@/components/bill/GuestBillItemCard.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
@@ -94,8 +95,13 @@ const actionLabel = computed(() => {
   if (!auth.isAuthenticated) return 'Confirm my share'
   return guestSummary.value?.inExpenses ? 'Update my share' : 'Add to my expenses'
 })
-// Only the split someone came from; a direct link or a trip through login has nothing to go back to.
-const cameFromSplit = /^\/(split-bill|split-groups|guest\/groups)\//.test(String(window.history.state?.back ?? ''))
+// The split someone came from. A direct link or a trip through login has none.
+const previousPage = String(window.history.state?.back ?? '')
+const cameFromSplit = /^\/(split-bill|split-groups|guest\/groups)\//.test(previousPage)
+const back = computed(() => {
+  if (cameFromSplit) return { to: previousPage, label: previousPage.startsWith('/split-bill') ? 'Bill' : 'Group' }
+  return auth.isAuthenticated ? { to: { name: 'split-groups' }, label: 'Friends' } : null
+})
 
 async function loadGuestBill(token: string) {
   added.value = false
@@ -172,13 +178,10 @@ async function saveSelection() {
 <template>
   <main class="guest-page">
     <div class="guest-wrap">
-      <!-- Guest Top Wordmark Header -->
+      <BackLink v-if="back" :to="back.to" :label="back.label" />
       <header class="guest-head">
-        <div class="guest-nav-bar">
-          <div class="wordmark" aria-label="Duit">
-            du<span class="wordmark-i" aria-hidden="true">ı</span>t
-          </div>
-          <span class="guest-badge">{{ auth.isAuthenticated ? 'Shared split' : 'Guest split' }}</span>
+        <div v-if="!back" class="wordmark guest-wordmark" aria-label="Duit">
+          du<span class="wordmark-i" aria-hidden="true">ı</span>t
         </div>
 
         <div v-if="currentGuestBill" class="guest-bill-intro">
@@ -235,10 +238,7 @@ async function saveSelection() {
         <section v-else class="guest-claim-section">
           <div class="guest-section-title">
             <h2>What did you have?</h2>
-            <p>
-              Tap everything you ordered. Shared dishes and taxes are
-              automatically divided for you.
-            </p>
+            <p>Tap everything you ordered. Duit divides shared dishes and tax.</p>
           </div>
 
           <div class="guest-items-group grp">
@@ -265,7 +265,7 @@ async function saveSelection() {
             />
             <p
               v-if="!/^0(\.0+)?$/.test(unallocatedTotal)"
-              style="margin-top: 8px; color: #57534c; font-size: 13px"
+              class="guest-unclaimed"
             >
               {{ formatCurrency(unallocatedTotal, currentGuestBill.currency) }}
               on this bill is not claimed yet
@@ -274,9 +274,9 @@ async function saveSelection() {
 
           <div v-if="!auth.isAuthenticated && owesSomething" class="guest-keep">
             <h3>Keep this in Duit?</h3>
-            <p>Log in or create an account to add your share to your own expenses.</p>
+            <p>Sign in or create an account to add your share to your own expenses.</p>
             <RouterLink class="btn b2" :to="{ name: 'register', query: { redirect: route.fullPath } }">Create account</RouterLink>
-            <RouterLink class="btn b2" :to="{ name: 'login', query: { redirect: route.fullPath } }">Log in</RouterLink>
+            <RouterLink class="btn b2" :to="{ name: 'login', query: { redirect: route.fullPath } }">Sign in</RouterLink>
           </div>
 
           <div v-if="needsFxRate" class="guest-keep">
@@ -301,6 +301,7 @@ async function saveSelection() {
 
       <EmptyState
         v-else-if="!loading"
+        icon="receipt"
         title="Bill unavailable"
         message="This split link may be invalid or expired. Check the link with the person who shared it."
       />
@@ -320,20 +321,14 @@ async function saveSelection() {
   padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(230px + env(safe-area-inset-bottom, 0px));
 }
 
-.guest-nav-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.guest-wordmark {
   margin-bottom: 24px;
 }
 
-.guest-badge {
-  font-size: 12px;
-  font-weight: 600;
-  color: #57534c;
-  background: #efece5;
-  padding: 4px 10px;
-  border-radius: 999px;
+.guest-unclaimed {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 .guest-bill-intro {

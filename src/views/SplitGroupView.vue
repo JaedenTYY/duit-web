@@ -21,10 +21,12 @@ import BillDiscount from '@/components/bill/BillDiscount.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import QRShareCard from '@/components/bill/QRShareCard.vue'
 import SplitInvite from '@/components/bill/SplitInvite.vue'
+import { useAuthStore } from '@/stores/auth'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const group = ref<SplitGroupResponse | null>(null)
 const error = ref<string | null>(null)
 const busy = ref(false)
@@ -189,10 +191,9 @@ function toggleOpen() {
 <template>
   <main :class="isOwner ? 'group-owner' : 'group-guest'">
     <PageHeader
-      :eyebrow="isOwner ? 'Group' : 'You were invited'"
       :title="group?.name ?? 'Group'"
-      :description="group ? meta : undefined"
-      :back="isOwner ? { name: 'split-groups' } : undefined"
+      :description="group ? (needsJoin ? `You were invited · ${meta}` : meta) : undefined"
+      :back="auth.isAuthenticated ? { to: { name: 'split-groups' }, label: 'Friends' } : undefined"
     >
       <template v-if="isOwner && isOpen && group" #actions>
         <button type="button" class="btn b1 group-add" @click="addReceipt">Add receipt</button>
@@ -208,21 +209,21 @@ function toggleOpen() {
         <section class="group-card" aria-labelledby="settle-title">
           <h2 id="settle-title" class="section-title">Settle Up</h2>
           <ul v-if="group.transfers.length" class="group-list">
-            <li v-for="transfer in group.transfers" :key="`${transfer.fromMemberId}-${transfer.toMemberId}`" class="group-row">
+            <li v-for="transfer in group.transfers" :key="`${transfer.fromMemberId}-${transfer.toMemberId}`" class="group-transfer">
               <span>
                 <b>{{ names.get(transfer.fromMemberId) }}</b> pays <b>{{ names.get(transfer.toMemberId) }}</b>
               </span>
               <b class="num">{{ money(transfer.amount) }}</b>
-              <span class="group-remind">
+              <span v-if="viewer" class="group-remind">
                 <button
-                  v-if="transfer.fromMemberId !== viewer?.id"
+                  v-if="transfer.fromMemberId !== viewer.id"
                   type="button"
                   @click="remind('pay', transfer)"
                 >
                   Remind {{ names.get(transfer.fromMemberId) }} to pay
                 </button>
                 <button
-                  v-if="transfer.toMemberId !== viewer?.id"
+                  v-if="transfer.toMemberId !== viewer.id"
                   type="button"
                   @click="remind('collect', transfer)"
                 >
@@ -239,7 +240,7 @@ function toggleOpen() {
         </section>
 
         <section class="group-card" aria-labelledby="receipts-title">
-          <h2 id="receipts-title" class="section-title tone-plum">Receipts</h2>
+          <h2 id="receipts-title" class="section-title">Receipts</h2>
           <p v-if="!group.bills.length">No receipts yet.</p>
           <ul class="group-list">
             <li v-for="bill in group.bills" :key="bill.billId" class="group-bill">
@@ -289,14 +290,14 @@ function toggleOpen() {
 
       <div class="group-column">
         <section class="group-card" aria-labelledby="people-title">
-          <h2 id="people-title" class="section-title tone-saffron">People</h2>
+          <h2 id="people-title" class="section-title">People</h2>
           <ul class="group-list">
             <li v-for="balance in group.balances" :key="balance.memberId" class="group-row">
               <span>
                 {{ names.get(balance.memberId) }}
                 <small v-if="balance.memberId === viewer?.id">(you)</small>
               </span>
-              <span class="group-sub">paid {{ money(balance.paid) }} · had {{ money(balance.owed) }}</span>
+              <span class="group-sub">paid {{ money(balance.paid) }} · share {{ money(balance.owed) }}</span>
             </li>
           </ul>
         </section>
@@ -304,7 +305,7 @@ function toggleOpen() {
         <template v-if="isOwner">
           <QRShareCard v-if="isOpen" :share-url="shareUrl" />
           <button type="button" class="btn b2" :disabled="busy" @click="toggleOpen">
-            {{ isOpen ? 'Close Group' : 'Reopen Group' }}
+            {{ isOpen ? 'Close group' : 'Reopen group' }}
           </button>
         </template>
       </div>
@@ -319,9 +320,8 @@ function toggleOpen() {
   padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(40px + env(safe-area-inset-bottom, 0px));
 }
 main {
-  display: grid;
-  /* minmax(0, 1fr): the one-line invite link must not widen the page past a phone screen. */
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 16px;
 }
 .group-layout {
@@ -364,14 +364,21 @@ main {
   gap: 12px;
   min-width: 0;
 }
+.group-transfer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 12px;
+  overflow-wrap: anywhere;
+}
 .group-remind {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  width: 100%;
+  justify-content: flex-end;
+  gap: 0 16px;
+  grid-column: 1 / -1;
 }
 .group-remind button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -392,7 +399,7 @@ main {
 }
 .group-pick {
   justify-self: start;
-  height: 40px;
+  height: 44px;
   font-size: 14px;
 }
 .group-list {
@@ -419,6 +426,7 @@ main {
 }
 .group-payer select {
   margin-left: 6px;
+  min-height: 44px;
   padding: 4px 8px;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-field);

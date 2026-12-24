@@ -82,7 +82,7 @@ watch(() => props.shareUrl, renderQr)
         }}</span>
       </div>
       <div class="share-actions">
-        <p class="share-url">{{ shareUrl }}</p>
+        <p v-if="copyState === 'error'" class="share-url">{{ shareUrl }}</p>
         <button type="button" class="btn b1" :disabled="!shareUrl" @click="copyLink">
           {{
             copyState === 'copied'
@@ -141,15 +141,13 @@ watch(() => props.shareUrl, renderQr)
   flex: 1;
 }
 .share-url {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: 12px;
 }
 .share-actions button {
   height: 48px;
-  margin-top: 12px;
 }
 @media (max-width: 420px) {
   .share-inner {

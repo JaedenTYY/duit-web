@@ -33,7 +33,7 @@ async function create() {
 
 <template>
   <div class="new-group">
-    <PageHeader eyebrow="Friends" title="New Group" :back="{ name: 'split-groups' }" />
+    <PageHeader title="New Group" :back="{ to: { name: 'split-groups' }, label: 'Friends' }" />
     <ErrorBanner :message="error" />
 
     <form class="new-group-card" @submit.prevent="create">
@@ -48,7 +48,7 @@ async function create() {
         />
       </label>
       <button type="submit" class="btn b1" :disabled="saving || !name.trim()">
-        {{ saving ? 'Creating…' : 'Create Group' }}
+        {{ saving ? 'Creating…' : 'Create group' }}
       </button>
     </form>
   </div>

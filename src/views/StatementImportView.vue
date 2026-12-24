@@ -147,9 +147,8 @@ const importLabel = computed(() => {
 <template>
   <div class="statement-page">
     <PageHeader
-      eyebrow="Import"
       title="Bank Statements"
-      :back="{ name: 'dashboard' }"
+      :back="{ to: { name: 'inbox' }, label: 'Import' }"
     />
 
     <ErrorBanner class="mb-6" :message="store.error" />

@@ -61,88 +61,26 @@
   letter-spacing: -0.035em;
   line-height: 1.04;
 }
-.auth-shine {
-  background: linear-gradient(100deg, #f2b544 10%, #fff1cf 45%, #7fe0cf 90%) 0 0 / 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: auth-shine 6s ease-in-out infinite alternate;
+.auth-accent {
+  color: #f2b544;
 }
-.auth-typed {
-  min-height: 1.4em;
+.auth-lead {
   margin: 18px 0 0;
   color: rgb(255 255 255 / 88%);
-  font-size: clamp(18px, 1.8vw, 22px);
-  font-weight: 500;
+  font-size: clamp(17px, 1.6vw, 20px);
+  line-height: 1.45;
 }
-.auth-typed-word {
-  color: #7fe0cf;
-}
-.auth-proofs {
-  display: grid;
-  gap: 12px;
-  max-width: 460px;
-  margin: 40px 0 0;
-  padding: 0;
-  list-style: none;
-  animation: none;
-}
-.auth-proof {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 18px 14px 14px;
-  border: 1px solid rgb(255 255 255 / 14%);
-  border-radius: 18px;
-  background: rgb(255 255 255 / 7%);
-  color: rgb(255 255 255 / 90%);
-  font-size: 15px;
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  animation: rise 700ms var(--ease-out) backwards;
-  transition:
-    transform var(--dur-base) var(--ease-out),
-    background-color var(--dur-base) ease;
-}
-.auth-proof:nth-child(1) { animation-delay: 320ms; }
-.auth-proof:nth-child(2) { animation-delay: 420ms; }
-.auth-proof:nth-child(3) { animation-delay: 520ms; }
-.auth-proof:hover {
-  background: rgb(255 255 255 / 12%);
-  transform: translateX(6px);
-}
-.auth-proof span {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  background: rgb(242 181 68 / 18%);
-  color: #f2b544;
-  font-size: 13px;
-  font-weight: 700;
+.auth-back {
+  margin: 0;
 }
 
-/* The form card: a slowly turning colour ring around a solid white card. */
-@property --ring-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
 .auth-form-panel {
-  position: relative;
   padding: 32px 28px 28px;
-  border: 2px solid transparent;
   border-radius: var(--radius-card);
-  background:
-    linear-gradient(#ffffff, #ffffff) padding-box,
-    conic-gradient(from var(--ring-angle), #2fb3a3, #f2b544, #8a6bb5, #2fb3a3) border-box;
-  box-shadow: 0 40px 80px -30px rgb(0 0 0 / 55%);
+  background: #ffffff;
+  box-shadow: 0 24px 60px -30px rgb(0 0 0 / 55%);
   color: var(--ink);
-  animation:
-    rise 800ms 150ms var(--ease-out) backwards,
-    ring-turn 8s linear infinite;
+  animation: rise 800ms 150ms var(--ease-out) backwards;
 }
 .auth-form-heading {
   margin-bottom: 24px;
@@ -199,35 +137,16 @@
   font-size: 13px;
 }
 .auth-submit {
-  position: relative;
   min-height: 54px;
   margin-top: 8px;
-  overflow: hidden;
   border: 0;
   border-radius: var(--radius-btn);
-  background: linear-gradient(135deg, #0e5a52, #13776c);
-  box-shadow: 0 14px 30px -14px rgb(14 90 82 / 80%);
+  background: var(--accent);
   color: #ffffff;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  transition:
-    transform var(--dur-fast) ease,
-    box-shadow var(--dur-base) ease;
-}
-.auth-submit::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 30%) 50%, transparent 70%);
-  transform: translateX(-120%);
-}
-.auth-submit:hover:not(:disabled) {
-  box-shadow: 0 18px 36px -12px rgb(14 90 82 / 90%);
-}
-.auth-submit:hover:not(:disabled)::after {
-  transform: translateX(120%);
-  transition: transform 700ms ease;
+  transition: transform var(--dur-fast) ease;
 }
 .auth-submit:active:not(:disabled) {
   transform: scale(0.98);
@@ -269,17 +188,6 @@
   font-size: 13px;
 }
 
-@keyframes ring-turn {
-  to {
-    --ring-angle: 360deg;
-  }
-}
-@keyframes auth-shine {
-  to {
-    background-position: 100% 0;
-  }
-}
-
 @media (max-width: 800px) {
   .auth-nav {
     min-height: 68px;
@@ -297,22 +205,11 @@
     margin-top: 16px;
     font-size: 34px;
   }
-  .auth-typed {
+  .auth-lead {
     margin-top: 12px;
-    font-size: 17px;
-  }
-  .auth-proofs {
-    display: none;
   }
   .auth-form-panel {
     padding: 26px 20px 22px;
     border-radius: var(--radius-card);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-form-panel,
-  .auth-shine {
-    animation: none;
   }
 }

@@ -101,67 +101,58 @@ async function submitSplit() {
 <template>
   <div>
     <PageHeader
-      eyebrow="Friends"
       :title="groupId ? 'Add a Receipt to the Group' : 'Split a Bill'"
-      :back="groupId ? { name: 'split-group', params: { id: groupId } } : { name: 'split-groups' }"
+      :back="groupId
+        ? { to: { name: 'split-group', params: { id: groupId } }, label: 'Group' }
+        : { to: { name: 'split-groups' }, label: 'Friends' }"
     />
 
-    <div class="split-start-grid">
-      <section class="split-start-main">
-        <ErrorBanner :message="error" />
-        <section v-if="transactionId" class="review-split" aria-labelledby="recorded-title">
-          <h2 id="recorded-title">Split a Recorded Transaction</h2>
-          <template v-if="recorded">
-            <p>{{ recorded.merchantName || recorded.description || 'Recorded expense' }}</p>
-            <p>{{ formatCurrency(recorded.amount, recorded.currency) }}</p>
-            <p>Duit will share this expense using the amount already recorded.</p>
-            <button type="button" class="btn b1" :disabled="saving" @click="submitSplit">
-              Create split
-            </button>
-          </template>
-        </section>
-        <form v-else-if="draft" class="review-split" @submit.prevent="submitSplit">
-          <h2>Review Receipt Items</h2>
-          <p>The guest link becomes available after you create the split.</p>
-          <label>Merchant name <input v-model.trim="draft.merchantName" maxlength="255" /></label>
-          <label>Currency
-            <select v-model="draft.currency">
-              <option v-for="(_, code) in CURRENCY_CATALOGUE" :key="code">{{ code }}</option>
-            </select>
-          </label>
-          <fieldset v-for="(item, index) in draft.items" :key="index">
-            <legend>Item {{ index + 1 }}</legend>
-            <label>Name <input v-model.trim="item.name" required maxlength="255" /></label>
-            <label>Quantity <input v-model.trim="item.quantity" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-            <label>Unit price <input v-model.trim="item.unitPrice" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-            <button type="button" class="btn b3 review-remove" :aria-label="`Remove item ${index + 1}`" @click="draft.items.splice(index, 1)">Remove</button>
-          </fieldset>
-          <button v-if="draft.items.length < 200" type="button" class="btn b2" @click="draft.items.push({ name: '', quantity: '1', unitPrice: '' })">
-            Add item
-          </button>
-          <label>Subtotal <input v-model.trim="draft.subtotal" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <label>Tax <input v-model.trim="draft.tax" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <label>Service charge <input v-model.trim="draft.serviceCharge" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <label>Total <input v-model.trim="draft.total" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
-          <button type="submit" class="btn b1" :disabled="saving || draft.items.length === 0">
+    <div class="split-start">
+      <ErrorBanner :message="error" />
+      <section v-if="transactionId" class="review-split" aria-labelledby="recorded-title">
+        <h2 id="recorded-title">Split a Recorded Transaction</h2>
+        <template v-if="recorded">
+          <p>{{ recorded.merchantName || recorded.description || 'Recorded expense' }}</p>
+          <p>{{ formatCurrency(recorded.amount, recorded.currency) }}</p>
+          <p>Duit will share this expense using the amount already recorded.</p>
+          <button type="button" class="btn b1" :disabled="saving" @click="submitSplit">
             Create split
           </button>
-          <button type="button" class="btn b3 review-other" :disabled="saving" @click="draft = null">Choose another receipt</button>
-        </form>
-        <BillUploadCard v-else :uploading="uploading" @upload="uploadReceipt" />
+        </template>
       </section>
-
-      <aside class="split-side">
-        <section class="split-card" aria-labelledby="split-how-title">
-          <h2 id="split-how-title" class="section-title tone-plum">How It Works</h2>
-          <ol class="split-steps">
-            <li><span>1</span>Scan the receipt and check the items.</li>
-            <li><span>2</span>Share the link. Friends pick what they had.</li>
-            <li><span>3</span>They pay you back through their own bank or eWallet.</li>
-          </ol>
-          <p class="split-note">Duit works out the shares. It never handles the money.</p>
-        </section>
-      </aside>
+      <form v-else-if="draft" class="review-split" @submit.prevent="submitSplit">
+        <h2>Review Receipt Items</h2>
+        <p>The guest link becomes available after you create the split.</p>
+        <label>Merchant name <input v-model.trim="draft.merchantName" maxlength="255" /></label>
+        <label>Currency
+          <select v-model="draft.currency">
+            <option v-for="(_, code) in CURRENCY_CATALOGUE" :key="code">{{ code }}</option>
+          </select>
+        </label>
+        <fieldset v-for="(item, index) in draft.items" :key="index">
+          <legend>Item {{ index + 1 }}</legend>
+          <label>Name <input v-model.trim="item.name" required maxlength="255" /></label>
+          <label>Quantity <input v-model.trim="item.quantity" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
+          <label>Unit price <input v-model.trim="item.unitPrice" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
+          <button type="button" class="btn b3 review-remove" :aria-label="`Remove item ${index + 1}`" @click="draft.items.splice(index, 1)">Remove</button>
+        </fieldset>
+        <button v-if="draft.items.length < 200" type="button" class="btn b2" @click="draft.items.push({ name: '', quantity: '1', unitPrice: '' })">
+          Add item
+        </button>
+        <label>Subtotal <input v-model.trim="draft.subtotal" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
+        <label>Tax <input v-model.trim="draft.tax" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
+        <label>Service charge <input v-model.trim="draft.serviceCharge" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
+        <label>Total <input v-model.trim="draft.total" required inputmode="decimal" pattern="[0-9]{1,8}([.][0-9]{1,4})?" /></label>
+        <button type="submit" class="btn b1" :disabled="saving || draft.items.length === 0">
+          Create split
+        </button>
+        <button type="button" class="btn b3 review-other" :disabled="saving" @click="draft = null">Choose another receipt</button>
+      </form>
+      <BillUploadCard v-else :uploading="uploading" @upload="uploadReceipt" />
+      <p class="split-note">
+        Friends pick what they had from your link and pay you back directly. Duit works out the shares and never
+        handles the money.
+      </p>
     </div>
   </div>
 </template>
@@ -235,88 +226,13 @@ async function submitSplit() {
   font-weight: 400;
 }
 
-.split-start-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  gap: 32px;
-  margin-top: 24px;
+.split-start {
+  max-width: 640px;
 }
-
-.split-side {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-}
-
-.split-card {
-  display: grid;
-  gap: 14px;
-  padding: 24px;
-  border-radius: var(--radius-card);
-  background: var(--panel);
-}
-
-.split-card h2 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.split-card p {
-  margin: 4px 0 0;
+.split-note {
+  margin: 16px 4px 0;
   color: var(--muted);
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.split-card-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 11px;
-  border-radius: 12px;
-  background: #e2eeea;
-  color: var(--accent-deep);
-}
-
-.split-steps {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   font-size: 14px;
   line-height: 20px;
-}
-
-.split-steps li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.split-steps span {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 8px;
-  background: #e2eeea;
-  color: var(--accent-deep);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.split-note {
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
-}
-
-@media (max-width: 1079px) {
-  .split-start-grid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
 }
 </style>

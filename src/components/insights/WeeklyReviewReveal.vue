@@ -29,7 +29,7 @@ function wordDelay(i: number) {
 
 <template>
   <section class="reveal" aria-live="polite">
-    <span class="reveal-glow" aria-hidden="true" />
+    <span v-if="thinking" class="reveal-progress" aria-hidden="true" />
 
     <p v-if="thinking" class="reveal-body" role="status">Generating your weekly review…</p>
 
@@ -90,17 +90,14 @@ function wordDelay(i: number) {
   overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--panel);
-  box-shadow:
-    0 1px 2px rgb(28 27 25 / 4%),
-    0 18px 40px -22px rgb(79 55 112 / 35%);
   animation: pop var(--dur-slow) var(--ease-spring) backwards;
 }
 
-.reveal-glow {
+.reveal-progress {
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
-  background: linear-gradient(90deg, var(--plum), var(--saffron), var(--accent), var(--plum));
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
   background-size: 200% 100%;
   animation: sweep 2.4s linear infinite;
 }
@@ -132,7 +129,7 @@ function wordDelay(i: number) {
 
 .reveal-label {
   margin: 0 0 6px;
-  color: var(--plum);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -165,8 +162,8 @@ function wordDelay(i: number) {
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
-  background: var(--plum-tint);
-  color: var(--plum-deep);
+  background: var(--sunken);
+  color: var(--ink);
   font-size: 14px;
   line-height: 21px;
 }

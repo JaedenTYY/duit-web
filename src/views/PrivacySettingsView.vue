@@ -192,9 +192,8 @@ async function handleAccountDeletion(): Promise<void> {
 <template>
   <div class="privacy-page">
     <PageHeader
-      eyebrow="Profile"
       title="Your Data and Account"
-      :back="{ name: 'settings' }"
+      :back="{ to: { name: 'settings' }, label: 'Profile' }"
     />
 
     <section class="card">

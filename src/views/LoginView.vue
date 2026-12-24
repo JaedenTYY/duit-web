@@ -10,7 +10,7 @@ import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
 import { extractApiFailure, type ApiFailureDetails } from '@/lib/apiError'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
 import { resolveSafeInternalRedirect } from '@/router/safeRedirect'
-import { useTypewriter } from '@/composables/useTypewriter'
+import BackLink from '@/components/shared/BackLink.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -29,7 +29,11 @@ const registerMutation = useRegisterMutation()
 const cooldown = useRetryAfterCooldown()
 
 const isLogin = computed(() => mode.value === 'login')
-const typed = useTypewriter(['receipts', 'bank statements', 'Gmail eReceipts', 'bill splits', 'weekly reviews'])
+// People who came from an invite can go back to it.
+const invite = computed(() => {
+  const path = resolveSafeInternalRedirect(route.query.redirect, router)
+  return path?.startsWith('/guest/') ? path : null
+})
 const isSubmitting = computed(
   () => loginMutation.isPending.value || registerMutation.isPending.value
 )
@@ -131,7 +135,8 @@ watch(
 <template>
   <div class="auth-page aurora">
     <nav class="auth-nav">
-      <RouterLink to="/" class="wordmark" aria-label="Duit home">
+      <BackLink v-if="invite" :to="invite" label="Invite" class="auth-back" />
+      <RouterLink v-else to="/" class="wordmark" aria-label="Duit home">
         du<span class="wordmark-i" aria-hidden="true">ı</span>t
       </RouterLink>
       <button type="button" class="auth-switch-btn" @click="toggleMode">
@@ -141,34 +146,13 @@ watch(
 
     <main class="auth-layout">
       <section class="auth-intro">
-        <h1>Make sense of<br />what you <span class="auth-shine">spend</span>.</h1>
-        <p class="auth-typed">
-          <span aria-hidden="true">One home for your <span class="auth-typed-word caret">{{ typed }}</span></span>
-          <span class="sr-only">One home for your receipts, statements, Gmail eReceipts, bill splits and weekly reviews.</span>
-        </p>
-        <ul class="auth-proofs">
-          <li class="auth-proof">
-            <span>01</span>Record what matters with receipts & statements
-          </li>
-          <li class="auth-proof">
-            <span>02</span>Spot what changed with online anomaly alerts
-          </li>
-          <li class="auth-proof">
-            <span>03</span>Split bills fairly with zero guest friction
-          </li>
-        </ul>
+        <h1>Make sense of<br />what you <span class="auth-accent">spend</span>.</h1>
+        <p class="auth-lead">Receipts, bank statements and shared bills in one place.</p>
       </section>
 
       <section class="auth-form-panel">
         <div :key="mode" class="auth-form-heading">
           <h2>{{ isLogin ? 'Welcome Back' : 'Start with Duit' }}</h2>
-          <p>
-            {{
-              isLogin
-                ? 'Sign in to review your spending and activity.'
-                : 'Create an account to keep your spending in view.'
-            }}
-          </p>
         </div>
 
         <ApiErrorAlert

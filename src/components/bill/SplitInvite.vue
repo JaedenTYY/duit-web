@@ -32,7 +32,7 @@ const redirect = computed(() => ({ redirect: route.fullPath }))
     <template v-else-if="!asGuest">
       <h2 id="invite-title">How do you want to join?</h2>
       <p>With a Duit account, your share is added to your own expenses. You can also join as a guest.</p>
-      <RouterLink class="btn b1" :to="{ name: 'login', query: redirect }">Log in</RouterLink>
+      <RouterLink class="btn b1" :to="{ name: 'login', query: redirect }">Sign in</RouterLink>
       <RouterLink class="btn b2" :to="{ name: 'register', query: redirect }">Create account</RouterLink>
       <button type="button" class="invite-text" :disabled="disabled" @click="asGuest = true">Continue as guest</button>
     </template>

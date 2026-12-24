@@ -88,7 +88,8 @@ describe('GuestBillSplitView', () => {
     await press('Add to my expenses')
     expect(billApi.recordSharedBillExpense).toHaveBeenCalledWith('share-1', { participantToken: 'p-mei', fxRate: undefined })
     expect(wrapper.text()).toContain('Added to your expenses')
-    expect(wrapper.getComponent(RouterLinkStub).props('to')).toEqual({ name: 'dashboard' })
+    const links = wrapper.findAllComponents(RouterLinkStub).map(link => [link.text(), link.props('to')])
+    expect(links).toEqual([['Friends', { name: 'split-groups' }], ['Continue to Duit', { name: 'dashboard' }]])
   })
 
   it('needs an exchange rate before adding a share in another currency', async () => {

@@ -12,6 +12,8 @@ import {
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  // A new page starts at its top, where the title and Back button are. Going back returns to the same place.
+  scrollBehavior: (to, from, saved) => saved ?? (to.hash || to.path === from.path ? false : { top: 0 }),
   routes: [
     {
       path: '/',

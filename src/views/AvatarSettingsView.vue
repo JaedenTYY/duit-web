@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import {
   AVATAR_BACKGROUNDS,
@@ -118,26 +119,7 @@ function save() {
 
 <template>
   <div class="avatar-page">
-    <header class="avatar-head">
-      <RouterLink
-        to="/settings"
-        class="avatar-back"
-        aria-label="Back to Profile"
-      >
-        <svg
-          width="22"
-          height="22"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        ><path d="M15 6l-6 6 6 6" /></svg>
-      </RouterLink>
-      <h1>Your Avatar</h1>
-    </header>
+    <PageHeader title="Your Avatar" :back="{ to: { name: 'settings' }, label: 'Profile' }" />
 
     <section class="avatar-preview">
       <PixelAvatar
@@ -325,29 +307,6 @@ function save() {
   flex-direction: column;
   gap: 20px;
   max-width: 560px;
-}
-
-.avatar-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: -12px;
-}
-
-.avatar-head h1 {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.avatar-back {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-btn);
-  color: var(--ink);
 }
 
 .avatar-preview {

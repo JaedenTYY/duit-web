@@ -89,7 +89,7 @@ watch(() => route.hash, focusAlerts)
       <div>
         <section class="insight-section">
           <div class="insight-heading">
-            <h2 class="section-title tone-plum">Your Week in Review</h2>
+            <h2 class="section-title">Your Week in Review</h2>
             <button
               v-if="insightStore.generating || insightStore.insights.length"
               type="button"
@@ -136,15 +136,13 @@ watch(() => route.hash, focusAlerts)
                     }}
                   </small>
                 </span>
-                <span aria-hidden="true" style="color: #0e5a52; font-size: 20px"
-                  >›</span
-                >
+                <span class="insight-chevron" aria-hidden="true">›</span>
               </summary>
               <div class="insight-body">
                 <p>{{ insight.content.summary }}</p>
                 <p
                   v-if="insight.content.positiveNote"
-                  style="color: #2e7048; font-weight: 500"
+                  class="insight-good"
                 >
                   <span class="insight-check"><AppIcon name="check" :stroke-width="2.25" /></span>
                   {{ insight.content.positiveNote }}
@@ -180,7 +178,7 @@ watch(() => route.hash, focusAlerts)
           tabindex="-1"
           class="insight-section scroll-mt-6"
         >
-          <h2 class="section-title tone-saffron">Unusual for You</h2>
+          <h2 class="section-title">Unusual for You</h2>
           <p class="section-lede">
             Purchases that don't fit your usual spending.
           </p>
@@ -199,37 +197,27 @@ watch(() => route.hash, focusAlerts)
           />
 
           <template v-else>
-            <div v-if="store.monthlySummary" class="insight-total-card">
-              <span style="font-size: 13px; color: #57534c"
-                >Total recorded</span
-              >
-              <strong
-                class="num"
-                style="
-                  font-size: 36px;
-                  line-height: 40px;
-                  font-weight: 600;
-                  color: #1c1b19;
-                "
-              >
-                {{
-                  formatCurrency(
-                    store.monthlySummary.totalSpend,
-                    store.monthlySummary.currency
-                  )
-                }}
-              </strong>
-              <small style="color: #6e6a62; font-size: 12px">
-                {{ store.monthlySummary.transactionCount }}
-                {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
-                recorded
-              </small>
+            <div class="insight-total-card">
+              <template v-if="store.monthlySummary">
+                <strong class="num">
+                  {{
+                    formatCurrency(
+                      store.monthlySummary.totalSpend,
+                      store.monthlySummary.currency
+                    )
+                  }}
+                </strong>
+                <small>
+                  {{ store.monthlySummary.transactionCount }}
+                  {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
+                  recorded
+                </small>
+              </template>
+              <SpendingBreakdown
+                :categories="categories"
+                :currency="store.monthlySummary?.currency"
+              />
             </div>
-
-            <SpendingBreakdown
-              :categories="categories"
-              :currency="store.monthlySummary?.currency"
-            />
           </template>
         </section>
       </div>
@@ -296,7 +284,6 @@ watch(() => route.hash, focusAlerts)
   background: #ffffff;
   border-radius: var(--radius-card);
   padding: 0 16px;
-  border: 1px solid #e4e0d7;
 }
 
 .insight-entry {
@@ -362,11 +349,31 @@ watch(() => route.hash, focusAlerts)
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 20px;
   padding: 20px;
   border-radius: var(--radius-card);
   background: #ffffff;
-  border: 1px solid #e4e0d7;
+}
+
+.insight-total-card strong {
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 600;
+}
+
+.insight-total-card small {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.insight-chevron {
+  color: var(--accent);
+  font-size: 20px;
+}
+
+.insight-good {
+  color: #2e7048;
+  font-weight: 500;
 }
 
 @media (max-width: 1079px) {

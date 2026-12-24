@@ -87,11 +87,11 @@ const markTransfer = (item: ReviewItemResponse) =>
 
 <template>
   <div class="review-page">
-    <PageHeader eyebrow="Home" title="To Review" :back="{ name: 'dashboard' }" />
+    <PageHeader title="To Review" :back="{ to: { name: 'dashboard' }, label: 'Home' }" />
     <ErrorBanner :message="error" />
 
     <section v-if="items.length" class="review-card" aria-labelledby="review-check-title">
-      <h2 id="review-check-title" class="section-title tone-saffron">Worth a Look</h2>
+      <h2 id="review-check-title" class="section-title">Worth a Look</h2>
       <article v-for="item in items" :key="item.key" class="review-item">
         <template v-if="item.type === 'same_purchase'">
           <h3>Recorded twice?</h3>

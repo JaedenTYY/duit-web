@@ -74,8 +74,7 @@ body::before {
   inset: 0;
   background:
     radial-gradient(min(56rem, 130vw) 40rem at 105% -8%, rgb(217 162 58 / 16%), rgb(217 162 58 / 6%) 40%, transparent 70%),
-    radial-gradient(min(52rem, 110vw) 40rem at -12% 38%, rgb(14 90 82 / 13%), rgb(14 90 82 / 5%) 40%, transparent 70%),
-    radial-gradient(min(56rem, 130vw) 40rem at 98% 108%, rgb(106 76 147 / 13%), rgb(106 76 147 / 5%) 40%, transparent 70%);
+    radial-gradient(min(52rem, 110vw) 40rem at -12% 38%, rgb(14 90 82 / 13%), rgb(14 90 82 / 5%) 40%, transparent 70%);
 }
 
 /* Liquid glass, for surfaces that float above content: navigation, sheets and sticky bars.
@@ -295,7 +294,7 @@ h1 {
   line-height: 1.25;
 }
 
-/* Section headings: one style app-wide; the bar colour says what kind of section it is. */
+/* Section headings: one style app-wide. */
 .section-title {
   display: flex;
   align-items: center;
@@ -306,23 +305,6 @@ h1 {
   line-height: 26px;
   font-weight: 700;
   letter-spacing: -0.015em;
-}
-
-.section-title::before {
-  content: '';
-  flex: none;
-  width: 4px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--section-tone, var(--accent));
-}
-
-.section-title.tone-saffron {
-  --section-tone: var(--saffron);
-}
-
-.section-title.tone-plum {
-  --section-tone: var(--plum);
 }
 
 .section-lede {
@@ -1266,9 +1248,7 @@ details[open] > .disclosure::after {
 /* Small caps label above a group of cards. */
 .group-label {
   margin: 0 0 10px 4px;
-  color: var(--caption);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
 }

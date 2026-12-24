@@ -310,7 +310,7 @@ onUnmounted(() => observer?.disconnect())
           aria-hidden="true"
         >ı</span>t
       </div>
-      <small>Agentic AI-driven spending intelligence for Southeast Asia.</small>
+      <small>A spending tracker made for Southeast Asia.</small>
     </footer>
   </div>
 </template>
@@ -394,11 +394,7 @@ onUnmounted(() => observer?.disconnect())
   line-height: 1.02;
 }
 .hero-shine {
-  background: linear-gradient(100deg, #f2b544 10%, #fff1cf 40%, #7fe0cf 60%, #f2b544 90%) 0 0 / 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shine 7s ease-in-out infinite alternate;
+  color: #f2b544;
 }
 .hero-typed {
   min-height: 2.6em;
@@ -744,11 +740,6 @@ onUnmounted(() => observer?.disconnect())
   transition: stroke-dashoffset 1.6s 300ms var(--ease-out);
 }
 
-@keyframes shine {
-  to {
-    background-position: 100% 0;
-  }
-}
 @keyframes ticker {
   to {
     transform: translateX(-50%);

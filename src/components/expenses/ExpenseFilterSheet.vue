@@ -96,7 +96,6 @@ function reset() {
       <div class="add-sheet-handle" />
       <header class="filter-head">
         <div>
-          <p class="filter-eyebrow">Refine</p>
           <h2 id="filter-title">Filters</h2>
         </div>
         <button type="button" class="round-btn" aria-label="Close filters" @click="emit('close')">
@@ -213,14 +212,6 @@ function reset() {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-}
-.filter-eyebrow {
-  margin: 0 0 2px;
-  color: var(--saffron-deep);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 .filter-head h2 {
   margin: 0;

@@ -10,7 +10,6 @@ import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
-import EmptyState from '@/components/bill/EmptyState.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
 import ParticipantStatusCard from '@/components/bill/ParticipantStatusCard.vue'
@@ -61,6 +60,7 @@ const terminalMessage = computed(() => {
     return 'This guest link has expired. You can still record external payments.'
   return null
 })
+const canPick = computed(() => !isClosed.value && !isExpired.value)
 const hasReconciliation = computed(() => {
   if (!currentBill.value) return false
   return (
@@ -108,6 +108,7 @@ async function remind(participantId: string) {
 
 const others = computed(() => currentBill.value?.participants.filter((p) => !p.isOwner) ?? [])
 const mine = computed(() => currentBill.value?.participants.find((p) => p.isOwner))
+const owing = computed(() => others.value.filter((p) => p.isPaid || Number(p.totalOwed) > 0))
 
 /** Owners pick on the same page as everyone else, as their own person on the bill. */
 async function pickMyItems() {
@@ -150,16 +151,15 @@ async function applyPaymentProfile() {
 <template>
   <div>
     <PageHeader
-      eyebrow="Bill Split"
       :title="currentBill?.merchantName || 'Receipt Split'"
       :description="currentBill ? formatExpiry(currentBill.expiresAt, new Date(now)) : undefined"
-      :back="{ name: 'split-groups' }"
+      :back="{ to: { name: 'split-groups' }, label: 'Friends' }"
     />
     <ErrorBanner :message="error" /><ErrorBanner
       :message="terminalMessage"
     /><LoadingSkeleton v-if="loading && !currentBill && !ownerTerminalState" />
     <template v-else-if="currentBill">
-      <div class="owner-grid">
+      <div class="owner-grid" :class="{ 'has-guests': others.length }">
         <div>
           <section class="owner-summary">
             <p>Bill total</p>
@@ -172,12 +172,12 @@ async function applyPaymentProfile() {
                 {{
                   formatCurrency(currentBill.subtotal, currentBill.currency)
                 }}</span
-              ><span
+              ><span v-if="Number(currentBill.taxAmount)"
                 >Tax
                 {{
                   formatCurrency(currentBill.taxAmount, currentBill.currency)
                 }}</span
-              ><span
+              ><span v-if="Number(currentBill.serviceCharge)"
                 >Service
                 {{
                   formatCurrency(
@@ -190,8 +190,9 @@ async function applyPaymentProfile() {
                 {{ formatCurrency(`-${currentBill.discountAmount}`, currentBill.currency) }}</span
               >
             </div>
-            <p v-if="currentBill.unallocatedTotal !== '0.0000'" class="owner-unclaimed">
-              {{ formatCurrency(currentBill.unallocatedTotal, currentBill.currency) }} not claimed yet
+            <p v-if="Number(currentBill.unallocatedTotal)" class="owner-unclaimed">
+              <b>{{ formatCurrency(currentBill.unallocatedTotal, currentBill.currency) }} not claimed yet.</b>
+              Your expenses count it as yours until someone picks it.
             </p>
             <p v-if="hasReconciliation" class="owner-adjusted">
               Receipt adjustment:
@@ -211,32 +212,20 @@ async function applyPaymentProfile() {
           <section class="owner-section owner-people">
             <div class="owner-heading">
               <h2 class="section-title">People</h2>
-              <button
-                type="button"
-                :disabled="isClosed"
-                @click="billStore.refreshOwnerSnapshot(currentBill.id)"
-              >
-                Refresh
-              </button>
+              <span v-if="owing.length">{{ owing.filter((p) => p.isPaid).length }} of {{ owing.length }} paid</span>
             </div>
-            <div v-if="!isClosed && !isExpired" class="owner-mine">
-              <p>
-                {{ mine
-                  ? 'Unclaimed items count as yours until a friend picks them.'
-                  : 'Had some of this too? Pick your items so shared dishes are divided fairly.' }}
-              </p>
-              <button type="button" class="btn b2" :disabled="saving" @click="pickMyItems">
-                {{ mine ? 'Change my items' : 'Pick my items' }}
-              </button>
-            </div>
-            <EmptyState
-              v-if="others.length === 0"
-              title="No guests yet"
-              message="Share the link and guests will appear after they join."
-            />
-            <div v-if="currentBill.participants.length" class="owner-list">
+            <div class="owner-list">
+              <ParticipantStatusCard v-if="mine" :participant="mine" :currency="currentBill.currency">
+                <button v-if="canPick" type="button" class="owner-pick" :disabled="saving" @click="pickMyItems">
+                  {{ mine.selectedItems.length ? 'Change my items' : 'Pick my items' }}
+                </button>
+              </ParticipantStatusCard>
+              <div v-else-if="canPick" class="owner-join">
+                <p>Did you have some of this too?</p>
+                <button type="button" class="owner-pick" :disabled="saving" @click="pickMyItems">Pick my items</button>
+              </div>
               <ParticipantStatusCard
-                v-for="participant in currentBill.participants"
+                v-for="participant in others"
                 :key="participant.id"
                 :participant="participant"
                 :currency="currentBill.currency"
@@ -244,6 +233,9 @@ async function applyPaymentProfile() {
                 @toggle-paid="togglePaid"
                 @remind="remind"
               />
+              <p v-if="!others.length" class="owner-waiting">
+                {{ canPick ? 'Friends show up here once they open your link.' : 'No one else joined.' }}
+              </p>
             </div>
             <p v-if="reminderNote" role="status" class="owner-note">{{ reminderNote }}</p>
           </section>
@@ -339,24 +331,6 @@ async function applyPaymentProfile() {
   </div>
 </template>
 <style scoped>
-.owner-mine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.owner-mine p {
-  flex: 1 1 220px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-.owner-mine .btn {
-  width: auto;
-  padding: 0 18px;
-}
 .owner-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
@@ -393,13 +367,12 @@ async function applyPaymentProfile() {
   font-size: 13px;
 }
 .owner-summary .owner-unclaimed {
-  display: inline-block;
   margin: 16px 0 0;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 10px 14px;
+  border-radius: 12px;
   background: var(--saffron-tint);
   color: #6f4700;
-  font-weight: 600;
+  line-height: 19px;
 }
 .owner-summary .owner-adjusted {
   margin: 12px 0 0;
@@ -423,13 +396,41 @@ async function applyPaymentProfile() {
 .owner-heading .section-title {
   margin: 0;
 }
-.owner-heading button {
+.owner-heading > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+.owner-pick {
   min-height: 44px;
+  margin-bottom: -10px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
+}
+.owner-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--sunken);
+}
+.owner-join .owner-pick {
+  margin: 0;
+}
+.owner-join p,
+.owner-waiting {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.owner-waiting {
+  padding: 16px 0;
+  color: var(--muted);
 }
 .owner-list {
   padding: 0 16px;
@@ -532,6 +533,14 @@ async function applyPaymentProfile() {
     margin-top: 24px;
   }
   .owner-people {
+    order: 2;
+  }
+  /* Once friends have joined, who owes what matters more than the invite. */
+  .has-guests .owner-people {
+    order: 1;
+  }
+  .has-guests :deep(.share-card),
+  .has-guests .owner-renew {
     order: 2;
   }
   .owner-items {
