@@ -11,8 +11,17 @@ import AppSheet from '@/components/shared/AppSheet.vue'
 import UsageLeft from '@/components/shared/UsageLeft.vue'
 import ReceiptUploadStep from './ReceiptUploadStep.vue'
 import ReceiptReviewStep from './ReceiptReviewStep.vue'
+import SplitReviewStep from './SplitReviewStep.vue'
+import type { BillResponse } from '@/api/generated/model'
 import { formatCurrency } from '@/utils/currency'
 import { noteMissedPhoto, saveReceiptPhoto, type DrivePhotoResult } from '@/lib/driveReceipts'
+
+const props = defineProps<{
+  /** Opened to split a bill, so there is nothing to choose after the photo. */
+  split?: boolean
+  /** The group tab this receipt is for. */
+  groupId?: string
+}>()
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -23,12 +32,13 @@ const router = useRouter()
 const receiptStore = useReceiptStore()
 const transactionStore = useTransactionStore()
 
-const step = ref<'upload' | 'choose' | 'reviewing' | 'done'>('upload')
+const step = ref<'upload' | 'choose' | 'reviewing' | 'splitting' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
 const savedLine = ref('')
 const savedExtractionId = ref<string | null>(null)
 const driveNote = ref<DrivePhotoResult | null>(null)
 const retryingDrive = ref(false)
+const creatingSplit = ref(false)
 let closed = false
 let closeTimer: number | undefined
 // The photo the scan line sweeps over while Duit reads it.
@@ -44,18 +54,20 @@ onUnmounted(() => {
   window.clearTimeout(closeTimer)
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
 })
-const isWorking = computed(() => receiptStore.uploading || receiptStore.confirming)
+const isWorking = computed(() => receiptStore.uploading || receiptStore.confirming || creatingSplit.value)
 const title = computed(() => ({
   upload: 'Scan a Receipt',
   choose: 'What would you like to do?',
   reviewing: 'Check the Details',
+  splitting: 'Check the Details',
   done: 'Receipt Saved',
 })[step.value])
 
 function handleFileSelected(file: File) {
   selectedFile.value = file
   receiptStore.reset()
-  step.value = 'choose'
+  if (props.split) void handleSplitBill()
+  else step.value = 'choose'
 }
 
 async function handleAddExpense() {
@@ -69,19 +81,24 @@ async function handleAddExpense() {
   }
 }
 
-/** The split page shows the items to edit, the same as when the scan starts there. */
 async function handleSplitBill() {
   if (!selectedFile.value) return
 
   try {
-    const extraction = await receiptStore.uploadReceipt(selectedFile.value)
-    receiptStore.scanToSplit = { extraction, photo: selectedFile.value }
-    emit('success')
-    emit('close')
-    void router.push({ name: 'split-bill' })
+    await receiptStore.uploadReceipt(selectedFile.value)
+    step.value = 'splitting'
   } catch {
     // Error handled by receiptStore.error
   }
+}
+
+function openSplit(bill: BillResponse) {
+  receiptStore.reset()
+  emit('success')
+  emit('close')
+  void router.push(props.groupId
+    ? { name: 'split-group', params: { id: props.groupId } }
+    : { name: 'owner-bill-split', params: { id: bill.id } })
 }
 
 async function handleConfirm(payload: ConfirmExtractionPayload) {
@@ -122,7 +139,7 @@ async function retryDrive() {
 }
 
 function handleBack() {
-  if (step.value === 'reviewing' && selectedFile.value) {
+  if ((step.value === 'reviewing' || step.value === 'splitting') && selectedFile.value && !props.split) {
     step.value = 'choose'
     receiptStore.reset()
     return
@@ -152,7 +169,7 @@ function closeModal() {
           <img :src="previewUrl" alt="" />
           <span class="receipt-scan-line" />
         </div>
-        <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{ receiptStore.uploading ? 'Reading your receipt…' : 'Saving your expense…' }}</strong>
+        <span v-else class="receipt-spinner" aria-hidden="true" /><strong>{{ receiptStore.uploading ? 'Reading your receipt…' : creatingSplit ? 'Creating your split…' : 'Saving your expense…' }}</strong>
         <p>Keep this open while Duit reads the details.</p>
       </div>
       <p v-if="receiptStore.error" role="alert" class="receipt-error">
@@ -207,6 +224,15 @@ function closeModal() {
         @confirm="handleConfirm"
         @back="handleBack"
         @retry-categories="transactionStore.fetchCategories()"
+      />
+      <SplitReviewStep
+        v-else-if="step === 'splitting' && receiptStore.extraction && selectedFile"
+        v-model:saving="creatingSplit"
+        :extraction="receiptStore.extraction"
+        :photo="selectedFile"
+        :group-id="groupId"
+        @created="openSplit"
+        @back="handleBack"
       />
       <div v-else-if="step === 'done'" class="receipt-done">
         <span aria-hidden="true">

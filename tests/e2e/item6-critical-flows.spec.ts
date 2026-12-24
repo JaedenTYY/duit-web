@@ -182,9 +182,10 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     mimeType: 'image/jpeg',
     buffer: Buffer.from('bill receipt image bytes'),
   })
-  await page.getByRole('button', { name: 'Review receipt' }).click()
-  await expect(page.getByRole('heading', { name: 'Items', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(page.getByRole('heading', { name: 'Check the Details' })).toBeVisible()
   expect(reviewPayload).toBeNull()
+  await page.getByRole('button', { name: /^Edit / }).first().click()
   await page.getByLabel('Item 1 name').fill('Corrected dish')
   await page.getByLabel('Total paid').fill('53.40')
   await page.getByRole('button', { name: 'Create split' }).click()
@@ -236,7 +237,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
 })
 }
 
-test('a receipt scanned from the + button opens the same editor before a split is made', async ({ page }) => {
+test('both ways into a split use the same pop-up, and nothing is made until it is confirmed', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   let created = false
   await page.route('**/api/**', async (route) => {
@@ -259,8 +260,19 @@ test('a receipt scanned from the + button opens the same editor before a split i
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: /Split this bill/ }).click()
 
-  await expect(page).toHaveURL('/split-bill')
-  await expect(page.getByLabel('Item 1 name')).toHaveValue('Lunch set')
+  const details = page.getByRole('dialog', { name: 'Check the Details' })
+  await expect(details.getByRole('listitem')).toContainText(['Lunch set'])
+  const fromScan = await details.innerText()
+
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Add spending' }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: /Split a bill/ }).click()
+  await page.locator('input[type="file"]').setInputFiles({ name: 'dinner.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('receipt') })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await expect(details.getByRole('listitem')).toContainText(['Lunch set'])
+  expect(await details.innerText()).toBe(fromScan)
+
+  await page.getByRole('button', { name: 'Edit Lunch set' }).click()
   await expect(page.getByLabel('Item 1 price each')).toHaveValue('23.45')
   await page.getByRole('button', { name: 'Add an item' }).click()
   await page.getByLabel('Item 2 name').fill('Teh ais')

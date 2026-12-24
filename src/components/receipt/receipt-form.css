@@ -1,0 +1,54 @@
+/* Shared by the two forms that follow a scan, so an expense and a split look the same. */
+.receipt-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.receipt-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #d2cec5;
+  border-radius: var(--radius-field);
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+.receipt-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.receipt-warning {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--saffron-tint);
+  font-size: 14px;
+  line-height: 20px;
+}
+.receipt-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.receipt-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 15px;
+}
+.receipt-lines small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.receipt-lines b {
+  flex: none;
+  font-weight: 600;
+}
