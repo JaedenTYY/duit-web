@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { legalLanguage, useLegalDocument } from '@/composables/useLegalDocument'
 import type { LegalDocumentResponseType } from '@/api/generated/model'
 import { parseLegalText } from '@/lib/legalText'
+import { REPORTING_TIME_ZONE } from '@/utils/localDateTime'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 
 const props = defineProps<{ type: LegalDocumentResponseType; section?: number; inSheet?: boolean }>()
@@ -21,7 +22,7 @@ const { data: published, isError, refetch } = useLegalDocument(props.type)
 const text = computed(() => published.value ? parseLegalText(published.value.content) : null)
 const label = computed(() => words[legalLanguage.value])
 const effective = computed(() => published.value
-  ? new Date(published.value.effectiveAt).toLocaleDateString(`${legalLanguage.value}-MY`, { day: 'numeric', month: 'long', year: 'numeric' })
+  ? new Date(published.value.effectiveAt).toLocaleDateString(`${legalLanguage.value}-MY`, { day: 'numeric', month: 'long', year: 'numeric', timeZone: REPORTING_TIME_ZONE })
   : '')
 const root = ref<HTMLElement | null>(null)
 
