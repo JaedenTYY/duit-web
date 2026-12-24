@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { completedHabits } from './support/financialHabits'
+import { agreeToLegalDocuments, legalDocument } from './support/privacy'
 
 async function mockApi(page: Page) {
   let authenticated = false
@@ -29,6 +30,7 @@ async function mockApi(page: Page) {
       habits = { ...route.request().postDataJSON(), createdAt: completedHabits.habits.createdAt, updatedAt: completedHabits.habits.updatedAt }
       return ok(habits)
     }
+    if (path.startsWith('/api/legal/documents/')) return ok(legalDocument(route.request().url()))
     if (path === '/api/gmail/status') return ok({ connected: false, provider: 'google', scopes: [] })
     if (path === '/api/transactions') return ok({ transactions: [], hasMore: false })
     if (path === '/api/transactions/summary/monthly') return ok({ totalSpend: '0.0000', byCategory: [], transactionCount: 0 })
@@ -42,6 +44,7 @@ async function signIn(page: Page, path = '/login') {
   if (path === '/register') await page.getByLabel('Full name').fill('Habit User')
   await page.locator('input[type=email]').fill('habits@example.test')
   await page.locator('input[type=password]').fill('synthetic-password')
+  if (path === '/register') await agreeToLegalDocuments(page)
   await page.getByTestId('auth-submit').click()
   await expect(page).toHaveURL(/\/welcome$/)
 }

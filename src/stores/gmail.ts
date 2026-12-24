@@ -12,6 +12,8 @@ import {
   status as getGmailStatus,
   sync as syncGmail,
 } from '@/api/generated/gmail-controller/gmail-controller'
+import { consentPurposes } from '@/lib/consentPurposes'
+import { useConsentStore } from '@/stores/consent'
 import {
   captureUserScopeEpoch,
   isCurrentUserScope,
@@ -51,6 +53,10 @@ export const useGmailStore = defineStore('gmail', () => {
     connecting.value = true
     error.value = null
     try {
+      if (!(await useConsentStore().ensure('gmail_import'))) {
+        if (isCurrentUserScope(scope)) error.value = consentPurposes.gmail_import.declined
+        return
+      }
       const response = await connectGmail()
       if (!isCurrentUserScope(scope)) return
       if (response.data.authorizationUrl) {
@@ -94,6 +100,10 @@ export const useGmailStore = defineStore('gmail', () => {
     syncing.value = true
     error.value = null
     try {
+      if (!(await useConsentStore().ensure('gmail_import'))) {
+        if (isCurrentUserScope(scope)) error.value = consentPurposes.gmail_import.declined
+        return
+      }
       const response = await syncGmail()
       if (!isCurrentUserScope(scope)) return
       lastSync.value = response.data

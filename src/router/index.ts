@@ -5,6 +5,7 @@ import {
 } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useHabitsStore } from '@/stores/habits'
+import { useLegalStore } from '@/stores/legal'
 import {
   ensureSessionBootstrapped,
   refreshSessionSingleFlight,
@@ -149,7 +150,38 @@ const router = createRouter({
     {
       path: '/settings/privacy',
       name: 'privacy-settings',
-      component: () => import('../views/PrivacySettingsView.vue')
+      component: () => import('../views/PrivacySettingsView.vue'),
+      meta: { alwaysOpen: true }
+    },
+    {
+      path: '/settings/privacy/permissions',
+      name: 'privacy-permissions',
+      component: () => import('../views/PrivacyPermissionsView.vue'),
+      meta: { alwaysOpen: true }
+    },
+    {
+      path: '/settings/privacy/activity',
+      name: 'privacy-activity',
+      component: () => import('../views/PrivacyActivityView.vue'),
+      meta: { alwaysOpen: true }
+    },
+    {
+      path: '/terms',
+      name: 'terms',
+      component: () => import('../views/LegalView.vue'),
+      meta: { hideNav: true }
+    },
+    {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('../views/LegalView.vue'),
+      meta: { hideNav: true }
+    },
+    {
+      path: '/legal/update',
+      name: 'legal-update',
+      component: () => import('../views/LegalUpdateView.vue'),
+      meta: { hideNav: true, requiresAuth: true }
     },
     {
       path: '/guest/bills/:shareToken',
@@ -185,7 +217,12 @@ export const authenticationGuard: NavigationGuard = async (to, from, next) => {
       : { name: 'landing' })
   } else if ((to.name === 'landing' || to.name === 'login' || to.name === 'register') && authenticated) {
     next({ name: 'dashboard' })
-  } else if (authenticated && !to.meta.hideNav && await useHabitsStore().needsOnboarding()) {
+  } else if (!authenticated || to.meta.hideNav || to.meta.alwaysOpen) {
+    // alwaysOpen: people can read, download or delete their data whatever else is waiting for them.
+    next()
+  } else if (await useLegalStore().needsConfirmation()) {
+    next({ name: 'legal-update', query: { redirect: to.fullPath } })
+  } else if (await useHabitsStore().needsOnboarding()) {
     next({ name: 'welcome' })
   } else {
     next()

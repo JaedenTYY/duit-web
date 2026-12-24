@@ -10,6 +10,7 @@ import { resetUserScopedFrontendState } from '@/stores/resetUserScopedState'
 import { useAuthStore } from '@/stores/auth'
 import type { User } from '@/types'
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('@/api/generated/insight-controller/insight-controller', () => ({
   generate: vi.fn(),
   list: vi.fn(),

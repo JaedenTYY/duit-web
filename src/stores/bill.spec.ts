@@ -20,6 +20,7 @@ import type {
   GuestBillSummaryResponse,
 } from '@/api/generated/model'
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
   createFromReceipt: vi.fn(),
   getBill: vi.fn(),

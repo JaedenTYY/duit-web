@@ -15,6 +15,7 @@ import {
   resetUserScopedFrontendState,
 } from '@/stores/resetUserScopedState'
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('@/api/generated/receipt-controller/receipt-controller', () => ({
   confirmExtraction: vi.fn(),
   uploadReceipt: vi.fn(),

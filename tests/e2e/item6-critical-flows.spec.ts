@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { completedHabits } from './support/financialHabits'
+import { agreeToLegalDocuments, consents, legalDocument } from './support/privacy'
 
 const user = {
   id: 'user-item6',
@@ -45,6 +46,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
         hasMore: false,
       }))
     }
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
     if (path === '/receipt/upload') {
       return route.fulfill(ok(receiptExtraction()))
     }
@@ -139,6 +141,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
     if (path === '/receipt/upload') return route.fulfill(ok(receiptExtraction()))
     if (path === '/bills/from-reviewed-receipt') {
       reviewPayload = JSON.parse(request.postData() ?? '{}')
@@ -248,6 +251,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
     }
     if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse()) : authError())
     if (path === '/financial-habits') return route.fulfill(ok({ habits: null }))
+    if (path.startsWith('/legal/documents/')) return route.fulfill(ok(legalDocument(request.url())))
     if (path === '/guest/bills/share-token-1') return route.fulfill(ok(guestBill({ selected })))
     if (path === '/bills/shared/share-token-1/join') {
       return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
@@ -270,6 +274,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
   await page.locator('#auth-name').fill('Mei Ling')
   await page.fill('input[type="email"]', user.email)
   await page.fill('input[type="password"]', 'item6-password')
+  await agreeToLegalDocuments(page)
   await page.click('[data-testid="auth-submit"]')
 
   await expect(page).toHaveURL(/\/guest\/bills\/share-token-1/)
@@ -391,6 +396,7 @@ test('statement import selection imports only supported debit rows', async ({ pa
     if (path === '/categories') return route.fulfill(ok(categories()))
     if (path === '/transactions') return route.fulfill(ok(emptyTransactionPage()))
     if (path === '/transactions/summary/monthly') return route.fulfill(ok(monthlySummary()))
+    if (path === '/privacy/consents') return route.fulfill(ok(consents()))
     if (path === '/statements/upload') return route.fulfill(ok(statementUpload('pending')))
     if (path === '/statements/upload-1/confirm') {
       confirmPayload = JSON.parse(request.postData() ?? '{}')

@@ -7,6 +7,8 @@ import {
   generate as generateInsight,
   list as listInsights,
 } from '@/api/generated/insight-controller/insight-controller'
+import { consentPurposes } from '@/lib/consentPurposes'
+import { useConsentStore } from '@/stores/consent'
 import { captureUserScopeEpoch, isCurrentUserScope } from '@/stores/resetUserScopedState'
 
 export const useInsightStore = defineStore('insight', () => {
@@ -43,6 +45,10 @@ export const useInsightStore = defineStore('insight', () => {
     error.value = null
 
     try {
+      if (!(await useConsentStore().ensure('weekly_insight'))) {
+        if (isCurrentUserScope(scope)) error.value = consentPurposes.weekly_insight.declined
+        return
+      }
       const response = await generateInsight()
       if (!isCurrentUserScope(scope)) return
       const generated = response.data

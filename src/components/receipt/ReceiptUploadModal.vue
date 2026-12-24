@@ -280,7 +280,7 @@ function closeModal() {
             </p>
             <p v-else-if="driveNote === 'reconnect'" class="receipt-drive" role="alert">
               Google Drive access has ended, so the photo wasn't saved. Turn on receipt photos again in
-              <RouterLink :to="{ name: 'privacy-settings' }" @click="closeModal">Privacy settings</RouterLink>.
+              <RouterLink :to="{ name: 'privacy-settings' }" @click="closeModal">Privacy &amp; Data</RouterLink>.
             </p>
           </div>
         </div>

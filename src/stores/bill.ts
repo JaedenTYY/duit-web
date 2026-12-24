@@ -30,6 +30,8 @@ import type {
 } from '@/api/generated/model'
 import { normalizeReceiptUploadError, validateReceiptImageFile } from '@/utils/receiptFile'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { consentPurposes } from '@/lib/consentPurposes'
+import { useConsentStore } from '@/stores/consent'
 import {
   captureUserScopeEpoch,
   isCurrentUserScope,
@@ -86,6 +88,7 @@ export const useBillStore = defineStore('bill', () => {
         throw new Error(validationError)
       }
 
+      if (!(await useConsentStore().ensure('receipt_scan'))) throw new Error(consentPurposes.receipt_scan.declined)
       const response = await createFromReceiptContract({ file })
       throwIfUserScopeStale(scope)
       bill.value = response.data

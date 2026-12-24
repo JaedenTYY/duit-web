@@ -11,6 +11,7 @@ import { extractApiFailure, type ApiFailureDetails } from '@/lib/apiError'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
 import { resolveSafeInternalRedirect } from '@/router/safeRedirect'
 import BackLink from '@/components/shared/BackLink.vue'
+import LegalAgreement from '@/components/legal/LegalAgreement.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -27,6 +28,7 @@ const apiError = ref<ApiFailureDetails | null>(sessionExpiryFailure())
 const loginMutation = useLoginMutation()
 const registerMutation = useRegisterMutation()
 const cooldown = useRetryAfterCooldown()
+const agreement = ref<InstanceType<typeof LegalAgreement> | null>(null)
 
 const isLogin = computed(() => mode.value === 'login')
 // People who came from an invite can go back to it.
@@ -76,10 +78,13 @@ const onSubmit = handleSubmit(async (values) => {
         password: values.password,
       })
     } else {
+      const confirmation = agreement.value?.confirmation()
+      if (!confirmation) return
       await registerMutation.mutateAsync({
         email: values.email,
         password: values.password,
         fullName: values.fullName,
+        ...confirmation,
       })
     }
     await router.replace(
@@ -89,7 +94,11 @@ const onSubmit = handleSubmit(async (values) => {
     const failure = extractApiFailure(err)
     apiError.value = failure
     if (failure.status === 429) cooldown.start(failure.retryAfterSeconds)
+    if (failure.code === 'ERR_LEGAL_VERSION_409') agreement.value?.askAgain()
   }
+}, () => {
+  // Shows a missing tick together with the field errors, not one after the other.
+  agreement.value?.confirmation()
 })
 
 function toggleMode() {
@@ -209,6 +218,7 @@ watch(
           </div>
 
           <RouterLink v-if="isLogin" to="/forgot-password" class="auth-forgot">Forgot password?</RouterLink>
+          <LegalAgreement v-else ref="agreement" />
 
           <button
             data-testid="auth-submit"

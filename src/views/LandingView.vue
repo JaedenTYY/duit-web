@@ -311,6 +311,17 @@ onUnmounted(() => observer?.disconnect())
         >ı</span>t
       </div>
       <small>A spending tracker made for Southeast Asia.</small>
+      <nav
+        class="landing-legal"
+        aria-label="Legal"
+      >
+        <RouterLink to="/terms">
+          Terms and Conditions
+        </RouterLink>
+        <RouterLink to="/privacy">
+          Privacy Notice
+        </RouterLink>
+      </nav>
     </footer>
   </div>
 </template>
@@ -713,6 +724,19 @@ onUnmounted(() => observer?.disconnect())
 .landing-footer small {
   color: var(--muted);
   font-size: 13px;
+}
+.landing-legal {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+}
+.landing-legal a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 /* Scroll reveal, only once JavaScript is running. */

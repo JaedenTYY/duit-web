@@ -153,7 +153,7 @@ test('privacy export, Gmail disconnect, account deletion, and guest access lifec
   await page.waitForURL(/\/dashboard/)
 
   await page.goto('/settings/privacy')
-  await expect(page.getByRole('heading', { name: 'Your data and account' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Privacy & Data' })).toBeVisible()
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByTestId('privacy-export-password').fill('export-password')

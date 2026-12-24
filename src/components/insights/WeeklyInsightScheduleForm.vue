@@ -2,6 +2,8 @@
 import { onUnmounted, ref } from 'vue'
 import { getSchedule, saveSchedule } from '@/api/generated/insight-controller/insight-controller'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { consentPurposes } from '@/lib/consentPurposes'
+import { useConsentStore } from '@/stores/consent'
 
 const controller = new AbortController()
 const loaded = ref(false)
@@ -34,6 +36,11 @@ async function save() {
   error.value = ''
   message.value = ''
   try {
+    if (enabled.value && !(await useConsentStore().ensure('weekly_insight'))) {
+      enabled.value = false
+      error.value = consentPurposes.weekly_insight.declined
+      return
+    }
     const { data } = await saveSchedule({ enabled: enabled.value, timeZone: timeZone.value }, controller.signal)
     enabled.value = data.enabled
     available.value = data.schedulerAvailable

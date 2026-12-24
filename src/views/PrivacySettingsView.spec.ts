@@ -1,6 +1,8 @@
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PrivacySettingsView from './PrivacySettingsView.vue'
+import { useConsentStore } from '@/stores/consent'
 
 const mocks = vi.hoisted(() => ({
   downloadPersonalData: vi.fn(),
@@ -19,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   route: { query: {} as Record<string, string> },
 }))
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('vue-router', () => ({ useRoute: () => mocks.route, useRouter: () => ({ replace: mocks.routerReplace }) }))
 vi.mock('@/api/generated/drive-export-controller/drive-export-controller', () => ({ startDriveExport: mocks.startDriveExport }))
 vi.mock('@/api/generated/drive-receipt-controller/drive-receipt-controller', () => ({
@@ -58,9 +61,12 @@ vi.mock('@/stores/gmail', () => ({
   }),
 }))
 
+const options = { global: { stubs: { RouterLink: RouterLinkStub } } }
+
 describe('PrivacySettingsView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    setActivePinia(createPinia())
     mocks.auth.user = { id: 'owner' }
     mocks.route.query = {}
     mocks.downloadPersonalData.mockResolvedValue('duit-personal-data.zip')
@@ -70,7 +76,7 @@ describe('PrivacySettingsView', () => {
   })
 
   it('requires a password, downloads once, and clears the password field', async () => {
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     const password = wrapper.get<HTMLInputElement>('[data-testid="privacy-export-password"]')
     const submit = wrapper.get<HTMLButtonElement>('[data-testid="privacy-export-submit"]')
 
@@ -86,7 +92,7 @@ describe('PrivacySettingsView', () => {
   })
 
   it('blocks account deletion until password exact phrase and acknowledgement are present', async () => {
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     const password = wrapper.get<HTMLInputElement>('[data-testid="delete-account-password"]')
     const phrase = wrapper.get<HTMLInputElement>('[data-testid="delete-account-phrase"]')
     const acknowledgement = wrapper.get<HTMLInputElement>('[data-testid="delete-account-acknowledgement"]')
@@ -111,7 +117,7 @@ describe('PrivacySettingsView', () => {
   it('clears the deleted owner preference without signing out a newer account', async () => {
     let confirmDeletion!: () => void
     mocks.deleteAccount.mockReturnValue(new Promise<void>((resolve) => { confirmDeletion = resolve }))
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     await wrapper.get('[data-testid="delete-account-password"]').setValue('current-password')
     await wrapper.get('[data-testid="delete-account-phrase"]').setValue('DELETE MY ACCOUNT')
     await wrapper.get('[data-testid="delete-account-acknowledgement"]').setValue(true)
@@ -125,7 +131,7 @@ describe('PrivacySettingsView', () => {
   })
 
   it('requires explicit confirmation before deleting Gmail extraction records', async () => {
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     const destructiveMode = wrapper.get<HTMLInputElement>('input[type="radio"][value="delete"]')
     const disconnect = wrapper.get<HTMLButtonElement>('[data-testid="gmail-disconnect-submit"]')
 
@@ -154,7 +160,7 @@ describe('PrivacySettingsView', () => {
         },
       },
     })
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     await wrapper.get('[data-testid="privacy-export-password"]').setValue('password')
     await wrapper.findAll('form')[0]!.trigger('submit')
     await flushPromises()
@@ -168,7 +174,7 @@ describe('PrivacySettingsView', () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     mocks.startDriveExport.mockResolvedValue({ data: { authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?x=1' } })
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
 
     await wrapper.get('[data-testid="privacy-drive-export"]').trigger('click')
     await flushPromises()
@@ -182,7 +188,7 @@ describe('PrivacySettingsView', () => {
 
   it('links the saved Sheet and clears the result from the address bar', async () => {
     mocks.route.query = { drive: 'saved', file: '1AbC_def-456' }
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     await flushPromises()
 
     expect(wrapper.get('a[href="https://docs.google.com/spreadsheets/d/1AbC_def-456"]').text()).toBe('Open in Google Sheets')
@@ -191,7 +197,7 @@ describe('PrivacySettingsView', () => {
 
   it('never builds a link from a file id that is not a Drive id', async () => {
     mocks.route.query = { drive: 'saved', file: '//evil.example/x' }
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     await flushPromises()
 
     expect(wrapper.find('a[href*="docs.google.com"]').exists()).toBe(false)
@@ -202,7 +208,7 @@ describe('PrivacySettingsView', () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, assign })
     mocks.connectDrive.mockResolvedValue({ data: { authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth?y=2' } })
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     await flushPromises()
 
     expect(wrapper.text()).toContain('Receipts off')
@@ -214,7 +220,7 @@ describe('PrivacySettingsView', () => {
     mocks.route.query = { drive: 'connected' }
     mocks.driveStatus.mockResolvedValue({ data: { connected: true } })
     mocks.disconnectDrive.mockResolvedValue({ data: { connected: false } })
-    const connected = mount(PrivacySettingsView)
+    const connected = mount(PrivacySettingsView, options)
     await flushPromises()
     expect(connected.text()).toContain('New receipt photos will be saved to Duit/Receipts')
     expect(connected.text()).toContain('Saving receipts')
@@ -225,9 +231,35 @@ describe('PrivacySettingsView', () => {
     expect(connected.text()).toContain('Receipts off')
   })
 
+  it('lists every privacy page and opens the part of the notice it names', () => {
+    const links = mount(PrivacySettingsView, options).findAllComponents(RouterLinkStub)
+    const to = Object.fromEntries(links.map((link) => [link.find('b').exists() ? link.get('b').text() : link.text(), link.props('to')]))
+    expect(to).toMatchObject({
+      'Terms and Conditions': '/terms',
+      'Privacy Notice': '/privacy',
+      'AI Processing Permissions': '/settings/privacy/permissions',
+      'Data Sharing Information': '/privacy#section-11',
+      'Data Retention Information': '/privacy#section-14',
+      'Privacy Activity': '/settings/privacy/activity',
+    })
+  })
+
+  it('does not contact Google when Drive storage is not allowed', async () => {
+    vi.spyOn(useConsentStore(), 'ensure').mockResolvedValue(false)
+    const wrapper = mount(PrivacySettingsView, options)
+    await flushPromises()
+    await wrapper.get('[data-testid="privacy-drive-receipts"]').trigger('click')
+    await wrapper.get('[data-testid="privacy-drive-export"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.connectDrive).not.toHaveBeenCalled()
+    expect(mocks.startDriveExport).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('nothing was sent to Drive')
+  })
+
   it('hides the receipt photo switch when Drive status cannot be read', async () => {
     mocks.driveStatus.mockRejectedValue(new Error('offline'))
-    const wrapper = mount(PrivacySettingsView)
+    const wrapper = mount(PrivacySettingsView, options)
     await flushPromises()
 
     expect(wrapper.find('[data-testid="privacy-drive-receipts"]').exists()).toBe(false)

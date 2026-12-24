@@ -14,6 +14,7 @@ import type {
   StatementUploadResponse,
 } from '@/api/generated/model'
 
+vi.mock('@/api/generated/consent-controller/consent-controller', () => import('@/test/allowedConsents'))
 vi.mock('@/api/generated/statement-controller/statement-controller', () => ({
   _delete: vi.fn(),
   confirm: vi.fn(),

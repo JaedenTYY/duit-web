@@ -10,7 +10,9 @@ import { getTransaction } from '@/api/generated/transaction-controller/transacti
 import { addSplitGroupBill } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReviewedBillRequest, TransactionResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
+import { consentPurposes } from '@/lib/consentPurposes'
 import { noteMissedPhoto, saveReceiptPhoto } from '@/lib/driveReceipts'
+import { useConsentStore } from '@/stores/consent'
 import { CURRENCY_CATALOGUE, isSupportedCurrency } from '@/utils/financialDecimal'
 import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { formatCurrency } from '@/utils/currency'
@@ -49,6 +51,10 @@ async function uploadReceipt(file: File) {
   uploading.value = true
   error.value = null
   try {
+    if (!(await useConsentStore().ensure('receipt_scan'))) {
+      error.value = consentPurposes.receipt_scan.declined
+      return
+    }
     const { data } = await uploadReceiptContract({ file })
     scannedPhoto.value = file
     const receipt = data.extractedData

@@ -5,8 +5,21 @@
  * Backend API for Duit, an AI-powered personal finance and receipt-based bill splitting app.
  * OpenAPI spec version: 0.1.0
  */
+import type { RegisterRequestLegalLanguage } from './registerRequestLegalLanguage.ts';
 
 export interface RegisterRequest {
+  /**
+     * The version of the Terms the user agreed to. Must be the current one.
+     * @minLength 0
+     * @maxLength 16
+     */
+  acceptedTermsVersion: string;
+  /**
+     * The version of the Privacy Notice the user read. Must be the current one.
+     * @minLength 0
+     * @maxLength 16
+     */
+  acknowledgedPrivacyVersion: string;
   /** @minLength 1 */
   email: string;
   /**
@@ -14,6 +27,7 @@ export interface RegisterRequest {
      * @maxLength 255
      */
   fullName: string;
+  legalLanguage: RegisterRequestLegalLanguage;
   /**
      * @minLength 8
      * @maxLength 2147483647

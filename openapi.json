@@ -471,6 +471,30 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseLegalDocumentResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/LegalDocumentResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
+      "ApiResponseLegalStatusResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/LegalStatusResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseListAnomalyAlertResponse" : {
         "properties" : {
           "data" : {
@@ -531,6 +555,21 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseListConsentResponse" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ConsentResponse"
+            },
+            "type" : "array"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseListEmailExtractionResponse" : {
         "properties" : {
           "data" : {
@@ -581,6 +620,21 @@
           "data" : {
             "items" : {
               "$ref" : "#/components/schemas/PaymentQrProfileResponse"
+            },
+            "type" : "array"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
+      "ApiResponseListPrivacyActivityResponse" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PrivacyActivityResponse"
             },
             "type" : "array"
           },
@@ -1300,6 +1354,35 @@
         "required" : [ "rememberMerchantCategory", "rowId" ],
         "type" : "object"
       },
+      "ConsentRequest" : {
+        "properties" : {
+          "granted" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "granted" ],
+        "type" : "object"
+      },
+      "ConsentResponse" : {
+        "properties" : {
+          "changedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "granted" : {
+            "type" : "boolean"
+          },
+          "policyVersion" : {
+            "type" : "string"
+          },
+          "purpose" : {
+            "enum" : [ "receipt_scan", "statement_import", "gmail_import", "weekly_insight", "drive_storage" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "granted", "purpose" ],
+        "type" : "object"
+      },
       "CreatePaymentQrProfileRequest" : {
         "properties" : {
           "displayName" : {
@@ -1539,7 +1622,7 @@
       "ErrorDetail" : {
         "properties" : {
           "code" : {
-            "enum" : [ "ERR_AUTH_001", "ERR_AUTH_002", "ERR_AUTH_003", "ERR_AUTH_REFRESH_401", "ERR_AUTH_CSRF_403", "ERR_AUTH_ORIGIN_403", "ERR_AUTH_SESSION_SERVICE_503", "ERR_AUTH_RESET_LINK_400", "ERR_VALIDATION_001", "ERR_BAD_REQUEST_001", "ERR_NOT_FOUND_404", "ERR_METHOD_NOT_ALLOWED_405", "ERR_NOT_ACCEPTABLE_406", "ERR_PAYLOAD_TOO_LARGE_413", "ERR_UNSUPPORTED_MEDIA_415", "ERR_TX_001", "ERR_TX_STALE_409", "ERR_IDEMPOTENCY_CONFLICT_409", "ERR_IDEMPOTENCY_IN_PROGRESS_409", "ERR_RECEIPT_001", "ERR_RECEIPT_CONFLICT_409", "ERR_INTEGRITY_CONFLICT_409", "ERR_BILL_001", "ERR_BILL_002", "ERR_BILL_003", "ERR_BILL_004", "ERR_BILL_005", "ERR_BILL_006", "ERR_BILL_STALE_409", "ERR_BILL_PAID_ALLOCATION_CONFLICT_409", "ERR_BILL_ITEM_TAKEN_409", "ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409", "ERR_BILL_RECONCILIATION_REQUIRED_409", "ERR_BILL_EXPIRED_410", "ERR_BILL_CLOSED_410", "ERR_INSIGHT_001", "ERR_ANOMALY_001", "ERR_ANOMALY_002", "ERR_STMT_001", "ERR_STMT_002", "ERR_STMT_003", "ERR_GMAIL_001", "ERR_GMAIL_002", "ERR_GMAIL_003", "ERR_GMAIL_004", "ERR_GMAIL_DISCONNECT_500", "ERR_PRIVACY_REAUTH_403", "ERR_PRIVACY_CONFIRMATION_400", "ERR_PRIVACY_CONFLICT_409", "ERR_PRIVACY_EXPORT_TOO_LARGE_413", "ERR_PRIVACY_SERVICE_503", "ERR_MERCHANT_001", "ERR_MERCHANT_002", "ERR_MERCHANT_003", "ERR_RATE_LIMIT_429", "ERR_QUOTA_EXCEEDED_429", "ERR_CONCURRENCY_LIMIT_429", "ERR_RATE_LIMIT_SERVICE_503", "ERR_SERVICE_UNAVAILABLE_503", "ERR_INTERNAL_500" ],
+            "enum" : [ "ERR_AUTH_001", "ERR_AUTH_002", "ERR_AUTH_003", "ERR_AUTH_REFRESH_401", "ERR_AUTH_CSRF_403", "ERR_AUTH_ORIGIN_403", "ERR_AUTH_SESSION_SERVICE_503", "ERR_AUTH_RESET_LINK_400", "ERR_VALIDATION_001", "ERR_BAD_REQUEST_001", "ERR_NOT_FOUND_404", "ERR_METHOD_NOT_ALLOWED_405", "ERR_NOT_ACCEPTABLE_406", "ERR_PAYLOAD_TOO_LARGE_413", "ERR_UNSUPPORTED_MEDIA_415", "ERR_TX_001", "ERR_TX_STALE_409", "ERR_IDEMPOTENCY_CONFLICT_409", "ERR_IDEMPOTENCY_IN_PROGRESS_409", "ERR_RECEIPT_001", "ERR_RECEIPT_CONFLICT_409", "ERR_INTEGRITY_CONFLICT_409", "ERR_BILL_001", "ERR_BILL_002", "ERR_BILL_003", "ERR_BILL_004", "ERR_BILL_005", "ERR_BILL_006", "ERR_BILL_STALE_409", "ERR_BILL_PAID_ALLOCATION_CONFLICT_409", "ERR_BILL_ITEM_TAKEN_409", "ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409", "ERR_BILL_RECONCILIATION_REQUIRED_409", "ERR_BILL_EXPIRED_410", "ERR_BILL_CLOSED_410", "ERR_INSIGHT_001", "ERR_ANOMALY_001", "ERR_ANOMALY_002", "ERR_STMT_001", "ERR_STMT_002", "ERR_STMT_003", "ERR_GMAIL_001", "ERR_GMAIL_002", "ERR_GMAIL_003", "ERR_GMAIL_004", "ERR_GMAIL_DISCONNECT_500", "ERR_LEGAL_VERSION_409", "ERR_LEGAL_REQUIRED_403", "ERR_CONSENT_REQUIRED_403", "ERR_PRIVACY_REAUTH_403", "ERR_PRIVACY_CONFIRMATION_400", "ERR_PRIVACY_CONFLICT_409", "ERR_PRIVACY_EXPORT_TOO_LARGE_413", "ERR_PRIVACY_SERVICE_503", "ERR_MERCHANT_001", "ERR_MERCHANT_002", "ERR_MERCHANT_003", "ERR_RATE_LIMIT_429", "ERR_QUOTA_EXCEEDED_429", "ERR_CONCURRENCY_LIMIT_429", "ERR_RATE_LIMIT_SERVICE_503", "ERR_SERVICE_UNAVAILABLE_503", "ERR_INTERNAL_500" ],
             "type" : "string"
           },
           "fields" : {
@@ -2050,6 +2133,96 @@
         "required" : [ "group", "memberToken" ],
         "type" : "object"
       },
+      "LegalAcceptanceRequest" : {
+        "properties" : {
+          "acceptedTermsVersion" : {
+            "maxLength" : 16,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "acknowledgedPrivacyVersion" : {
+            "maxLength" : 16,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "legalLanguage" : {
+            "enum" : [ "en", "ms" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "acceptedTermsVersion", "acknowledgedPrivacyVersion", "legalLanguage" ],
+        "type" : "object"
+      },
+      "LegalDocumentResponse" : {
+        "properties" : {
+          "contactEmail" : {
+            "type" : "string"
+          },
+          "content" : {
+            "description" : "Plain text: '# ' title, '## ' numbered headings, '- ' list items, blank lines between paragraphs.",
+            "type" : "string"
+          },
+          "contentHash" : {
+            "description" : "SHA-256 of content, as recorded when this version was published.",
+            "type" : "string"
+          },
+          "effectiveAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "language" : {
+            "enum" : [ "en", "ms" ],
+            "type" : "string"
+          },
+          "operatorName" : {
+            "description" : "Who runs this copy of Duit. Null until the operator sets it.",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "terms", "privacy" ],
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "content", "contentHash", "effectiveAt", "language", "type", "version" ],
+        "type" : "object"
+      },
+      "LegalDocumentStatus" : {
+        "properties" : {
+          "actionRequired" : {
+            "type" : "boolean"
+          },
+          "confirmedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "confirmedVersion" : {
+            "type" : "string"
+          },
+          "currentVersion" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "actionRequired", "currentVersion" ],
+        "type" : "object"
+      },
+      "LegalStatusResponse" : {
+        "properties" : {
+          "actionRequired" : {
+            "type" : "boolean"
+          },
+          "privacy" : {
+            "$ref" : "#/components/schemas/LegalDocumentStatus"
+          },
+          "terms" : {
+            "$ref" : "#/components/schemas/LegalDocumentStatus"
+          }
+        },
+        "required" : [ "actionRequired", "privacy", "terms" ],
+        "type" : "object"
+      },
       "LineItemResponse" : {
         "properties" : {
           "lineTotal" : {
@@ -2292,6 +2465,27 @@
         "required" : [ "preferredCurrency" ],
         "type" : "object"
       },
+      "PrivacyActivityResponse" : {
+        "properties" : {
+          "purpose" : {
+            "enum" : [ "receipt_scan", "statement_import", "gmail_import", "weekly_insight", "drive_storage" ],
+            "type" : "string"
+          },
+          "recordedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "terms_accepted", "privacy_acknowledged", "consent_granted", "consent_withdrawn" ],
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "recordedAt", "type", "version" ],
+        "type" : "object"
+      },
       "PrivacyExportRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -2384,6 +2578,18 @@
       },
       "RegisterRequest" : {
         "properties" : {
+          "acceptedTermsVersion" : {
+            "description" : "The version of the Terms the user agreed to. Must be the current one.",
+            "maxLength" : 16,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "acknowledgedPrivacyVersion" : {
+            "description" : "The version of the Privacy Notice the user read. Must be the current one.",
+            "maxLength" : 16,
+            "minLength" : 0,
+            "type" : "string"
+          },
           "email" : {
             "format" : "email",
             "minLength" : 1,
@@ -2394,13 +2600,17 @@
             "minLength" : 1,
             "type" : "string"
           },
+          "legalLanguage" : {
+            "enum" : [ "en", "ms" ],
+            "type" : "string"
+          },
           "password" : {
             "maxLength" : 2147483647,
             "minLength" : 8,
             "type" : "string"
           }
         },
-        "required" : [ "email", "fullName", "password" ],
+        "required" : [ "acceptedTermsVersion", "acknowledgedPrivacyVersion", "email", "fullName", "legalLanguage", "password" ],
         "type" : "object"
       },
       "ResolveAnomalyRequest" : {
@@ -10229,6 +10439,394 @@
         "tags" : [ "insight-controller" ]
       }
     },
+    "/legal/acceptances" : {
+      "post" : {
+        "description" : "For accounts made before these versions. Repeating it changes nothing. 409 when a version is not current.",
+        "operationId" : "confirmLegalDocuments",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalAcceptanceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLegalStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Agree to the current Terms and acknowledge the current Privacy Notice",
+        "tags" : [ "legal-controller" ]
+      }
+    },
+    "/legal/documents/{type}" : {
+      "get" : {
+        "description" : "Public. No account needed.",
+        "operationId" : "getLegalDocument",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "type",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "terms", "privacy" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "language",
+          "required" : false,
+          "schema" : {
+            "default" : "en",
+            "enum" : [ "en", "ms" ],
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLegalDocumentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "security" : [ ],
+        "summary" : "Read the current Terms or Privacy Notice",
+        "tags" : [ "legal-controller" ]
+      }
+    },
+    "/legal/status" : {
+      "get" : {
+        "operationId" : "getLegalStatus",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLegalStatusResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Which legal documents the user has confirmed",
+        "tags" : [ "legal-controller" ]
+      }
+    },
     "/merchants/categorise" : {
       "get" : {
         "operationId" : "categorise",
@@ -11369,6 +11967,383 @@
           }
         },
         "tags" : [ "user-preferences-controller" ]
+      }
+    },
+    "/privacy/activity" : {
+      "get" : {
+        "operationId" : "listPrivacyActivity",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListPrivacyActivityResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "What the user has agreed to, allowed and withdrawn, newest first",
+        "tags" : [ "consent-controller" ]
+      }
+    },
+    "/privacy/consents" : {
+      "get" : {
+        "operationId" : "listConsents",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListConsentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "The user's permissions for optional processing",
+        "tags" : [ "consent-controller" ]
+      }
+    },
+    "/privacy/consents/{purpose}" : {
+      "put" : {
+        "description" : "Withdrawing gmail_import or drive_storage also disconnects that service. Records already in Duit are kept.",
+        "operationId" : "setConsent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "purpose",
+          "required" : true,
+          "schema" : {
+            "enum" : [ "receipt_scan", "statement_import", "gmail_import", "weekly_insight", "drive_storage" ],
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConsentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListConsentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "summary" : "Give or withdraw one permission",
+        "tags" : [ "consent-controller" ]
       }
     },
     "/privacy/delete-account" : {
