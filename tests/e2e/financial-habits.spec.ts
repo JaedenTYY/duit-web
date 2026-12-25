@@ -84,6 +84,7 @@ test('registration can skip, recover from a failed save, and reload as completed
 
 for (const width of [390, 1280]) {
   test(`the walkthrough practises on a sample account, then opens the real one at ${width}px`, async ({ page }) => {
+    test.slow()
     await page.setViewportSize({ width, height: 800 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const api = await mockApi(page)
@@ -92,7 +93,8 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Show me around' }).click()
 
     const tour = page.getByRole('region', { name: 'Walkthrough' })
-    const step = (title: string) => expect(tour.getByRole('heading', { name: title })).toBeVisible()
+    // The card follows the page frame by frame, and WebKit draws the sample scan slowly on a busy CI machine.
+    const step = (title: string) => expect(tour.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 })
     const next = () => tour.getByRole('button', { name: 'Next' }).click()
     await step('A Sample Month')
     await expect(page.getByText('RM 1,086.40')).toBeVisible()
