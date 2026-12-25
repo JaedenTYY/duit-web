@@ -6,6 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type RemoveBillParticipantParams = {
-expectedAllocationVersion: number;
-};
+export interface AddBillItemRequest {
+  /** @pattern ^[0-9]{1,8}([.][0-9]{1,4})?$ */
+  lineTotal: string;
+  /**
+     * @minLength 0
+     * @maxLength 255
+     */
+  name: string;
+}

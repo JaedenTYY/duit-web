@@ -13,5 +13,4 @@ export interface AddBillParticipantRequest {
      * @maxLength 120
      */
   displayName: string;
-  expectedAllocationVersion: number;
 }

@@ -303,9 +303,10 @@ function save() {
 
 <style scoped>
 .avatar-page {
+  --page-gap: 20px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--page-gap);
   max-width: 560px;
 }
 
@@ -361,7 +362,7 @@ function save() {
 }
 
 .avatar-tabs button {
-  height: 40px;
+  height: 48px;
   padding: 0 12px;
   border: 0;
   border-radius: var(--radius-btn);

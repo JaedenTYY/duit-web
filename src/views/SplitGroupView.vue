@@ -11,7 +11,7 @@ import {
   setSplitGroupBillPayer,
   updateSplitGroup,
 } from '@/api/generated/split-group-controller/split-group-controller'
-import { getBill, setBillDiscount } from '@/api/generated/bill-controller/bill-controller'
+import { setBillDiscount } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestSplitGroup,
   joinSplitGroup,
@@ -24,7 +24,7 @@ import type {
 } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
-import { validateFxRateInput } from '@/utils/financialDecimal'
+import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 import { collectReminder, payReminder, shareMessage } from '@/utils/shareMessage'
 import AddPersonSheet from '@/components/bill/AddPersonSheet.vue'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
@@ -34,6 +34,8 @@ import SplitInvite from '@/components/bill/SplitInvite.vue'
 import { useAuthStore } from '@/stores/auth'
 import AppSheet from '@/components/shared/AppSheet.vue'
 import CurrencyPicker from '@/components/shared/CurrencyPicker.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
+import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 
 const route = useRoute()
@@ -98,8 +100,16 @@ function money(amount: string) {
   return formatCurrency(amount, group.value?.currency ?? 'MYR')
 }
 
+/** What someone handed over for the receipts, whether or not every item is claimed yet. */
+function paidBy(memberId: string) {
+  const bills = group.value?.bills.filter((bill) => (bill.paidByMemberId ?? ownerMemberId.value) === memberId) ?? []
+  return addDecimalStrings(bills.map((bill) => bill.totalAmount))
+}
+
+const wrongLink = ref(false)
 async function load() {
   error.value = null
+  wrongLink.value = false
   try {
     if (ownerGroupId.value) {
       group.value = (await getSplitGroup(ownerGroupId.value)).data
@@ -111,9 +121,8 @@ async function load() {
   } catch (failure) {
     const details = extractApiFailure(failure)
     // A mistyped link gives 400 (not an id) or 404; neither API message means anything to a person.
-    error.value = details.status === 400 || details.status === 404
-      ? "This group doesn't exist. Check the link."
-      : apiFailureMessage(details, 'Could not load this group')
+    wrongLink.value = details.status === 400 || details.status === 404
+    error.value = wrongLink.value ? 'Check the link with the person who shared it.' : apiFailureMessage(details, 'Could not load this group')
   }
 }
 
@@ -180,9 +189,7 @@ function setDiscount(bill: SplitGroupBillResponse, discountAmount: string) {
   const id = ownerGroupId.value
   if (!id) return
   void run(async () => {
-    // Friends picking items move the version on, and this page is not live, so read it now.
-    const { allocationVersion } = (await getBill(bill.billId)).data
-    await setBillDiscount(bill.billId, { discountAmount, expectedAllocationVersion: allocationVersion })
+    await setBillDiscount(bill.billId, { discountAmount })
     return getSplitGroup(id)
   }, 'Could not save the discount')
 }
@@ -253,7 +260,16 @@ function toggleOpen() {
       </template>
     </PageHeader>
 
-    <ErrorBanner class="mb-5" :message="adding || removing ? null : error" />
+    <EmptyState
+      v-if="!group && error"
+      icon="users"
+      title="Group unavailable"
+      :message="error"
+      :action-label="wrongLink ? undefined : 'Try again'"
+      @action="load"
+    />
+    <LoadingSkeleton v-else-if="!group" />
+    <ErrorBanner v-else class="mb-5" :message="adding || removing ? null : error" />
 
     <SplitInvite v-if="needsJoin" :busy="busy" :disabled="!isOpen" @guest="joinAsGuest" @account="joinAsAccount" />
 
@@ -285,7 +301,7 @@ function toggleOpen() {
               </span>
             </li>
           </ul>
-          <p v-else>Everyone is even so far.</p>
+          <p v-else-if="!hasUnclaimed">Everyone is even so far.</p>
           <p v-if="reminderNote" role="status" class="group-note">{{ reminderNote }}</p>
           <p v-if="hasUnclaimed" class="group-warning">
             {{ money(group.unclaimedTotal) }} isn't claimed by anyone yet, so it isn't counted.
@@ -357,7 +373,7 @@ function toggleOpen() {
                 {{ names.get(balance.memberId) }}
                 <small v-if="balance.memberId === viewer?.id">(you)</small>
               </span>
-              <span class="group-sub">paid {{ money(balance.paid) }} · share {{ money(balance.owed) }}</span>
+              <span class="group-sub">paid {{ money(paidBy(balance.memberId)) }} · share {{ money(balance.owed) }}</span>
               <span v-if="isOwner && isOpen && added.has(balance.memberId)" class="group-remind">
                 <button
                   type="button"
@@ -415,9 +431,10 @@ function toggleOpen() {
   padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(40px + env(safe-area-inset-bottom, 0px));
 }
 main {
+  --page-gap: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--page-gap);
 }
 .group-layout {
   display: grid;

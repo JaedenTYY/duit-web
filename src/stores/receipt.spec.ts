@@ -212,6 +212,7 @@ function meta() {
 
 function apiError(code: string, message: string) {
   return {
+    isAxiosError: true,
     response: {
       status: 422,
       data: { error: { code, message, requestId: REQUEST_ID } },

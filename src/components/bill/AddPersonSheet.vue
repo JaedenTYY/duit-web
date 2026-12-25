@@ -16,7 +16,7 @@ const name = ref('')
         Name
         <input v-model="name" required maxlength="120" autocomplete="off" placeholder="e.g. Mei" />
       </label>
-      <p>For someone without a phone. You pick their items.</p>
+      <p>You pick their items for them.</p>
       <button type="submit" class="btn b1" :disabled="busy || !name.trim()">Add</button>
     </form>
   </AppSheet>

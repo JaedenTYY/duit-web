@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue'
+import { isAxiosError } from 'axios'
 import { defineStore } from 'pinia'
 import {
+  addBillItem as addBillItemContract,
   addBillParticipant as addBillParticipantContract,
   answerPayerQr as answerPayerQrContract,
   getBill as getBillContract,
@@ -8,17 +10,20 @@ import {
   joinSharedBill as joinSharedBillContract,
   markPaid as markPaidContract,
   recordSharedBillExpense as recordSharedBillExpenseContract,
+  removeBillItem as removeBillItemContract,
   removeBillParticipant as removeBillParticipantContract,
   renewGuestLink as renewGuestLinkContract,
   setBillDiscount as setBillDiscountContract,
   setBillPayer as setBillPayerContract,
+  setPayerQr as setPayerQrContract,
   setPaymentQrProfile as setPaymentQrProfileContract,
   updateBillItems as updateBillItemsContract,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestBill as getGuestBillContract,
+  getGuestPicks as getGuestPicksContract,
   join as joinGuestBillContract,
-  selectItems as selectGuestItemsContract,
+  pickBillItem as pickBillItemContract,
   summary as getGuestSummaryContract,
 } from '@/api/generated/guest-bill-controller/guest-bill-controller'
 import {
@@ -29,11 +34,13 @@ import {
 } from '@/api/generated/payment-qr-profile-controller/payment-qr-profile-controller'
 import type { Bill, GuestBill, GuestBillSummary, PaymentQrProfile } from '@/types'
 import type {
+  AddBillItemRequest,
   CreatePaymentQrProfileRequest,
+  GuestPicksResponse,
   UpdateBillItemRequest,
   UpdatePaymentQrProfileRequest,
 } from '@/api/generated/model'
-import { OWNER } from '@/utils/billShares'
+import { OWNER, tapKey, WAYS } from '@/utils/billShares'
 import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import {
@@ -72,19 +79,52 @@ export const useBillStore = defineStore('bill', () => {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
+  // Shares that were tapped and are not saved yet, by item for a guest and by tapKey for the owner. Pages show these first.
+  const taps = ref<Record<string, number>>({})
   let ownerBillFetchGeneration = 0
   let guestBillFetchGeneration = 0
+  // Saving who paid, a QR or an added share leaves the bill's version as it was. A refresh asked for before that is out of date.
+  let saves = 0
 
   const shareUrl = computed(() => {
     if (!bill.value?.shareToken) return ''
     return `${window.location.origin}/guest/bills/${bill.value.shareToken}`
   })
 
+  const savingTaps = computed(() => Object.keys(taps.value).length > 0)
+
+  /**
+   * Sends one tap at a time for each thing tapped. Tapping it again meanwhile only sends where it ended up.
+   * `failed` says what went wrong before the tap is put back, so nobody moves on from a tap that was not saved.
+   */
+  async function saveTap(
+    key: string, shares: number, send: (shares: number) => Promise<void>, failed: (requestError: unknown) => Promise<void>,
+  ): Promise<void> {
+    let refreshed: Promise<void> | undefined
+    const pending = taps.value
+    const sending = key in pending
+    pending[key] = shares
+    if (sending) return
+    try {
+      let sent: number | undefined
+      while (pending[key] !== sent) {
+        sent = pending[key]
+        await send(sent!)
+      }
+    } catch (requestError: unknown) {
+      refreshed = failed(requestError)
+    } finally {
+      delete pending[key]
+    }
+    await refreshed
+  }
+
   async function fetchBill(id: string): Promise<Bill> {
     const scope = captureUserScopeEpoch()
     const generation = ++ownerBillFetchGeneration
     if (bill.value?.id !== id) {
       bill.value = null
+      taps.value = {}
       saving.value = false
     }
     loading.value = true
@@ -94,8 +134,8 @@ export const useBillStore = defineStore('bill', () => {
       const response = await getBillContract(id)
       throwIfUserScopeStale(scope)
       throwIfOwnerBillRequestStale(id, generation)
-      bill.value = response.data
-      return bill.value
+      applyBill(response.data)
+      return response.data
     } catch (requestError: unknown) {
       if (isUserScopeStaleError(requestError) || isGuestRequestStaleError(requestError)) throw requestError
       if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
@@ -108,16 +148,23 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
+  /** Answers can overtake each other, so an older one never replaces a newer one. */
+  function applyBill(next: Bill): void {
+    const current = bill.value
+    if (current?.id === next.id) {
+      if (next.allocationVersion < current.allocationVersion) return
+      if (next.allocationVersion === current.allocationVersion &&
+          Date.parse(next.expiresAt) < Date.parse(current.expiresAt)) return
+    }
+    bill.value = next
+  }
+
   async function refreshOwnerSnapshot(id: string): Promise<void> {
     const scope = captureUserScopeEpoch()
-    const response = await getBillContract(id)
-    const current = bill.value
-    if (!isCurrentUserScope(scope) || current?.id !== id) return
-    const next = response.data
-    if (next.allocationVersion < current.allocationVersion) return
-    if (next.allocationVersion === current.allocationVersion &&
-        Date.parse(next.expiresAt) < Date.parse(current.expiresAt)) return
-    bill.value = next
+    const before = saves
+    const { data } = await getBillContract(id)
+    // The owner's own change is announced to their page too, so another refresh follows it.
+    if (before === saves && isCurrentOwnerBill(scope, id)) applyBill(data)
   }
 
   async function fetchParticipants(id: string): Promise<void> {
@@ -132,146 +179,106 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
-  async function renewGuestLink(billId: string): Promise<void> {
-    const scope = captureUserScopeEpoch()
-    const generation = ownerBillFetchGeneration
-    saving.value = true
-    error.value = null
-    try {
-      const response = await renewGuestLinkContract(billId)
-      if (isCurrentOwnerMutation(scope, billId, generation)) {
-        bill.value = response.data
-        ownerTerminalState.value = null
-      }
-    } catch (requestError: unknown) {
-      if (isCurrentOwnerMutation(scope, billId, generation)) {
-        error.value = extractError(requestError, 'Failed to renew the guest link')
-      }
-    } finally {
-      if (isCurrentOwnerBill(scope, billId)) saving.value = false
-    }
-  }
-
-  async function markPaid(billId: string, participantId: string, isPaid: boolean): Promise<void> {
-    const scope = captureUserScopeEpoch()
-    const ownerGeneration = ownerBillFetchGeneration
-    const expectedAllocationVersion = bill.value?.allocationVersion
-    if (expectedAllocationVersion === undefined) {
-      throw new Error('Load the latest bill before updating paid status')
-    }
-    saving.value = true
-    error.value = null
-    try {
-      const response = await markPaidContract(billId, {
-        participantId,
-        isPaid,
-        expectedAllocationVersion
-      })
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
-      if (bill.value?.id === billId) {
-        bill.value.allocationVersion = response.data.allocationVersion
-        const index = bill.value.participants.findIndex(p => p.id === participantId)
-        if (index >= 0) {
-          bill.value.participants[index] = response.data
-        }
-      }
-    } catch (requestError: unknown) {
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
-      await refetchOnStaleBill(billId, requestError)
-      if (!isCurrentOwnerBill(scope, billId)) return
-      error.value = billMutationError(requestError, 'Failed to update paid status')
-      throw requestError
-    } finally {
-      if (isCurrentOwnerBill(scope, billId)) saving.value = false
-    }
-  }
-
-  async function setBillPaymentProfile(billId: string, paymentQrProfileId: string | null): Promise<void> {
-    const scope = captureUserScopeEpoch()
-    const ownerGeneration = ownerBillFetchGeneration
-    const expectedAllocationVersion = bill.value?.allocationVersion
-    if (expectedAllocationVersion === undefined) {
-      throw new Error('Load the latest bill before updating payment QR')
-    }
-    saving.value = true
-    error.value = null
-    try {
-      const response = await setPaymentQrProfileContract(billId, {
-        paymentQrProfileId: paymentQrProfileId ?? undefined,
-        expectedAllocationVersion
-      })
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
-      bill.value = response.data
-    } catch (requestError: unknown) {
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return
-      await refetchOnStaleBill(billId, requestError)
-      if (!isCurrentOwnerBill(scope, billId)) return
-      error.value = billMutationError(requestError, 'Failed to update payment QR')
-      throw requestError
-    } finally {
-      if (isCurrentOwnerBill(scope, billId)) saving.value = false
-    }
-  }
-
   /** An owner's change that answers with the whole bill. False, with `error` set, when it was not saved. */
-  async function changeBill(
-    billId: string,
-    fallback: string,
-    change: (expectedAllocationVersion: number) => Promise<{ data: Bill }>,
-  ): Promise<boolean> {
+  async function changeBill(billId: string, fallback: string, change: () => Promise<{ data: Bill }>): Promise<boolean> {
     const scope = captureUserScopeEpoch()
-    const ownerGeneration = ownerBillFetchGeneration
-    const expectedAllocationVersion = bill.value?.allocationVersion
-    if (expectedAllocationVersion === undefined) {
-      throw new Error('Load the latest bill before changing it')
-    }
     saving.value = true
     error.value = null
     try {
-      const response = await change(expectedAllocationVersion)
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return false
-      bill.value = response.data
+      const { data } = await change()
+      if (!isCurrentOwnerBill(scope, billId)) return false
+      saves += 1
+      applyBill(data)
       return true
     } catch (requestError: unknown) {
-      if (!isCurrentOwnerMutation(scope, billId, ownerGeneration)) return false
-      await refetchOnStaleBill(billId, requestError)
-      if (!isCurrentOwnerBill(scope, billId)) return false
-      error.value = billMutationError(requestError, fallback)
+      await showOwnerFailure(scope, billId, requestError, fallback)
       return false
     } finally {
       if (isCurrentOwnerBill(scope, billId)) saving.value = false
     }
   }
 
-  const setDiscount = (billId: string, discountAmount: string) =>
-    changeBill(billId, 'Could not save the discount', (expectedAllocationVersion) =>
-      setBillDiscountContract(billId, { discountAmount, expectedAllocationVersion }))
+  async function showOwnerFailure(scope: number, billId: string, requestError: unknown, fallback: string): Promise<void> {
+    if (!isCurrentOwnerBill(scope, billId)) return
+    error.value = billMutationError(requestError, fallback)
+    // Whatever got in the way, such as a friend's tap, should be on the page next to the reason.
+    await refreshOwnerSnapshot(billId).catch(() => undefined)
+  }
 
-  /** Shares given to OWNER put the owner on their own bill first. */
-  const updateItems = (billId: string, items: UpdateBillItemRequest[]) =>
-    changeBill(billId, 'Could not save that change', async (expectedAllocationVersion) => {
-      if (!items.some((item) => item.shares?.[OWNER])) {
-        return updateBillItemsContract(billId, { items, expectedAllocationVersion })
-      }
-      await joinSharedBillContract(bill.value!.shareToken)
-      const mine = (await getBillContract(billId)).data.participants.find((participant) => participant.isOwner)!.id
-      return updateBillItemsContract(billId, {
-        items: items.map((item) => {
-          const { [OWNER]: own, ...shares } = item.shares ?? {}
-          return own ? { ...item, shares: { ...shares, [mine]: own } } : item
-        }),
-        // Joining was one change. Anyone else's change in between is still a conflict.
-        expectedAllocationVersion: expectedAllocationVersion + 1,
-      })
+  async function renewGuestLink(billId: string): Promise<void> {
+    if (await changeBill(billId, 'Could not renew the link', () => renewGuestLinkContract(billId))) {
+      ownerTerminalState.value = null
+    }
+  }
+
+  const markPaid = (billId: string, participantId: string, isPaid: boolean) =>
+    changeBill(billId, 'Could not change who has paid', async () => {
+      // The amount on the owner's screen is what they are confirming. The API refuses it if it has changed since.
+      const amount = bill.value?.participants.find((participant) => participant.id === participantId)?.totalOwed
+      await markPaidContract(billId, { participantId, isPaid, amount })
+      return getBillContract(billId)
     })
 
+  const setBillPaymentProfile = (billId: string, paymentQrProfileId: string | null) =>
+    changeBill(billId, 'Could not change the QR', () =>
+      setPaymentQrProfileContract(billId, { paymentQrProfileId: paymentQrProfileId ?? undefined }))
+
+  /** The QR of someone who paid but has no account, for this split only. Left out, it is taken off again. */
+  const setPayerQr = (billId: string, qrImageUrl?: string) =>
+    changeBill(billId, 'Could not save that QR', () => setPayerQrContract(billId, { qrImageUrl }))
+
+  const setDiscount = (billId: string, discountAmount: string) =>
+    changeBill(billId, 'Could not save the discount', () => setBillDiscountContract(billId, { discountAmount }))
+
+  const addItem = (billId: string, item: AddBillItemRequest) =>
+    changeBill(billId, 'Could not add that item', () => addBillItemContract(billId, item))
+
+  const removeItem = (billId: string, itemId: string) =>
+    changeBill(billId, 'Could not remove that item', () => removeBillItemContract(billId, itemId))
+
+  const updateItems = (billId: string, items: UpdateBillItemRequest[]) =>
+    changeBill(billId, 'Could not save that change', () => sendItems(billId, items))
+
+  /** Swaps OWNER for the owner's own ID on the bill. Their first share puts them on it. */
+  async function sendItems(billId: string, items: UpdateBillItemRequest[]): Promise<{ data: Bill }> {
+    const myId = (current?: Bill | null) => current?.participants.find((participant) => participant.isOwner)?.id
+    let mine = myId(bill.value)
+    if (!mine && items.some((item) => item.shares?.[OWNER])) {
+      await joinSharedBillContract(bill.value!.shareToken)
+      mine = myId((await getBillContract(billId)).data)
+    }
+    return updateBillItemsContract(billId, {
+      items: items.map((item) => {
+        if (item.shares?.[OWNER] === undefined) return item
+        const { [OWNER]: own, ...shares } = item.shares
+        return { ...item, shares: mine ? { ...shares, [mine]: own } : shares }
+      }),
+    })
+  }
+
+  async function tapItem(
+    billId: string, key: string, count: number, change: (count: number) => UpdateBillItemRequest,
+  ): Promise<void> {
+    const scope = captureUserScopeEpoch()
+    error.value = null
+    await saveTap(key, count, async (latest) => {
+      const { data } = await sendItems(billId, [change(latest)])
+      if (isCurrentOwnerBill(scope, billId)) applyBill(data)
+    }, (requestError) => showOwnerFailure(scope, billId, requestError, 'That tap was not saved. Try again.'))
+  }
+
+  /** One tap on a face: this person now has `shares` of the item, 0 to take them off. */
+  const giveItem = (billId: string, itemId: string, personId: string, shares: number) =>
+    tapItem(billId, tapKey(itemId, personId), shares, (latest) => ({ itemId, shares: { [personId]: latest } }))
+
+  const splitItem = (billId: string, itemId: string, ways: number) =>
+    tapItem(billId, tapKey(itemId, WAYS), ways, (latest) => ({ itemId, shareCount: latest }))
+
   const addPerson = (billId: string, displayName: string) =>
-    changeBill(billId, 'Could not add that person', (expectedAllocationVersion) =>
-      addBillParticipantContract(billId, { displayName, expectedAllocationVersion }))
+    changeBill(billId, 'Could not add that person', () => addBillParticipantContract(billId, { displayName }))
 
   const removePerson = (billId: string, participantId: string) =>
-    changeBill(billId, 'Could not remove that person', (expectedAllocationVersion) =>
-      removeBillParticipantContract(billId, participantId, { expectedAllocationVersion }))
+    changeBill(billId, 'Could not remove that person', () => removeBillParticipantContract(billId, participantId))
 
   /** No participant means the owner paid. */
   const setPayer = (billId: string, participantId?: string) =>
@@ -374,9 +381,7 @@ export const useBillStore = defineStore('bill', () => {
     } catch (requestError: unknown) {
       if (isGuestRequestStaleError(requestError)) throw requestError
       throwIfGuestBillRequestStale(shareToken, generation)
-      guestTerminalState.value = billTerminalState(requestError)
-      clearGuestCapabilityIfPermanent(shareToken, requestError)
-      error.value = guestTerminalState.value?.message ?? extractError(requestError, 'This bill split is unavailable')
+      showGuestFailure(shareToken, requestError, 'This bill split is unavailable')
       throw requestError
     } finally {
       if (isCurrentGuestBillRequest(shareToken, generation)) loading.value = false
@@ -410,13 +415,11 @@ export const useBillStore = defineStore('bill', () => {
       if (failure.code === 'ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409') {
         error.value = 'This join attempt is already tied to another name. Use the existing participant session if available, or reload the link before trying again.'
       } else {
-        guestTerminalState.value = billTerminalState(requestError)
-        clearGuestCapabilityIfPermanent(shareToken, requestError)
-        error.value = guestTerminalState.value?.message ?? extractError(requestError, 'Failed to join bill')
+        showGuestFailure(shareToken, requestError, 'Could not join this split')
       }
       throw requestError
     } finally {
-      if (isCurrentGuestBillRequest(shareToken, generation)) saving.value = false
+      if (guestShareToken.value === shareToken) saving.value = false
     }
   }
 
@@ -450,13 +453,16 @@ export const useBillStore = defineStore('bill', () => {
     error.value = null
     try {
       const { data } = await recordSharedBillExpenseContract(shareToken, { participantToken: participantToken.value, fxRate })
-      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) guestSummary.value = data
+      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
+        saves += 1
+        guestSummary.value = data
+      }
     } catch (requestError: unknown) {
       if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
         const { code } = extractApiFailure(requestError)
         error.value = code === 'ERR_BILL_004'
             ? 'Your items are saved, but this name on the split belongs to another Duit account.'
-            : billMutationError(requestError, 'Your items are saved, but your share could not be added to your expenses')
+            : billMutationError(requestError, 'Your items are saved, but your share is not in your expenses yet. Try again.')
       }
       throw requestError
     } finally {
@@ -473,7 +479,10 @@ export const useBillStore = defineStore('bill', () => {
     error.value = null
     try {
       const { data } = await answerPayerQrContract(shareToken, { participantToken: participantToken.value, show })
-      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) guestSummary.value = data
+      if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
+        saves += 1
+        guestSummary.value = data
+      }
     } catch (requestError: unknown) {
       if (isCurrentUserScope(scope) && isCurrentGuestBillRequest(shareToken, generation)) {
         error.value = extractError(requestError, 'Could not save your answer')
@@ -483,41 +492,54 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
-  // quantities: shares per item ("2" of 3); an item left out is shared equally.
-  async function selectGuestItems(shareToken: string, itemIds: string[], quantities: Record<string, string> = {}): Promise<void> {
-    const generation = guestBillFetchGeneration
-    if (!isCurrentGuestBillRequest(shareToken, generation)) return
-    if (!participantToken.value) {
-      throw new Error('Join the bill before selecting items')
-    }
-    const requestParticipantToken = participantToken.value
-    const expectedAllocationVersion = guestSummary.value?.allocationVersion ?? guestBill.value?.allocationVersion
-    if (expectedAllocationVersion === undefined) {
-      throw new Error('Load the latest bill before selecting items')
-    }
-    saving.value = true
+  /** One tap, saved by itself: this person now has `shares` of an item, 0 to put it back. */
+  async function pickItem(itemId: string, shares: number): Promise<void> {
+    const shareToken = guestShareToken.value
+    const participant = participantToken.value
+    if (!shareToken || !participant) return
     error.value = null
+    await saveTap(itemId, shares, async (latest) => {
+      const { data } = await pickBillItemContract(shareToken, { participantToken: participant, itemId, shares: latest })
+      if (isCurrentGuest(shareToken, participant)) applyPicks(data)
+    }, async (requestError) => {
+      if (!isCurrentGuest(shareToken, participant)) return
+      showGuestFailure(shareToken, requestError, 'That tap was not saved. Try again.')
+      // Shows what got in the way, such as a friend who took the last one.
+      await refreshPicks().catch(() => undefined)
+    })
+  }
+
+  /** What everyone has right now, for a page that stays open while friends tap. */
+  async function refreshPicks(): Promise<void> {
+    const shareToken = guestShareToken.value
+    const participant = participantToken.value
+    if (!shareToken || !participant) return
+    // Opening the page got the bill but not this person's part, so that comes first.
+    if (!guestSummary.value) await fetchGuestSummary(shareToken)
+    const before = saves
     try {
-      const response = await selectGuestItemsContract(shareToken, {
-        participantToken: requestParticipantToken,
-        itemIds,
-        quantities,
-        expectedAllocationVersion
-      })
-      if (!isCurrentGuestBillRequest(shareToken, generation) || participantToken.value !== requestParticipantToken) return
-      guestSummary.value = response.data
-      await refreshGuestBillSnapshot(shareToken).catch(() => undefined)
+      const { data } = await getGuestPicksContract(shareToken, { 'X-Participant-Token': participant })
+      if (!isCurrentGuest(shareToken, participant)) return
+      if (before !== saves) return await refreshPicks()
+      applyPicks(data)
     } catch (requestError: unknown) {
-      if (!isCurrentGuestBillRequest(shareToken, generation) || participantToken.value !== requestParticipantToken) return
-      await refetchGuestOnStaleBill(shareToken, requestError)
-      if (!isCurrentGuestBillRequest(shareToken, generation) || participantToken.value !== requestParticipantToken) return
-      guestTerminalState.value = billTerminalState(requestError)
-      clearGuestCapabilityIfPermanent(shareToken, requestError)
-      error.value = guestTerminalState.value?.message ?? billMutationError(requestError, 'Failed to update selected items')
-      throw requestError
-    } finally {
-      if (isCurrentGuestBillRequest(shareToken, generation) && participantToken.value === requestParticipantToken) saving.value = false
+      // A dropped connection puts itself right with the next change. Only the end of this person's part needs saying.
+      if (isCurrentGuest(shareToken, participant) && endsGuestPart(requestError)) {
+        showGuestFailure(shareToken, requestError, 'This bill split is unavailable')
+      }
     }
+  }
+
+  function applyPicks({ bill: next, ...mine }: GuestPicksResponse): void {
+    if (next.allocationVersion < (guestBill.value?.allocationVersion ?? 0)) return
+    guestBill.value = next
+    if (guestSummary.value) {
+      guestSummary.value = { ...guestSummary.value, ...mine, allocationVersion: next.allocationVersion }
+    }
+  }
+
+  function isCurrentGuest(shareToken: string, participant: string): boolean {
+    return guestShareToken.value === shareToken && participantToken.value === participant
   }
 
   async function refreshGuestBillSnapshot(
@@ -537,15 +559,17 @@ export const useBillStore = defineStore('bill', () => {
   ): Promise<void> {
     if (!participantToken.value) return
     const requestParticipantToken = participantToken.value
+    const before = saves
     const response = await getGuestSummaryContract(shareToken, { 'X-Participant-Token': requestParticipantToken })
-    if (isCurrentGuestBillRequest(shareToken, generation) && participantToken.value === requestParticipantToken) {
-      guestSummary.value = response.data
-    }
+    if (!isCurrentGuestBillRequest(shareToken, generation) || participantToken.value !== requestParticipantToken) return
+    if (before !== saves) return fetchGuestSummary(shareToken, generation)
+    if (response.data.allocationVersion >= (guestSummary.value?.allocationVersion ?? 0)) guestSummary.value = response.data
   }
 
   function resetOwnerBill() {
     ownerBillFetchGeneration += 1
     bill.value = null
+    taps.value = {}
     ownerTerminalState.value = null
     error.value = null
   }
@@ -557,6 +581,7 @@ export const useBillStore = defineStore('bill', () => {
     participantToken.value = null
     guestShareToken.value = null
     guestTerminalState.value = null
+    taps.value = {}
     error.value = null
   }
 
@@ -591,12 +616,6 @@ export const useBillStore = defineStore('bill', () => {
     }
   }
 
-  function isCurrentOwnerMutation(scope: number, billId: string, generation: number): boolean {
-    return isCurrentUserScope(scope) &&
-      generation === ownerBillFetchGeneration &&
-      bill.value?.id === billId
-  }
-
   function isCurrentOwnerBill(scope: number, billId: string): boolean {
     return isCurrentUserScope(scope) && bill.value?.id === billId
   }
@@ -621,36 +640,19 @@ export const useBillStore = defineStore('bill', () => {
     return generated
   }
 
-  async function refetchOnStaleBill(billId: string, requestError: unknown): Promise<void> {
-    const failure = extractApiFailure(requestError)
-    if (failure.code === 'ERR_BILL_STALE_409') {
-      await fetchBill(billId).catch(() => undefined)
-    }
-  }
-
-  async function refetchGuestOnStaleBill(shareToken: string, requestError: unknown): Promise<void> {
-    const failure = extractApiFailure(requestError)
-    if (failure.code === 'ERR_BILL_STALE_409') {
-      await fetchGuestBill(shareToken).catch(() => undefined)
-    } else if (failure.code === 'ERR_BILL_ITEM_TAKEN_409') {
-      // Only the item list, so "2 of 3 taken" updates while the guest keeps their picks and sees why.
-      await refreshGuestBillSnapshot(shareToken).catch(() => undefined)
-    }
-  }
-
   function billMutationError(requestError: unknown, fallback: string): string {
     const failure = extractApiFailure(requestError)
     if (failure.code === 'ERR_BILL_STALE_409') {
-      return 'This bill changed before your update was saved. Review the latest split, then try again.'
+      return 'Their share just changed. Check the new amount, then mark it again.'
     }
     if (failure.code === 'ERR_BILL_ITEM_TAKEN_409') {
-      return 'Someone already claimed some of that. The list now shows what is left, so pick a smaller number.'
+      return 'Someone else took that first.'
     }
     if (failure.code === 'ERR_BILL_PAID_ALLOCATION_CONFLICT_409') {
       return "Someone on this split is already marked paid, so this can't change. Mark them unpaid first."
     }
     if (failure.code === 'ERR_RECEIPT_CONFLICT_409') {
-      return 'Your items are saved. This receipt is already in your expenses, so it was not added again.'
+      return 'This receipt is already in your expenses, so it was not added again.'
     }
     return extractError(requestError, fallback)
   }
@@ -680,15 +682,25 @@ export const useBillStore = defineStore('bill', () => {
     localStorage.removeItem(joinOperationKey(shareToken))
   }
 
-  function clearGuestCapabilityIfPermanent(shareToken: string, requestError: unknown): void {
-    const failure = extractApiFailure(requestError)
-    if (guestTerminalState.value || failure.status === 403 || failure.status === 404) {
-      clearGuestCapabilityForShareToken(shareToken)
-    }
+  /** The split ended, or this person was taken off it, so trying again cannot help. */
+  function endsGuestPart(requestError: unknown): boolean {
+    const { status } = extractApiFailure(requestError)
+    return billTerminalState(requestError) !== null || status === 403 || status === 404
+  }
+
+  function showGuestFailure(shareToken: string, requestError: unknown, fallback: string): void {
+    guestTerminalState.value = billTerminalState(requestError)
+    if (endsGuestPart(requestError)) clearGuestCapabilityForShareToken(shareToken)
+    const { code } = extractApiFailure(requestError)
+    error.value = guestTerminalState.value?.message ??
+      (code === 'ERR_BILL_005' ? "You're not on this split any more. Join again to pick your items."
+        : code === 'ERR_BILL_PAID_ALLOCATION_CONFLICT_409' ? "You're marked as paid, so your items can't change."
+          : billMutationError(requestError, fallback))
   }
 
   function extractError(requestError: unknown, fallback: string): string {
-    if (requestError && typeof requestError === 'object' && 'response' in requestError) {
+    // A dropped connection has no answer to read, and "Network Error" helps nobody.
+    if (isAxiosError(requestError)) {
       const failure = extractApiFailure(requestError)
       return apiFailureMessage(
         { ...failure, message: normalizeReceiptUploadError(failure.message) },
@@ -713,6 +725,8 @@ export const useBillStore = defineStore('bill', () => {
     loading,
     saving,
     error,
+    taps,
+    savingTaps,
     shareUrl,
     fetchBill,
     refreshOwnerSnapshot,
@@ -720,8 +734,13 @@ export const useBillStore = defineStore('bill', () => {
     renewGuestLink,
     markPaid,
     setBillPaymentProfile,
+    setPayerQr,
     setDiscount,
+    addItem,
+    removeItem,
     updateItems,
+    giveItem,
+    splitItem,
     addPerson,
     removePerson,
     setPayer,
@@ -735,7 +754,8 @@ export const useBillStore = defineStore('bill', () => {
     joinAsUser,
     recordShare,
     answerPayerQr,
-    selectGuestItems,
+    pickItem,
+    refreshPicks,
     fetchGuestSummary,
     resetOwnerBill,
     resetGuestBill,

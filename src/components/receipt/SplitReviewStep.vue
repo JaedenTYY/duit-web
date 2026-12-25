@@ -2,10 +2,11 @@
 import { computed, onMounted, ref } from 'vue'
 import {
   createFromReviewedReceipt,
+  getBill,
   joinSharedBill,
   recordSharedBillExpense,
+  updateBillItems,
 } from '@/api/generated/bill-controller/bill-controller'
-import { selectItems } from '@/api/generated/guest-bill-controller/guest-bill-controller'
 import { addSplitGroupBill, getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
 import type { BillResponse, SplitGroupResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
@@ -98,20 +99,18 @@ onMounted(() => { loadGroup().catch(() => undefined) })
 
 /** Puts the owner on their own bill with the items they ticked, and their part in their expenses. */
 async function claimMine(bill: BillResponse, ticked: DraftItem[]) {
+  const { data: { participantToken } } = await joinSharedBill(bill.shareToken)
+  const me = (await getBill(bill.id)).data.participants.find((person) => person.isOwner)!.id
   const unclaimed = [...bill.items]
-  const itemIds: string[] = []
-  const quantities: Record<string, string> = {}
-  for (const item of ticked) {
+  const mine = ticked.flatMap((item) => {
     // Matched by what they say: saved items can come back in another order.
     const at = unclaimed.findIndex((saved) =>
       saved.name === item.name && Number(saved.quantity) === Number(item.quantity) && Number(saved.unitPrice) === Number(item.unitPrice))
-    if (at < 0) continue
+    if (at < 0) return []
     const [saved] = unclaimed.splice(at, 1)
-    itemIds.push(saved.id)
-    if (units(item) > 1) quantities[saved.id] = String(Math.min(item.units, units(item)))
-  }
-  const { data: { participantToken, summary } } = await joinSharedBill(bill.shareToken)
-  await selectItems(bill.shareToken, { participantToken, itemIds, quantities, expectedAllocationVersion: summary.allocationVersion })
+    return [{ itemId: saved!.id, shares: { [me]: Math.min(item.units, units(item)) } }]
+  })
+  await updateBillItems(bill.id, { items: mine })
   await recordSharedBillExpense(bill.shareToken, { participantToken, fxRate: needsFxRate.value ? fxRate.value : undefined })
 }
 

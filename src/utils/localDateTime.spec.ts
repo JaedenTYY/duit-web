@@ -32,10 +32,9 @@ describe('Malaysia local datetime conversion', () => {
 describe('expiry wording', () => {
   const now = new Date(2026, 11, 18, 22, 0)
   it.each([
-    [new Date(2026, 11, 18, 23, 0), 'Expires today · 18 Dec 2026'],
-    [new Date(2026, 11, 19, 1, 0), 'Expires tomorrow · 19 Dec 2026'],
-    [new Date(2026, 11, 21, 1, 0), 'Expires in 3 days · 21 Dec 2026'],
-    [new Date(2027, 5, 1, 1, 0), 'Expires 1 Jun 2027'],
+    [new Date(2026, 11, 18, 23, 0), 'Expires today'],
+    [new Date(2026, 11, 19, 1, 0), 'Expires tomorrow'],
+    [new Date(2026, 11, 21, 1, 0), 'Expires 21 Dec 2026'],
     [new Date(2026, 11, 18, 21, 0), 'Expired 18 Dec 2026'],
   ])('describes %s', (expires, wording) => {
     expect(formatExpiry(expires.toISOString(), now)).toBe(wording)

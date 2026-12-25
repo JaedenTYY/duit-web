@@ -39,7 +39,7 @@ describe('statement store generated contract behavior', () => {
 
     await expect(store.uploadStatement(file)).resolves.toEqual(uploaded)
 
-    expect(upload).toHaveBeenCalledWith({ file })
+    expect(upload).toHaveBeenCalledWith({ file }, expect.any(AbortSignal))
     expect(store.upload).toEqual(uploaded)
     expect(store.upload?.rows[0]).toEqual(row)
     expectTypeOf<StatementRowResponse['amount']>().toEqualTypeOf<string>()
@@ -68,6 +68,21 @@ describe('statement store generated contract behavior', () => {
     expect(confirm).toHaveBeenCalledWith(pending.id, expectedRequest)
     expect(store.result).toEqual(imported)
     expect(store.upload).toEqual(refreshed)
+  })
+
+  it('stops a read that is cancelled without calling it a failure', async () => {
+    vi.mocked(upload).mockImplementation((_request, signal) => new Promise((_resolve, reject) => {
+      signal!.addEventListener('abort', () => reject(new Error('canceled')))
+    }))
+    const store = useStatementStore()
+    const reading = store.uploadStatement(new File(['%PDF'], 'statement.pdf', { type: 'application/pdf' }))
+    await vi.waitFor(() => expect(upload).toHaveBeenCalled())
+
+    store.cancelUpload()
+
+    await expect(reading).resolves.toBeNull()
+    expect(store.uploading).toBe(false)
+    expect(store.error).toBeNull()
   })
 
   it('records upload failures without inventing a frontend transport schema', async () => {

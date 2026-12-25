@@ -287,7 +287,7 @@ async function handleAccountDeletion(): Promise<void> {
       </button>
     </section>
 
-    <SetupNext class="privacy-next" current="drive" />
+    <SetupNext class="privacy-next" current="drive" except="gmail" />
 
     <section class="card">
       <div class="privacy-head">
@@ -443,13 +443,10 @@ async function handleAccountDeletion(): Promise<void> {
 
 <style scoped>
 .privacy-page {
+  --page-gap: var(--space-4);
   display: grid;
-  gap: var(--space-4);
+  gap: var(--page-gap);
   max-width: 760px;
-  margin-inline: auto;
-}
-.privacy-page :deep(.page-heading) {
-  margin-bottom: var(--space-2);
 }
 .card {
   display: grid;

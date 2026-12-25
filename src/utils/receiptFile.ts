@@ -39,6 +39,6 @@ export function hardToReadNote({ confidence, extractedData }: Pick<ReceiptExtrac
   if (!fields.length && confidence === 'high') return null
   const parts = !fields.length || fields.includes('ocr_text')
     ? 'everything'
-    : fields.map((field) => field.replace('_amount', '').replaceAll('_', ' ')).join(', ')
+    : `the ${new Intl.ListFormat('en-GB').format(fields.map((field) => field.replace('_amount', '').replaceAll('_', ' ')))}`
   return `Some of this was hard to read. Please check ${parts}.`
 }

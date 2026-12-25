@@ -290,7 +290,6 @@ async function confirmExtraction(extraction: EmailExtraction) {
 <style scoped>
 .gmail-page {
   max-width: 760px;
-  margin-inline: auto;
 }
 .gmail-card {
   padding: var(--space-5);

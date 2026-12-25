@@ -4,15 +4,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth'
 import GuestBillSplitView from './GuestBillSplitView.vue'
 
-const { guestApi, billApi, profilesApi } = vi.hoisted(() => ({
-  guestApi: { getGuestBill: vi.fn(), join: vi.fn(), selectItems: vi.fn(), summary: vi.fn() },
+const { guestApi, billApi, profilesApi, observeBill } = vi.hoisted(() => ({
+  guestApi: { getGuestBill: vi.fn(), getGuestPicks: vi.fn(), join: vi.fn(), pickBillItem: vi.fn(), summary: vi.fn() },
   billApi: { joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(), answerPayerQr: vi.fn() },
   profilesApi: { listProfiles: vi.fn() },
+  observeBill: vi.fn(),
 }))
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { shareToken: 'share-1' }, fullPath: '/guest/bills/share-1' }),
   useRouter: () => ({ back: vi.fn() }),
 }))
+vi.mock('@/lib/billLiveUpdates', () => ({ observeBill }))
 vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => guestApi)
 vi.mock('@/api/generated/bill-controller/bill-controller', () => billApi)
 vi.mock('@/api/generated/payment-qr-profile-controller/payment-qr-profile-controller', () => profilesApi)
@@ -22,12 +24,18 @@ function bill(currency = 'MYR') {
   return {
     merchantName: 'Mamak', status: 'active', currency, subtotal: '9.0000', taxAmount: zero, serviceCharge: zero,
     totalAmount: '9.0000', discountAmount: zero, unallocatedTotal: '9.0000', allocationVersion: 1, expiresAt: '2099-01-01T00:00:00Z',
-    items: [{ id: 'teh', name: 'Teh tarik', quantity: '1.0000', unitPrice: '9.0000', lineTotal: '9.0000', claimantCount: 0, claimedQuantity: zero }],
+    items: [{ id: 'teh', name: 'Teh tarik', quantity: '1.0000', unitPrice: '9.0000', lineTotal: '9.0000', claimantCount: 0, claimedQuantity: zero, taken: false }],
   }
 }
+/** The answer to a tap: the bill as it is now, and what this person has of it. */
+function picks(totalOwed = zero, now: object = bill(), selectedItems = summary(totalOwed).selectedItems) {
+  return { data: { bill: { ...now, allocationVersion: 2 }, selectedItems, totalOwed, isPaid: false, inExpenses: false } }
+}
+const refusal = (code: string) => ({ isAxiosError: true, response: { status: 409, data: { error: { code, message: 'x' } }, headers: {} } })
 function summary(totalOwed = zero, inExpenses = false, currency = 'MYR') {
   return {
     displayName: 'Mei Ling', currency, subtotalShare: totalOwed, taxShare: zero, serviceChargeShare: zero, discountShare: zero,
+    lineAdjustmentShare: zero, totalAdjustmentShare: zero,
     totalOwed, allocationVersion: 2, unallocatedTotal: zero, isPaid: false, inExpenses,
     selectedItems: totalOwed === zero ? [] : [{ itemId: 'teh', itemName: 'Teh tarik', allocatedAmount: totalOwed }],
   }
@@ -56,6 +64,7 @@ describe('GuestBillSplitView', () => {
     vi.clearAllMocks()
     localStorage.clear()
     guestApi.getGuestBill.mockResolvedValue({ data: bill() })
+    window.scrollTo = vi.fn()
   })
 
   it('invites a signed-out person to log in, sign up or join as a guest, and brings them back here', async () => {
@@ -71,9 +80,14 @@ describe('GuestBillSplitView', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    guestApi.selectItems.mockResolvedValue({ data: summary('9.0000') })
+    guestApi.pickBillItem.mockResolvedValue(picks('9.0000'))
+    guestApi.summary.mockResolvedValue({ data: summary('9.0000') })
     await press('Teh tarik')
-    await press('Confirm my share')
+    // Nothing to press to save it: the tap is saved and counted already.
+    expect(guestApi.pickBillItem).toHaveBeenCalledExactlyOnceWith('share-1', { participantToken: 'p-1', itemId: 'teh', shares: 1 })
+    expect(wrapper.get('.split-total').text()).toContain('Saved')
+    expect(wrapper.get('.split-total').text()).toContain('RM 9.00')
+    await press('Done')
     expect(billApi.recordSharedBillExpense).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Keep this in Duit?')
   })
@@ -84,7 +98,7 @@ describe('GuestBillSplitView', () => {
     await press('Pick my items')
     expect(localStorage.getItem('duit_guest_participant_share-1')).toBe('p-mei')
 
-    guestApi.selectItems.mockResolvedValue({ data: summary('9.0000') })
+    guestApi.pickBillItem.mockResolvedValue(picks('9.0000'))
     billApi.recordSharedBillExpense.mockResolvedValue({ data: summary('9.0000', true) })
     await press('Teh tarik')
     await press('Add to my expenses')
@@ -94,39 +108,115 @@ describe('GuestBillSplitView', () => {
     expect(links).toEqual([['Friends', { name: 'split-groups' }], ['Continue to Duit', { name: 'dashboard' }]])
   })
 
-  it('takes one share with a tap, more with the stepper, and never what others have', async () => {
+  it('takes one share with a tap, more with the stepper, and locks what is taken', async () => {
     localStorage.setItem('duit_guest_participant_share-1', 'p-1')
-    const line = { quantity: '1.0000', unitPrice: '9.0000', lineTotal: '9.0000', claimantCount: 1 }
+    const line = { quantity: '1.0000', unitPrice: '9.0000', lineTotal: '9.0000', claimantCount: 1, claimedQuantity: zero, taken: false }
     const shared = {
-      ...bill(), subtotal: '27.0000', totalAmount: '29.7000',
+      ...bill(),
       items: [
         { ...line, id: 'pizza', name: 'Pizza', shareCount: 4, claimedQuantity: '1.0000' },
-        { ...line, id: 'cake', name: 'Cake', shareCount: 1, claimedQuantity: '1.0000' },
-        { ...line, id: 'chips', name: 'Chips', claimedQuantity: zero },
+        { ...line, id: 'cake', name: 'Cake', shareCount: 1, claimedQuantity: '1.0000', taken: true },
+        { ...line, id: 'chips', name: 'Chips' },
       ],
     }
     guestApi.getGuestBill.mockResolvedValue({ data: shared })
     guestApi.summary.mockResolvedValue({ data: summary() })
-    guestApi.selectItems.mockResolvedValue({ data: summary('9.9000') })
     const { wrapper, press } = await open(false)
     const row = (name: string) => wrapper.findAll('.guest-item').find(item => item.text().includes(name))!
-    expect(row('Pizza').text()).toContain('RM 2.25 each · 3 of 4 left')
-    expect(row('Cake').text()).toContain('taken')
+    const done = () => wrapper.findAll('button').find(button => button.text() === 'Done')!
+    expect(row('Pizza').text()).toBe('Pizza3 of 4 leftRM 2.25')
+    expect(row('Cake').text()).toBe('CakeTaken')
     expect(row('Cake').attributes('disabled')).toBeDefined()
-    const confirm = () => wrapper.findAll('button').find(button => button.text() === 'Confirm my share')!
-    expect(confirm().attributes('disabled')).toBeDefined()
+    expect(row('Chips').text()).toBe('Chips1 person has thisRM 9.00')
+    expect(done().attributes('disabled')).toBeDefined()
 
+    // Shown at once, whatever the connection does.
+    guestApi.pickBillItem.mockReturnValue(new Promise(() => undefined))
     await press('Pizza')
     await wrapper.get('[aria-label="More: shares of Pizza"]').trigger('click')
-    // Someone already has the chips, and this makes two. 4.50 + 4.50 of food, with the 10% on top.
     await press('Chips')
-    expect(row('Chips').text()).toContain('Shared by 2 · RM 4.50 each')
-    expect(wrapper.text()).toContain('About RM 9.90')
+    expect(row('Pizza').text()).toContain('RM 2.25 each · 1 left')
+    expect(row('Chips').text()).toBe('ChipsShared by 2RM 4.50')
+    expect(row('Chips').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.text()).toContain('Saving…')
+    expect(done().attributes('disabled')).toBeUndefined()
+  })
 
-    await press('Confirm my share')
-    expect(guestApi.selectItems).toHaveBeenCalledWith('share-1', expect.objectContaining({
-      itemIds: ['pizza', 'chips'], quantities: { pizza: '2' },
-    }))
+  it('waits for the last tap before going on, and stays when it was not saved', async () => {
+    localStorage.setItem('duit_guest_participant_share-1', 'p-1')
+    guestApi.summary.mockResolvedValue({ data: summary() })
+    const { wrapper, press } = await open(false)
+    let answer!: (value: unknown) => void
+    let refuse!: (reason: unknown) => void
+    guestApi.pickBillItem.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = reject }))
+    guestApi.getGuestPicks.mockResolvedValue(picks(zero, { ...bill(), items: [{ ...bill().items[0], claimantCount: 1, taken: true }] }))
+    await press('Teh tarik')
+    await press('Done')
+    expect(wrapper.text()).toContain('One moment…')
+    refuse(refusal('ERR_BILL_ITEM_TAKEN_409'))
+    await flushPromises()
+    // Said in the bar at the bottom, which is always on screen, and the item now looks taken.
+    expect(wrapper.get('.split-total [role="alert"]').text()).toBe('Someone else took that first.')
+    expect(wrapper.get('.guest-item').text()).toBe('Teh tarikTaken')
+    expect(wrapper.find('.guest-done').exists()).toBe(false)
+
+    guestApi.getGuestPicks.mockResolvedValue(picks())
+    await observeBill.mock.calls.at(-1)![3]()
+    await flushPromises()
+    guestApi.pickBillItem.mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    guestApi.summary.mockResolvedValue({ data: summary('9.0000') })
+    await press('Teh tarik')
+    await press('Done')
+    expect(wrapper.find('.guest-done').exists()).toBe(false)
+    answer(picks('9.0000'))
+    await flushPromises()
+    expect(wrapper.get('.guest-done').text()).toContain('RM 9.00')
+  })
+
+  it('can still finish after a tap was refused', async () => {
+    localStorage.setItem('duit_guest_participant_share-1', 'p-1')
+    const two = { ...bill(), items: [...bill().items, { ...bill().items[0]!, id: 'roti', name: 'Roti' }] }
+    guestApi.getGuestBill.mockResolvedValue({ data: two })
+    guestApi.summary.mockResolvedValue({ data: summary() })
+    guestApi.getGuestPicks.mockResolvedValue(picks('9.0000', two))
+    const { wrapper, press } = await open(false)
+    guestApi.pickBillItem.mockResolvedValueOnce(picks('9.0000', two)).mockRejectedValueOnce(refusal('ERR_BILL_ITEM_TAKEN_409'))
+    await press('Teh tarik')
+    await press('Roti')
+    expect(wrapper.find('.split-total [role="alert"]').exists()).toBe(true)
+
+    guestApi.summary.mockResolvedValue({ data: summary('9.0000') })
+    await press('Done')
+    expect(wrapper.get('.guest-done').text()).toContain('RM 9.00')
+  })
+
+  it("keeps the list up to date with what friends tap, without anyone's sign-in", async () => {
+    localStorage.setItem('duit_guest_participant_share-1', 'p-1')
+    guestApi.summary.mockResolvedValue({ data: summary() })
+    const { wrapper } = await open(false)
+    expect(observeBill).toHaveBeenCalledExactlyOnceWith('/guest/bills/share-1/events', null, expect.any(AbortSignal), expect.any(Function))
+
+    guestApi.getGuestPicks.mockResolvedValue(picks(zero, { ...bill(), items: [{ ...bill().items[0], claimantCount: 1, taken: true }] }))
+    await observeBill.mock.calls[0]![3]()
+    await flushPromises()
+    expect(wrapper.get('.guest-item').attributes('disabled')).toBeDefined()
+
+    wrapper.unmount()
+    expect((observeBill.mock.calls[0]![2] as AbortSignal).aborted).toBe(true)
+  })
+
+  it('locks the items of someone marked as paid, and leaves nothing to pay', async () => {
+    localStorage.setItem('duit_guest_participant_share-1', 'p-mei')
+    guestApi.summary.mockResolvedValue({ data: { ...summary('9.0000'), isPaid: true } })
+    const { wrapper, press } = await open(true)
+    expect(wrapper.text()).toContain("You're marked as paid")
+    expect(wrapper.get('.guest-item').attributes('disabled')).toBeDefined()
+
+    billApi.recordSharedBillExpense.mockResolvedValue({ data: { ...summary('9.0000', true), isPaid: true } })
+    await press('Add to my expenses')
+    expect(wrapper.text()).toContain('Marked as paid')
+    expect(wrapper.text()).not.toContain('How to pay')
+    expect(wrapper.text()).not.toContain('Change my items')
   })
 
   it('asks the person who paid before showing their QR, and needs one saved first', async () => {
@@ -157,23 +247,23 @@ describe('GuestBillSplitView', () => {
     const owed = { ...summary('9.0000'), payer: { displayName: 'Aina', isYou: false, owedBy: [] } }
     guestApi.summary.mockResolvedValue({ data: owed })
     const { wrapper, press } = await open(false)
-    expect(wrapper.text()).toContain('Your items are saved')
+    expect(wrapper.text()).toContain('Your share')
     expect(wrapper.text()).toContain('Pay Aina')
-    expect(wrapper.text()).toContain('There is no QR to show here, so pay them directly.')
+    expect(wrapper.text()).toContain('No QR yet. Pay them directly.')
 
     await press('Change my items')
-    expect(wrapper.text()).toContain('What did you have?')
+    expect(wrapper.text()).toContain('Tap what you had')
   })
 
   it('needs an exchange rate before adding a share in another currency', async () => {
     localStorage.setItem('duit_guest_participant_share-1', 'p-mei')
     guestApi.getGuestBill.mockResolvedValue({ data: bill('SGD') })
     guestApi.summary.mockResolvedValue({ data: summary('9.0000', false, 'SGD') })
-    guestApi.selectItems.mockResolvedValue({ data: summary('9.0000', false, 'SGD') })
     billApi.recordSharedBillExpense.mockResolvedValue({ data: summary('9.0000', true, 'SGD') })
     const { wrapper, press } = await open(true)
-    const add = () => wrapper.findAll('button').find(button => button.text() === 'Add to my expenses')!
-    expect(add().attributes('disabled')).toBeDefined()
+    await press('Add to my expenses')
+    expect(wrapper.find('.guest-keep [role="alert"]').exists()).toBe(true)
+    expect(billApi.recordSharedBillExpense).not.toHaveBeenCalled()
 
     await wrapper.get('#guest-rate').setValue('3.45')
     await press('Add to my expenses')
@@ -189,31 +279,30 @@ describe('GuestBillSplitView', () => {
     expect(wrapper.text()).toContain('This link has expired. Ask the person who shared it for a new one.')
   })
 
-  it('shows why a choice was not saved, wherever the page was scrolled to', async () => {
-    localStorage.setItem('duit_guest_participant_share-1', 'p-mei')
-    guestApi.summary.mockResolvedValue({ data: summary() })
-    guestApi.selectItems.mockRejectedValue({
-      isAxiosError: true, response: { status: 409, data: { error: { code: 'ERR_BILL_ITEM_TAKEN_409', message: 'x' } }, headers: {} },
-    })
-    window.scrollTo = vi.fn()
-    const { wrapper, press } = await open(false)
-    await press('Teh tarik')
-    await press('Confirm my share')
-    expect(wrapper.get('[role="alert"]').text()).toContain('Someone already claimed some of that.')
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0 })
+  it('says once that a link is wrong, and offers another try only when the network failed', async () => {
+    guestApi.getGuestBill.mockRejectedValue({ isAxiosError: true, response: { status: 404, data: { error: { code: 'ERR_BILL_002', message: 'Bill not found or unavailable' } }, headers: {} } })
+    const { wrapper } = await open(false)
+    expect(wrapper.text()).toContain('Bill unavailable')
+    expect(wrapper.text()).not.toContain('not found')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Try again')
+
+    guestApi.getGuestBill.mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' })
+    const offline = await open(false)
+    expect(offline.wrapper.text()).toContain('Duit could not reach the server')
+    guestApi.getGuestBill.mockResolvedValue({ data: bill() })
+    await offline.press('Try again')
+    expect(offline.wrapper.text()).toContain('Mamak')
   })
 
-  it('says the picks are saved when the receipt was already an expense', async () => {
+  it('still shows who to pay when the receipt was already an expense', async () => {
     localStorage.setItem('duit_guest_participant_share-1', 'p-mei')
     guestApi.summary.mockResolvedValue({ data: summary('9.0000') })
-    guestApi.selectItems.mockResolvedValue({ data: summary('9.0000') })
-    billApi.recordSharedBillExpense.mockRejectedValue({
-      isAxiosError: true, response: { status: 409, data: { error: { code: 'ERR_RECEIPT_CONFLICT_409', message: 'x' } }, headers: {} },
-    })
+    billApi.recordSharedBillExpense.mockRejectedValue(refusal('ERR_RECEIPT_CONFLICT_409'))
     const { wrapper, press } = await open(true)
     await press('Add to my expenses')
     expect(wrapper.text()).toContain('already in your expenses')
-    expect(wrapper.text()).toContain('Your items are saved')
+    expect(wrapper.get('.guest-done').text()).toContain('Your share')
     expect(wrapper.text()).not.toContain('Added to your expenses')
   })
 })

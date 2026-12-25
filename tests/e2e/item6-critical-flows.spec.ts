@@ -123,7 +123,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   let paid = false
   let joinIdempotencyKey: string | undefined
   let reviewPayload: Record<string, unknown> | null = null
-  let selectPayload: Record<string, unknown> | null = null
+  let pickPayload: Record<string, unknown> | null = null
   let paidPayload: Record<string, unknown> | null = null
 
   await page.route('**/api/**', async (route) => {
@@ -164,10 +164,12 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
         summary: guestSummary({ selected: false }),
       }))
     }
-    if (path === '/guest/bills/share-token-1/items') {
-      selectPayload = JSON.parse(request.postData() ?? '{}')
-      selected = true
-      return route.fulfill(ok(guestSummary({ selected: true })))
+    if (path === '/guest/bills/share-token-1/picks') {
+      if (request.method() === 'PATCH') {
+        pickPayload = JSON.parse(request.postData() ?? '{}')
+        selected = true
+      }
+      return route.fulfill(ok(guestPicks({ selected })))
     }
     if (path === '/guest/bills/share-token-1/summary') return route.fulfill(ok(guestSummary({ selected })))
     if (path === '/gmail/status') return route.fulfill(ok(gmailDisconnected()))
@@ -192,7 +194,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   await expect(page).toHaveURL(/\/split-bill\/bill-1/)
   expect(reviewPayload).toMatchObject({ items: [expect.objectContaining({ name: 'Corrected dish' })], total: '53.40' })
   await expect(page.getByText('Dinner Table')).toBeVisible()
-  await expect(page.getByText('Friends show up here once they open your link.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Scan to pick your items' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-owner-split.png'), fullPage: true })
 
@@ -207,21 +209,18 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   await expect(page.getByRole('heading', { name: "What's your name?" })).toBeVisible()
   await page.getByRole('textbox', { name: 'Your name' }).fill('Alex')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tap what you had' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-guest-split.png'), fullPage: true })
   expect(joinIdempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
 
+  // One tap saves it: there is nothing else to press before the total is right.
   await page.getByRole('button', { name: /Nasi lemak/ }).click()
-  const selection = page.waitForResponse(response => response.url().endsWith('/items') && response.request().method() === 'POST')
-  await page.getByRole('button', { name: 'Confirm my share' }).click()
-  expect((await selection).ok()).toBe(true)
-  await expect(page.getByRole('heading', { name: 'Your items are saved' })).toBeVisible()
-  expect(selectPayload).toMatchObject({
-    participantToken: 'participant-token-1',
-    itemIds: ['item-1'],
-    expectedAllocationVersion: 0,
-  })
+  await expect(page.locator('.split-total')).toContainText('Saved')
+  await expect(page.locator('.split-total')).toContainText('RM 12.00')
+  expect(pickPayload).toEqual({ participantToken: 'participant-token-1', itemId: 'item-1', shares: 1 })
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.locator('.guest-done')).toContainText('RM 12.00')
 
   refreshActive = true
   await page.goto('/split-bill/bill-1')
@@ -236,7 +235,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   expect(paidPayload).toMatchObject({
     participantId: 'participant-1',
     isPaid: true,
-    expectedAllocationVersion: 1,
+    amount: '12.0000',
   })
 })
 }
@@ -290,6 +289,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
   let refreshActive = false
   let selected = false
   let sharePayload: Record<string, unknown> | null = null
+  const summary = () => ({ ...guestSummary({ selected }), inExpenses: sharePayload !== null })
   await page.route('**/api/**', async (route) => {
     const request = route.request()
     const path = apiPath(request.url())
@@ -306,14 +306,14 @@ test('an invited friend signs up, picks items, adds the share and continues to t
     if (path === '/bills/shared/share-token-1/join') {
       return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
     }
-    if (path === '/guest/bills/share-token-1/summary') return route.fulfill(ok(guestSummary({ selected })))
-    if (path === '/guest/bills/share-token-1/items') {
-      selected = true
-      return route.fulfill(ok(guestSummary({ selected })))
+    if (path === '/guest/bills/share-token-1/summary') return route.fulfill(ok(summary()))
+    if (path === '/guest/bills/share-token-1/picks') {
+      if (request.method() === 'PATCH') selected = true
+      return route.fulfill(ok({ ...guestPicks({ selected }), inExpenses: sharePayload !== null }))
     }
     if (path === '/bills/shared/share-token-1/expense') {
       sharePayload = JSON.parse(request.postData() ?? '{}')
-      return route.fulfill(ok({ ...guestSummary({ selected }), inExpenses: true }))
+      return route.fulfill(ok(summary()))
     }
     return route.fulfill(ok([]))
   })
@@ -535,7 +535,7 @@ test('every split page opens at its top with a Back button that stays on screen'
 
   await page.getByRole('button', { name: /^You/ }).click()
   await page.getByRole('button', { name: 'Pick my items' }).click()
-  await expect(page.getByRole('heading', { name: 'What did you have?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tap what you had' })).toBeVisible()
   await page.getByRole('link', { name: 'Back to Bill' }).click()
   await expect(page).toHaveURL(/\/split-bill\/bill-1$/)
 
@@ -682,6 +682,7 @@ function billItem() {
     lineTotal: '12.0000',
     claimantCount: 0,
     claimedQuantity: '0.0000',
+    taken: false,
   }
 }
 
@@ -794,6 +795,11 @@ function guestSummary(state: { selected?: boolean } = {}) {
     currency: 'MYR',
     paymentQrProfile: undefined,
   }
+}
+
+function guestPicks(state: { selected?: boolean } = {}) {
+  const { selectedItems, totalOwed, isPaid, inExpenses } = guestSummary(state)
+  return { bill: guestBill(state), selectedItems, totalOwed, isPaid, inExpenses }
 }
 
 function statementUpload(status: 'pending' | 'confirmed') {

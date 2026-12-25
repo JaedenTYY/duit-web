@@ -39,6 +39,8 @@ api.interceptors.request.use(
       config.timeout ||= AUTH_REQUEST_TIMEOUT_MS
       config.adapter = ['fetch', 'xhr']
     }
+    // A split's small changes answer in well under a second. Without a limit, a phone that loses its signal waits for good.
+    if (config.method === 'patch' || /^\/(guest|bills\/shared)\//.test(config.url ?? '')) config.timeout ||= 15_000
     const duitConfig = config as DuitRequestConfig
     const token = useAuthStore().token
     if (duitConfig._duitAuthRetried &&

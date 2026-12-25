@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useInsightStore } from '@/stores/insight'
 import { useAnomalyStore } from '@/stores/anomaly'
+import { useConsentStore } from '@/stores/consent'
 import { currentReportingYearMonth } from '@/utils/localDateTime'
 import { formatCurrency } from '@/utils/currency'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -20,6 +21,7 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 const store = useTransactionStore()
 const insightStore = useInsightStore()
 const anomalyStore = useAnomalyStore()
+const consentStore = useConsentStore()
 const route = useRoute()
 const router = useRouter()
 const anomalySection = ref<HTMLElement | null>(null)
@@ -42,6 +44,9 @@ const freshInsight = computed(
 const pastInsights = computed(() =>
   insightStore.insights.filter((i) => i.id !== freshId.value)
 )
+
+// Nothing is being written while the permission question is still open.
+const writing = computed(() => insightStore.generating && !consentStore.asking)
 
 async function reviewWeek() {
   await insightStore.generateWeeklyInsight()
@@ -90,21 +95,15 @@ watch(() => route.hash, focusAlerts)
         <section class="insight-section">
           <div class="insight-heading">
             <h2 class="section-title">Your Week in Review</h2>
-            <button
-              v-if="insightStore.generating || insightStore.insights.length"
-              type="button"
-              class="b3 btn"
-              :disabled="insightStore.generating"
-              @click="reviewWeek"
-            >
-              {{ insightStore.generating ? 'Writing…' : 'Refresh' }}
+            <button v-if="insightStore.insights.length && !writing" type="button" class="b3 btn" @click="reviewWeek">
+              Refresh
             </button>
           </div>
 
           <WeeklyReviewReveal
-            v-if="insightStore.generating || freshInsight"
+            v-if="writing || freshInsight"
             :insight="freshInsight"
-            :thinking="insightStore.generating"
+            :thinking="writing"
           />
 
           <div v-if="!insightStore.loaded && !insightStore.error">
@@ -156,7 +155,7 @@ watch(() => route.hash, focusAlerts)
           </div>
 
           <div
-            v-else-if="!insightStore.generating && !freshInsight"
+            v-else-if="!writing && !freshInsight"
             class="insight-start"
           >
             <p>

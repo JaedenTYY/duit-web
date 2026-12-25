@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { dismissReviewItem, listReviewItems } from '@/api/generated/review-controller/review-controller'
 import { deleteTransaction, updateTransaction } from '@/api/generated/transaction-controller/transaction-controller'
 import { listCategories } from '@/api/generated/category-controller/category-controller'
@@ -8,19 +8,24 @@ import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { formatCurrency } from '@/utils/currency'
 import AnomalyDashboard from '@/components/anomaly/AnomalyDashboard.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
+import EmptyState from '@/components/shared/EmptyState.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
+import { useAnomalyStore } from '@/stores/anomaly'
 
 const items = ref<ReviewItemResponse[]>([])
 const loaded = ref(false)
 const busyKey = ref<string | null>(null)
 const error = ref<string | null>(null)
+const anomalies = useAnomalyStore()
+const unusual = computed(() =>
+  !anomalies.loaded || Boolean(anomalies.error) || anomalies.anomalies.some((alert) => alert.status === 'pending'))
 
 const SOURCE_NAMES: Record<string, string> = {
-  receipt: 'a photo receipt',
-  gmail: 'an email receipt',
+  receipt: 'your photo receipt',
+  gmail: 'your email receipt',
   statement: 'your bank statement',
-  import: 'an import',
-  manual: 'something you typed in',
+  import: 'your import',
+  manual: 'your own entry',
 }
 // When one purchase is recorded twice, keep the copy with the most detail and remove the other.
 const KEEP_ORDER = ['receipt', 'gmail', 'manual', 'statement', 'import']
@@ -109,8 +114,8 @@ const markTransfer = (item: ReviewItemResponse) =>
             </button>
           </div>
           <p class="review-hint">
-            We keep the copy from {{ SOURCE_NAMES[item.transactions.find((tx) => tx.id !== copyToRemove(item).id)!.source] }}
-            and remove the one from {{ SOURCE_NAMES[copyToRemove(item).source] }}.
+            This keeps {{ SOURCE_NAMES[item.transactions.find((tx) => tx.id !== copyToRemove(item).id)!.source] }}
+            and removes the copy from {{ SOURCE_NAMES[copyToRemove(item).source] }}.
           </p>
         </template>
 
@@ -132,22 +137,26 @@ const markTransfer = (item: ReviewItemResponse) =>
       </article>
     </section>
 
-    <section class="review-card" aria-labelledby="review-unusual-title">
-      <h2 id="review-unusual-title" class="section-title">Bigger Than Usual</h2>
+    <section v-show="unusual" class="review-card" aria-labelledby="review-unusual-title">
+      <h2 id="review-unusual-title" class="section-title">Unusual for You</h2>
       <AnomalyDashboard />
     </section>
 
-    <p v-if="loaded && !items.length && !error" class="review-empty">
-      Nothing recorded twice and no transfers to sort out.
-    </p>
+    <EmptyState
+      v-if="loaded && !items.length && !error && !unusual"
+      icon="check"
+      title="All caught up"
+      message="Anything that needs a look shows up on Home."
+    />
   </div>
 </template>
 
 <style scoped>
 .review-page {
+  --page-gap: 20px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--page-gap);
   max-width: 640px;
 }
 .review-card {
@@ -182,8 +191,7 @@ const markTransfer = (item: ReviewItemResponse) =>
   width: auto;
   padding: 0 16px;
 }
-.review-item .review-hint,
-.review-empty {
+.review-item .review-hint {
   margin-top: 8px;
   color: var(--muted);
   font-size: 13px;

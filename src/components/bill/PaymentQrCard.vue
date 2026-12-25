@@ -7,7 +7,7 @@ withDefaults(defineProps<{
   title?: string
   /** Said when there are no payment details to show. */
   missing?: string
-}>(), { title: 'Payment Details', missing: 'The bill owner has not added payment details yet.' })
+}>(), { title: 'How to pay', missing: 'No QR yet. Pay the person who shared this directly.' })
 </script>
 
 <template>

@@ -65,7 +65,6 @@ function handleUploadSuccess() {
 <style scoped>
 .import-page {
   max-width: 760px;
-  margin-inline: auto;
 }
 .import-group {
   padding: 0 16px;

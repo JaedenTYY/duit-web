@@ -194,7 +194,8 @@ async function next() {
   gap: 20px;
   min-height: 100svh;
   padding: 20px 16px 40px;
-  overflow: hidden;
+  /* Clip, not hidden: a hidden box can still be pushed sideways when something in it takes focus. */
+  overflow: clip;
 }
 
 .welcome-glow {

@@ -31,7 +31,7 @@ function wordDelay(i: number) {
   <section class="reveal" aria-live="polite">
     <span v-if="thinking" class="reveal-progress" aria-hidden="true" />
 
-    <p v-if="thinking" class="reveal-body" role="status">Generating your weekly review…</p>
+    <p v-if="thinking" class="reveal-body" role="status">Writing your weekly review…</p>
 
     <template v-else-if="insight">
       <h3 class="reveal-head">

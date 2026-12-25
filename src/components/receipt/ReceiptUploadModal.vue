@@ -6,6 +6,7 @@ import {
   type ConfirmExtractionPayload,
 } from '@/stores/receipt'
 import { useTransactionStore } from '@/stores/transaction'
+import { useBillStore } from '@/stores/bill'
 import { useConsentStore } from '@/stores/consent'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import AppSheet from '@/components/shared/AppSheet.vue'
@@ -34,6 +35,7 @@ const router = useRouter()
 const receiptStore = useReceiptStore()
 const transactionStore = useTransactionStore()
 const consentStore = useConsentStore()
+const billStore = useBillStore()
 
 const step = ref<'upload' | 'choose' | 'reviewing' | 'splitting' | 'done'>('upload')
 const selectedFile = ref<File | null>(null)
@@ -41,11 +43,18 @@ const savedLine = ref('')
 const savedExtractionId = ref<string | null>(null)
 const driveNote = ref<DrivePhotoResult | null>(null)
 const retryingDrive = ref(false)
+const savingExpense = ref(false)
 const creatingSplit = ref(false)
+const openingSplit = ref(false)
 let closed = false
 let closeTimer: number | undefined
-// The wait starts once the permission question, if any, is answered.
-const scanning = computed(() => receiptStore.uploading && !consentStore.asking)
+// What the full-screen wait says. It starts once the permission question, if any, is answered.
+const waitingFor = computed(() => {
+  if (consentStore.asking) return null
+  if (receiptStore.uploading) return 'Reading your receipt…'
+  if (savingExpense.value) return 'Saving your expense…'
+  return creatingSplit.value || openingSplit.value ? 'Creating your split…' : null
+})
 // The photo the scan line sweeps over while Duit reads it.
 const previewUrl = ref<string | null>(null)
 watch(selectedFile, (file) => {
@@ -59,7 +68,7 @@ onUnmounted(() => {
   window.clearTimeout(closeTimer)
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
 })
-const isWorking = computed(() => receiptStore.uploading || receiptStore.confirming || creatingSplit.value)
+const isWorking = computed(() => receiptStore.uploading || savingExpense.value || creatingSplit.value || openingSplit.value)
 const title = computed(() => ({
   upload: 'Scan a Receipt',
   choose: 'What would you like to do?',
@@ -97,17 +106,24 @@ async function handleSplitBill() {
   }
 }
 
-function openSplit(bill: BillResponse) {
-  receiptStore.reset()
-  emit('success')
-  emit('close')
-  void router.push(props.groupId
-    ? { name: 'split-group', params: { id: props.groupId } }
-    : { name: 'owner-bill-split', params: { id: bill.id } })
+/** Closes only once the split's own page is ready, so neither this form nor the page behind it shows in between. */
+async function openSplit(bill: BillResponse) {
+  openingSplit.value = true
+  try {
+    if (!props.groupId) await billStore.fetchBill(bill.id).catch(() => undefined)
+    await router.push(props.groupId
+      ? { name: 'split-group', params: { id: props.groupId } }
+      : { name: 'owner-bill-split', params: { id: bill.id } })
+  } finally {
+    receiptStore.reset()
+    emit('success')
+    emit('close')
+  }
 }
 
 async function handleConfirm(payload: ConfirmExtractionPayload) {
-  if (receiptStore.confirming) return
+  if (savingExpense.value) return
+  savingExpense.value = true
   try {
     const newTransaction = await receiptStore.confirmExtraction(payload)
     transactionStore.recordCreatedTransaction(newTransaction)
@@ -117,11 +133,14 @@ async function handleConfirm(payload: ConfirmExtractionPayload) {
       : amount
     await transactionStore.reconcileAfterFinancialMutation()
     step.value = 'done'
-    savedExtractionId.value = payload.extractionId
-    await saveToDrive()
   } catch {
     // Error handled by receiptStore.error
+    return
+  } finally {
+    savingExpense.value = false
   }
+  savedExtractionId.value = payload.extractionId
+  await saveToDrive()
 }
 
 async function saveToDrive() {
@@ -165,16 +184,19 @@ function closeModal() {
 <template>
   <AppSheet :title="title" :busy="isWorking" @close="closeModal">
     <div class="receipt-content">
-      <ScanOverlay v-if="scanning" :photo="previewUrl" @cancel="receiptStore.cancelUpload()" />
-      <div v-else-if="isWorking && !receiptStore.uploading" class="receipt-working" role="status">
-        <span class="receipt-spinner" aria-hidden="true" /><strong>{{ creatingSplit ? 'Creating your split…' : 'Saving your expense…' }}</strong>
-      </div>
+      <ScanOverlay
+        v-if="waitingFor"
+        :title="waitingFor"
+        :photo="previewUrl"
+        :reading="receiptStore.uploading"
+        @cancel="receiptStore.cancelUpload()"
+      />
       <p v-if="receiptStore.error" role="alert" class="receipt-error">
         {{ receiptStore.error }}
       </p>
       <!-- Keyed so a finished or failed scan reads the count again. -->
       <UsageLeft
-        v-if="step === 'upload' || step === 'choose'"
+        v-if="step === 'upload'"
         :key="String(isWorking)"
         feature="receipt"
       />
@@ -187,8 +209,7 @@ function closeModal() {
           action-label="Continue"
           @file-selected="handleFileSelected" /></template
       ><template v-else-if="step === 'choose'"
-        ><p class="receipt-help">{{ selectedFile?.name }} is ready.</p>
-        <button
+        ><button
           type="button"
           class="receipt-choice"
           @click="handleAddExpense"
@@ -217,7 +238,7 @@ function closeModal() {
         v-else-if="step === 'reviewing' && receiptStore.extraction"
         :extraction="receiptStore.extraction"
         :categories="transactionStore.categories"
-        :confirming="receiptStore.confirming"
+        :confirming="savingExpense"
         @confirm="handleConfirm"
         @back="handleBack"
         @retry-categories="transactionStore.fetchCategories()"
@@ -254,7 +275,7 @@ function closeModal() {
 </template>
 <style scoped>
 /* Each step's content fades up as it replaces the last. */
-.receipt-content > :not(.receipt-working) {
+.receipt-content > * {
   animation: rise var(--dur-base) var(--ease-out) backwards;
 }
 .receipt-help {
@@ -262,34 +283,6 @@ function closeModal() {
   color: var(--muted);
   font-size: 13px;
   line-height: 20px;
-}
-.receipt-working {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: rgb(255 255 255 / 95%);
-  text-align: center;
-}
-.receipt-working strong {
-  font-size: 15px;
-}
-.receipt-spinner {
-  width: 34px;
-  height: 34px;
-  margin-bottom: 15px;
-  border: 3px solid var(--accent-tint);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .receipt-error {
   margin: 0 0 14px;

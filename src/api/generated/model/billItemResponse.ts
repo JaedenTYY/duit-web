@@ -16,5 +16,7 @@ export interface BillItemResponse {
   quantity: string;
   /** How many shares the owner split this line into. Null: its own quantity counts. */
   shareCount?: number;
+  /** Nobody else can pick this: every share is gone, or people marked as paid had all of it. */
+  taken: boolean;
   unitPrice: string;
 }

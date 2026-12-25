@@ -29,9 +29,12 @@ export const useStatementStore = defineStore('statement', () => {
   const confirming = ref(false)
   const error = ref<string | null>(null)
   const refreshError = ref<string | null>(null)
+  let reading: AbortController | null = null
 
   async function uploadStatement(file: File) {
     const scope = captureUserScopeEpoch()
+    const controller = new AbortController()
+    reading = controller
     uploading.value = true
     error.value = null
     refreshError.value = null
@@ -41,19 +44,26 @@ export const useStatementStore = defineStore('statement', () => {
         if (isCurrentUserScope(scope)) error.value = consentPurposes.statement_import.declined
         return null
       }
-      const response = await uploadStatementContract({ file })
+      const response = await uploadStatementContract({ file }, controller.signal)
       throwIfUserScopeStale(scope)
       upload.value = response.data
       return upload.value
     } catch (err: unknown) {
       if (isUserScopeStaleError(err)) throw err
       if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
+      // Stopping is a choice, not a problem to report.
+      if (controller.signal.aborted) return null
       error.value = extractError(err)
       logger.error('Failed to upload bank statement', err)
       throw err
     } finally {
       if (isCurrentUserScope(scope)) uploading.value = false
     }
+  }
+
+  /** Stops waiting. Duit may already have read the file, so it can still count towards the day's limit. */
+  function cancelUpload() {
+    reading?.abort()
   }
 
   async function confirmRows(rows: ConfirmRow[]) {
@@ -127,6 +137,7 @@ export const useStatementStore = defineStore('statement', () => {
     error,
     refreshError,
     uploadStatement,
+    cancelUpload,
     confirmRows,
     discardUpload,
     reset,

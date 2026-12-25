@@ -79,7 +79,8 @@ export function apiFailureMessage(
 ): string {
   const message = failure.message || fallback
   return failure.retryAfterSeconds !== null && failure.retryAfterSeconds > 0
-    ? `${message} Try again in ${waitText(failure.retryAfterSeconds)}.`
+    // The exact wait replaces the server's "later".
+    ? `${message.replace(/ Please try again later\.$/, '')} Try again in ${waitText(failure.retryAfterSeconds)}.`
     : message
 }
 

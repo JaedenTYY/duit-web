@@ -74,7 +74,6 @@ onMounted(load)
 <style scoped>
 .permissions {
   max-width: 760px;
-  margin-inline: auto;
 }
 .permissions .row {
   align-items: flex-start;

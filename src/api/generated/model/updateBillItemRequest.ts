@@ -25,6 +25,6 @@ export interface UpdateBillItemRequest {
      * @maximum 100
      */
   shareCount?: number;
-  /** Replaces who has this item: shares per participant ID. Leave it out to keep everyone's picks. */
+  /** Shares per participant ID for the people whose part changes; 0 takes them off. Everyone else keeps theirs. When people have more shares than the line, it is split into that many. */
   shares?: UpdateBillItemRequestShares;
 }

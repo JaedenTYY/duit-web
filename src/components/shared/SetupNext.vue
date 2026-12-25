@@ -5,11 +5,16 @@ import { useSetup } from '@/composables/useSetup'
 import type { SetupKey } from '@/utils/habitGuide'
 
 // Carries a new user from one first step to the next. Gone once every step is done or hidden on Home.
-const props = defineProps<{ current: SetupKey }>()
+const props = defineProps<{
+  current: SetupKey
+  /** A step the page already offers itself. */
+  except?: SetupKey
+}>()
 const setup = useSetup()
-const next = computed(() =>
-  setup.ready.value && setup.active.value ? setup.nextAfter(props.current) : undefined
-)
+const next = computed(() => {
+  const step = setup.ready.value && setup.active.value ? setup.nextAfter(props.current) : undefined
+  return step?.key === props.except ? undefined : step
+})
 
 onMounted(() => setup.refresh())
 </script>

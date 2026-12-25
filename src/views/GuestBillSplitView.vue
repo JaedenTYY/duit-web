@@ -5,6 +5,7 @@ import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import { useBillStore } from '@/stores/bill'
 import { extractApiFailure } from '@/lib/apiError'
+import { observeBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
 import { formatExpiry } from '@/utils/localDateTime'
 import BackLink from '@/components/shared/BackLink.vue'
@@ -18,8 +19,7 @@ import SplitTotalBar from '@/components/bill/SplitTotalBar.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 import type { BillItem } from '@/types'
-import { estimateShare, freeShares, itemShares } from '@/utils/billShares'
-import { validateFxRateInput } from '@/utils/financialDecimal'
+import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,14 +33,14 @@ const {
   guestTerminalState,
   loading,
   saving,
+  taps,
+  savingTaps,
   error,
 } = storeToRefs(billStore)
 
 const fxRate = ref('')
 // Choosing items, or looking at what the choice came to.
 const picking = ref(true)
-// Shares per item this person changed since they last saved. Everything else follows what is saved.
-const edits = ref<Record<string, number>>({})
 
 const shareToken = computed(() => String(route.params.shareToken))
 const currentGuestBill = computed(() =>
@@ -67,38 +67,29 @@ const terminalMessage = computed(() => {
 })
 
 const savedPick = (item: BillItem) => guestSummary.value?.selectedItems.find((pick) => pick.itemId === item.id)
-const savedShares = (item: BillItem) => {
+/** What this person has of an item. A tap counts at once, before it is saved. */
+const sharesOf = (item: BillItem) => {
   const pick = savedPick(item)
-  return pick ? Number(pick.quantity || 1) : 0
+  return taps.value[item.id] ?? (pick ? Number(pick.quantity || 1) : 0)
 }
-// Never more than what is left, which can drop when a friend saves first.
-const sharesOf = (item: BillItem) => Math.min(edits.value[item.id] ?? savedShares(item), freeShares(item, savedPick(item)))
-const unsaved = computed(() => currentGuestBill.value?.items.some((item) => sharesOf(item) !== savedShares(item)) ?? false)
-const nothingPicked = computed(() => !unsaved.value && !guestSummary.value?.selectedItems.length)
-const total = computed(() => {
-  if (!unsaved.value || !currentGuestBill.value) return guestSummary.value?.totalOwed ?? '0'
-  return estimateShare(currentGuestBill.value.totalAmount, currentGuestBill.value.items, (item) => {
-    const shares = sharesOf(item)
-    const others = item.claimantCount - (savedPick(item) ? 1 : 0)
-    return shares && shares / (itemShares(item) ?? others + 1)
-  })
+const nothingPicked = computed(() => !currentGuestBill.value?.items.some((item) => sharesOf(item)))
+const breakdown = computed(() => {
+  const summary = guestSummary.value
+  if (!summary) return []
+  const lines = summary.selectedItems.map((item) => ({ name: item.itemName, amount: item.allocatedAmount }))
+  const extras = [
+    { name: 'Tax', amount: summary.taxShare },
+    { name: 'Service', amount: summary.serviceChargeShare },
+    { name: 'Adjustment', amount: addDecimalStrings([summary.lineAdjustmentShare, summary.totalAdjustmentShare]) },
+    { name: 'Discount', amount: Number(summary.discountShare) ? `-${summary.discountShare}` : '0' },
+  ]
+  return [...lines, ...extras.filter(({ amount }) => Number(amount))]
 })
 
-const unallocatedTotal = computed(
-  () =>
-    guestSummary.value?.unallocatedTotal ??
-    currentGuestBill.value?.unallocatedTotal ??
-    '0.00'
-)
-
-const owesSomething = computed(() => Number(guestSummary.value?.totalOwed ?? '0') > 0)
 const needsFxRate = computed(() =>
   auth.isAuthenticated && currentGuestBill.value?.currency !== 'MYR' && !guestSummary.value?.inExpenses
 )
-const actionLabel = computed(() => {
-  if (!auth.isAuthenticated) return 'Confirm my share'
-  return guestSummary.value?.inExpenses ? 'Update my share' : 'Add to my expenses'
-})
+const actionLabel = computed(() => auth.isAuthenticated && !guestSummary.value?.inExpenses ? 'Add to my expenses' : 'Done')
 const payer = computed(() => guestSummary.value?.payer)
 // The split someone came from. A direct link or a trip through login has none.
 const previousPage = String(window.history.state?.back ?? '')
@@ -108,9 +99,13 @@ const back = computed(() => {
   return auth.isAuthenticated ? { to: { name: 'split-groups' }, label: 'Friends' } : null
 })
 
+// A mistyped link gives 400 (not an id) or 404. Anything else can be tried again.
+const wrongLink = ref(false)
 async function loadGuestBill(token: string) {
-  edits.value = {}
-  await billStore.fetchGuestBill(token).catch(() => undefined)
+  wrongLink.value = false
+  await billStore.fetchGuestBill(token).catch((failure) => {
+    wrongLink.value = [400, 404].includes(extractApiFailure(failure).status ?? 0)
+  })
   const summary = guestSummary.value
   // Someone coming back to a finished choice wants to know what they owe and how to pay it.
   picking.value = cameFromSplit || !summary?.selectedItems.length || (auth.isAuthenticated && !summary.inExpenses)
@@ -134,29 +129,55 @@ async function joinAsUser() {
   await billStore.joinAsUser(shareToken.value).catch(() => undefined)
 }
 
-async function saveSelection() {
-  if (isTerminalBill.value || saving.value || !participantToken.value || !currentGuestBill.value) return
-  const picked = currentGuestBill.value.items.filter((item) => sharesOf(item) > 0)
-  // An item that comes in no set number of shares goes without a number: whoever picks it shares it equally.
-  const counted = picked.filter((item) => itemShares(item) !== null)
+// What friends tap shows up here while the page is open.
+watch(
+  [() => currentGuestBill.value !== null && participantToken.value !== null && !isTerminalBill.value, picking, shareToken],
+  ([open, isPicking, token], _previous, onCleanup) => {
+    if (!open) return
+    const live = new AbortController()
+    onCleanup(() => live.abort())
+    void observeBill(`/guest/bills/${encodeURIComponent(token)}/events`, null, live.signal, () =>
+      isPicking ? billStore.refreshPicks() : billStore.fetchGuestSummary(token))
+  },
+  { immediate: true }
+)
+
+const rateField = ref<HTMLInputElement | null>(null)
+const rateProblem = ref<string | null>(null)
+// However soon the button is pressed, it waits for the last tap to be saved.
+const finishing = ref(false)
+function finish() {
+  rateProblem.value = needsFxRate.value ? validateFxRateInput(fxRate.value) : null
+  if (rateProblem.value) return rateField.value?.focus()
+  // An earlier tap that failed is already put back, so only one that is still on its way can stop this.
+  error.value = null
+  finishing.value = true
+}
+watch(() => finishing.value && !savingTaps.value, async (ready) => {
+  if (!ready) return
+  if (!error.value) await showMyShare()
+  finishing.value = false
+})
+
+async function showMyShare() {
   try {
-    await billStore.selectGuestItems(
-      shareToken.value,
-      picked.map((item) => item.id),
-      Object.fromEntries(counted.map((item) => [item.id, String(sharesOf(item))]))
-    )
-    edits.value = {}
-    if (!owesSomething.value) return
-    if (auth.isAuthenticated) await billStore.recordShare(shareToken.value, needsFxRate.value ? fxRate.value.trim() : undefined)
-    picking.value = false
-    window.scrollTo({ top: 0 })
+    if (auth.isAuthenticated && !guestSummary.value?.inExpenses) {
+      await billStore.recordShare(shareToken.value, needsFxRate.value ? fxRate.value.trim() : undefined)
+    } else {
+      await billStore.fetchGuestSummary(shareToken.value)
+    }
   } catch (failure) {
-    // What went wrong is said at the top of the page, and the button they just pressed can be far below it.
-    window.scrollTo({ top: 0 })
-    // The picks stay on screen to try again. A receipt that is already in their expenses has nothing to try again,
-    // so they go on to who to pay.
-    if (extractApiFailure(failure).code === 'ERR_RECEIPT_CONFLICT_409') picking.value = false
+    error.value ??= 'Could not load your share. Try again.'
+    // A receipt that is already in their expenses has nothing to try again, so they go on to who to pay.
+    if (extractApiFailure(failure).code !== 'ERR_RECEIPT_CONFLICT_409') return
   }
+  picking.value = false
+  window.scrollTo({ top: 0 })
+}
+
+function changeItems() {
+  error.value = null
+  picking.value = true
 }
 
 const myQr = useMyPaymentQr()
@@ -181,7 +202,6 @@ async function answerPayerQr(show: boolean) {
         </div>
 
         <div v-if="currentGuestBill" class="guest-bill-intro">
-          <span class="guest-kicker">{{ cameFromSplit ? 'Pick your items' : 'You were invited to split' }}</span>
           <h1 class="guest-title">
             {{ currentGuestBill.merchantName || 'Shared Bill' }}
           </h1>
@@ -192,15 +212,16 @@ async function answerPayerQr(show: boolean) {
                 currentGuestBill.currency
               )
             }}
-            total<template v-if="currentGuestBill.discountAmount !== '0.0000'">
-              after {{ formatCurrency(currentGuestBill.discountAmount, currentGuestBill.currency) }} off</template>
             · {{ formatExpiry(currentGuestBill.expiresAt) }}
           </p>
         </div>
       </header>
 
-      <!-- A link that has ended says so once: here, or in place of a bill that can't open. -->
-      <ErrorBanner class="mb-5" :message="terminalMessage ? (currentGuestBill && terminalMessage) : error" />
+      <!-- A link that has ended says so once: here, or in place of a bill that can't open. While picking, the bar at the bottom says what went wrong. -->
+      <ErrorBanner
+        class="mb-5"
+        :message="currentGuestBill && (terminalMessage ?? (participantToken && picking ? null : error))"
+      />
 
       <LoadingSkeleton
         v-if="loading && !currentGuestBill && !guestTerminalState"
@@ -221,20 +242,15 @@ async function answerPayerQr(show: boolean) {
           <div v-if="payer?.isYou && auth.isAuthenticated" class="guest-ask">
             <template v-if="payer.qrStatus === 'shown'">
               <h2>Friends can see your QR</h2>
-              <p>People on this split can scan it to pay you back.</p>
               <button type="button" class="btn b2" :disabled="saving" @click="answerPayerQr(false)">Stop showing it</button>
             </template>
             <template v-else-if="payer.qrStatus === 'declined'">
-              <h2>Your QR is not shown</h2>
-              <p>People on this split are told to pay you directly.</p>
+              <h2>Your QR is hidden</h2>
               <button type="button" class="btn b2" :disabled="saving" @click="answerPayerQr(true)">Show my QR</button>
             </template>
             <template v-else>
               <h2>Did you pay this bill?</h2>
-              <p>
-                The person who split it says you did. Show your own DuitNow QR to the people on this split so they can
-                pay you back?
-              </p>
+              <p>Show your saved QR to people on this split, so they can pay you back?</p>
               <button type="button" class="btn b1" :disabled="saving" @click="answerPayerQr(true)">Show my QR</button>
               <button type="button" class="btn b2" :disabled="saving" @click="answerPayerQr(false)">Not now</button>
             </template>
@@ -245,12 +261,9 @@ async function answerPayerQr(show: boolean) {
 
           <!-- Step 2: pick items -->
           <template v-if="picking">
-            <div class="guest-section-title">
-              <h2>What did you have?</h2>
-              <p>Tap what you had. Tax and service are shared out for you.</p>
-            </div>
+            <h2 class="guest-section-title">{{ guestSummary?.isPaid ? "You're marked as paid" : 'Tap what you had' }}</h2>
 
-            <div class="guest-items-group grp">
+            <ul class="guest-items">
               <GuestBillItemCard
                 v-for="item in currentGuestBill.items"
                 :key="item.id"
@@ -258,32 +271,28 @@ async function answerPayerQr(show: boolean) {
                 :currency="currentGuestBill.currency"
                 :saved="savedPick(item)"
                 :shares="sharesOf(item)"
-                :disabled="isTerminalBill || saving"
-                @update:shares="edits[item.id] = $event"
+                :disabled="isTerminalBill || guestSummary?.isPaid"
+                @update:shares="billStore.pickItem(item.id, $event)"
               />
-            </div>
-
-            <p v-if="!/^0(\.0+)?$/.test(unallocatedTotal)" class="guest-unclaimed">
-              {{ formatCurrency(unallocatedTotal, currentGuestBill.currency) }} on this bill is not claimed yet
-            </p>
+            </ul>
 
             <div v-if="needsFxRate" class="guest-keep">
               <label for="guest-rate">Exchange rate: 1 {{ currentGuestBill.currency }} in ringgit</label>
-              <input id="guest-rate" v-model="fxRate" type="text" inputmode="decimal" autocomplete="off" class="guest-input" />
+              <input id="guest-rate" ref="rateField" v-model="fxRate" type="text" inputmode="decimal" autocomplete="off" class="guest-input" />
+              <p v-if="rateProblem" role="alert">{{ rateProblem }}</p>
             </div>
 
             <SplitTotalBar
+              v-if="!isTerminalBill"
               :currency="currentGuestBill.currency"
-              :subtotal="guestSummary?.subtotalShare ?? '0'"
-              :tax="guestSummary?.taxShare ?? '0'"
-              :service="guestSummary?.serviceChargeShare ?? '0'"
-              :discount="guestSummary?.discountShare ?? '0.0000'"
-              :total="total"
-              :estimated="unsaved"
-              :disabled="saving || isTerminalBill || nothingPicked || (needsFxRate && validateFxRateInput(fxRate) !== null)"
-              :loading="saving"
+              :total="guestSummary?.totalOwed ?? '0'"
+              :saving="savingTaps"
+              :saved="!nothingPicked"
+              :error="error"
+              :busy="finishing || saving"
+              :disabled="nothingPicked"
               :action-label="actionLabel"
-              @submit="saveSelection"
+              @submit="finish"
             />
           </template>
 
@@ -291,14 +300,19 @@ async function answerPayerQr(show: boolean) {
           <template v-else-if="guestSummary">
             <div class="guest-done" role="status">
               <span class="guest-done-icon"><AppIcon name="check" :stroke-width="2.5" /></span>
-              <h2>{{ guestSummary.inExpenses ? 'Added to your expenses' : 'Your items are saved' }}</h2>
+              <h2>{{ guestSummary.inExpenses ? 'Added to your expenses' : 'Your share' }}</h2>
               <strong class="guest-share num">{{ formatCurrency(guestSummary.totalOwed, guestSummary.currency) }}</strong>
-              <p v-if="payer?.isYou">You paid the bill. This is the part you had.</p>
-              <p v-else-if="guestSummary.isPaid">Your share. It is marked as paid.</p>
-              <p v-else>
-                Your share, with tax and service.
-                <template v-if="guestSummary.inExpenses">If the split changes later, your expense follows it.</template>
-              </p>
+              <p v-if="payer?.isYou">You paid the bill. This is your part of it.</p>
+              <p v-else-if="guestSummary.isPaid">Marked as paid</p>
+              <details>
+                <summary class="disclosure">See breakdown</summary>
+                <dl>
+                  <div v-for="(line, index) in breakdown" :key="index">
+                    <dt>{{ line.name }}</dt>
+                    <dd class="num">{{ formatCurrency(line.amount, guestSummary.currency) }}</dd>
+                  </div>
+                </dl>
+              </details>
             </div>
 
             <div v-if="payer?.isYou && payer.owedBy.length" class="guest-keep">
@@ -311,22 +325,19 @@ async function answerPayerQr(show: boolean) {
               </ul>
             </div>
             <PaymentQrCard
-              v-else-if="payer"
+              v-else-if="payer && !guestSummary.isPaid"
               :profile="guestSummary.paymentQrProfile ?? null"
               :title="`Pay ${payer.displayName}`"
-              :missing="`${payer.displayName} paid this bill. There is no QR to show here, so pay them directly.`"
+              missing="No QR yet. Pay them directly."
             />
             <PaymentQrCard
-              v-else-if="guestSummary.paymentQrProfile || !cameFromSplit"
+              v-else-if="!guestSummary.isPaid && (guestSummary.paymentQrProfile || !cameFromSplit)"
               :profile="guestSummary.paymentQrProfile ?? null"
             />
 
             <div v-if="!auth.isAuthenticated" class="guest-keep">
               <h3>Keep this in Duit?</h3>
-              <p>
-                Sign in or create an account to add your share to your own
-                expenses<template v-if="payer?.isYou"> and show friends your QR, so they can pay you back</template>.
-              </p>
+              <p>Add your share to your own expenses<template v-if="payer?.isYou"> and show friends your QR</template>.</p>
               <RouterLink class="btn b2" :to="{ name: 'register', query: { redirect: route.fullPath } }">Create account</RouterLink>
               <RouterLink class="btn b2" :to="{ name: 'login', query: { redirect: route.fullPath } }">Sign in</RouterLink>
             </div>
@@ -335,7 +346,7 @@ async function answerPayerQr(show: boolean) {
             <RouterLink v-if="auth.isAuthenticated" :class="['btn', cameFromSplit ? 'b2' : 'b1']" :to="{ name: 'dashboard' }">
               Continue to Duit
             </RouterLink>
-            <button v-if="!isTerminalBill" type="button" class="guest-change" @click="picking = true">Change my items</button>
+            <button v-if="!isTerminalBill && !guestSummary.isPaid" type="button" class="guest-change" @click="changeItems">Change my items</button>
           </template>
         </section>
       </template>
@@ -344,7 +355,9 @@ async function answerPayerQr(show: boolean) {
         v-else-if="!loading"
         icon="receipt"
         title="Bill unavailable"
-        :message="terminalMessage ?? 'This split link may be invalid or expired. Check the link with the person who shared it.'"
+        :message="terminalMessage ?? (wrongLink || !error ? 'Check the link with the person who shared it.' : error)"
+        :action-label="terminalMessage || wrongLink ? undefined : 'Try again'"
+        @action="loadGuestBill(shareToken)"
       />
     </div>
   </main>
@@ -366,22 +379,11 @@ async function answerPayerQr(show: boolean) {
   margin-bottom: 24px;
 }
 
-.guest-unclaimed {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-
 .guest-bill-intro {
   display: flex;
   flex-direction: column;
   gap: 4px;
   margin-bottom: 24px;
-}
-
-.guest-kicker {
-  font-size: 13px;
-  color: #57534c;
 }
 
 .guest-title {
@@ -439,6 +441,40 @@ async function answerPayerQr(show: boolean) {
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.15;
+}
+
+.guest-done details {
+  width: 100%;
+}
+
+.guest-done summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.guest-done dl {
+  margin: 8px 0 0;
+}
+
+.guest-done dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.guest-done dd {
+  flex: none;
+  margin: 0;
 }
 
 .guest-done h2,
@@ -499,6 +535,10 @@ async function answerPayerQr(show: boolean) {
   line-height: 20px;
 }
 
+.guest-keep p[role='alert'] {
+  color: #9f2a1c;
+}
+
 .guest-keep label {
   font-size: 13px;
   font-weight: 600;
@@ -527,22 +567,17 @@ async function answerPayerQr(show: boolean) {
   gap: 20px;
 }
 
-.guest-section-title h2 {
+.guest-section-title {
+  margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #1c1b19;
 }
 
-.guest-section-title p {
-  margin: 4px 0 0;
-  color: #57534c;
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.guest-items-group {
-  background: #ffffff;
-  border-radius: var(--radius-card);
-  padding: 0 16px;
+.guest-items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 </style>

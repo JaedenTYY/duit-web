@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
-import type { UpdateBillItemRequest } from '@/api/generated/model'
+import type { BillItem } from '@/types'
 import { useBillStore } from '@/stores/bill'
 import { useAuthStore } from '@/stores/auth'
-import { observeOwnerBill } from '@/lib/billLiveUpdates'
-import { type SplitPerson, splitPeople } from '@/utils/billShares'
+import { observeBill } from '@/lib/billLiveUpdates'
+import { qrPictureToDataUrl } from '@/composables/useMyPaymentQr'
+import { sharedByAll, sharedByNobody, type SplitPerson, splitPeople, whoHas } from '@/utils/billShares'
 import { formatCurrency } from '@/utils/currency'
-import { validateFxRateInput } from '@/utils/financialDecimal'
+import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
 import AddPersonSheet from '@/components/bill/AddPersonSheet.vue'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
+import BillItemSheet from '@/components/bill/BillItemSheet.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
 import ParticipantStatusCard from '@/components/bill/ParticipantStatusCard.vue'
@@ -37,6 +39,7 @@ const {
   paymentProfiles,
   loading,
   saving,
+  taps,
   error,
   ownerTerminalState,
   shareUrl,
@@ -92,31 +95,40 @@ const owes = (person: SplitPerson) => {
   const creditor = youPaid.value ? 'you' : payer.value.name
   return person === you.value ? `You owe ${creditor}` : `Owes ${creditor}`
 }
-const toPick = computed(() => Number(currentBill.value?.unallocatedTotal ?? '0'))
-const pickedPercent = computed(() => {
-  const total = Number(currentBill.value?.totalAmount ?? '0')
-  return total ? Math.min(100, Math.max(0, 100 - (100 * toPick.value) / total)) : 0
+// The receipt can round, or its items can add up to something else than it says.
+const adjustment = computed(() => {
+  const current = currentBill.value
+  return current ? addDecimalStrings([current.lineAdjustment, current.totalAdjustment]) : '0.0000'
 })
-const hasReconciliation = computed(() => {
-  if (!currentBill.value) return false
-  return (
-    currentBill.value.lineAdjustment !== '0.0000' ||
-    currentBill.value.totalAdjustment !== '0.0000'
-  )
-})
+
+const items = computed(() => currentBill.value?.items ?? [])
+const unassigned = computed(() => items.value.filter((item) => whoHas(item, people.value, taps.value).left > 0))
+const anyPicked = computed(() => participants.value.some((participant) => participant.selectedItems.length))
+// Sharing everything out again would change what someone already paid.
+const canShareAll = computed(() =>
+  !isClosed.value && people.value.length > 1 && !participants.value.some((participant) => participant.isPaid))
+
+// Fourteen people would push the items off the screen.
+const FEW = 5
+const allPeople = ref(false)
+const shownPeople = computed(() => (allPeople.value || people.value.length <= FEW ? people.value : people.value.slice(0, FEW - 1)))
 
 async function loadBill(id: string) {
   openItem.value = null
   sheet.value = null
-  await billStore.fetchBill(id).catch(() => undefined)
   // A new split starts with inviting people. It stays there while they join, so the code can be passed around.
-  firstTab.value = people.value.length > 1 ? 'items' : 'share'
+  const pickTab = () => { firstTab.value = people.value.length > 1 ? 'items' : 'share' }
+  pickTab()
+  await billStore.fetchBill(id).catch(() => undefined)
+  pickTab()
 }
 
 const openItem = ref<string | null>(null)
-const sheet = ref<'payer' | 'add' | 'person' | 'equal' | null>(null)
+const sheet = ref<'payer' | 'add' | 'person' | 'equal' | 'clear' | 'item' | null>(null)
 const shownPersonId = ref('')
 const shownPerson = computed(() => people.value.find((person) => person.id === shownPersonId.value))
+// The item being edited. Left out while adding a new one.
+const editing = ref<BillItem>()
 
 watch(billId, loadBill, { immediate: true })
 
@@ -126,7 +138,7 @@ watch(
     if (!id || !token) return
     const controller = new AbortController()
     onCleanup(() => controller.abort())
-    void observeOwnerBill(id, token, controller.signal, () => billStore.refreshOwnerSnapshot(id))
+    void observeBill(`/bills/${encodeURIComponent(id)}/events`, token, controller.signal, () => billStore.refreshOwnerSnapshot(id))
   },
   { immediate: true }
 )
@@ -150,28 +162,48 @@ function showPerson(person: SplitPerson) {
   show('person')
 }
 
-function toggleItem(itemId: string) {
+async function toggleItem(itemId: string) {
   error.value = null
   openItem.value = openItem.value === itemId ? null : itemId
+  // Near the bottom of the screen, the faces would open behind the menu bar.
+  await nextTick()
+  if (openItem.value) document.getElementById(`item-${itemId}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 
-async function saveItem(edit?: UpdateBillItemRequest) {
-  if (!edit || (await billStore.updateItems(billId.value, [edit]))) openItem.value = null
+/** Opens the next item nobody has yet, or goes on once they all have someone. */
+async function next() {
+  const item = unassigned.value.find(({ id }) => id !== openItem.value) ?? unassigned.value[0]
+  if (!item) return openTab('payment')
+  openItem.value = null
+  await toggleItem(item.id)
 }
 
-async function splitEqually() {
-  const shares = Object.fromEntries(people.value.map((person) => [person.id, 1]))
-  const items = currentBill.value?.items ?? []
-  if (await billStore.updateItems(billId.value, items.map((item) => ({ itemId: item.id, shareCount: people.value.length, shares })))) {
-    openItem.value = null
-    sheet.value = null
-  }
+function editItem(item?: BillItem) {
+  editing.value = item
+  show('item')
 }
 
-function askSplitEqually() {
+async function saveItem(name: string, lineTotal?: string) {
+  const id = billId.value
+  const saved = editing.value
+    ? await billStore.updateItems(id, [{ itemId: editing.value.id, name, lineTotal }])
+    : await billStore.addItem(id, { name, lineTotal: lineTotal! })
+  if (saved) sheet.value = null
+}
+
+async function removeItem() {
+  if (editing.value && (await billStore.removeItem(billId.value, editing.value.id))) sheet.value = null
+}
+
+async function shareItems(on: boolean, among: BillItem[]) {
+  const change = on ? sharedByAll : sharedByNobody
+  if (await billStore.updateItems(billId.value, among.map((item) => change(item, people.value)))) sheet.value = null
+}
+
+function splitEqually() {
   // One tap must not wipe what friends already picked.
-  if (participants.value.some((participant) => participant.selectedItems.length)) show('equal')
-  else void splitEqually()
+  if (anyPicked.value) show('equal')
+  else void shareItems(true, items.value)
 }
 
 async function addPerson(name: string) {
@@ -211,7 +243,7 @@ async function remind(participantId: string) {
 
 async function togglePaid(participantId: string, nextPaid: boolean) {
   if (isClosed.value) return
-  await billStore.markPaid(billId.value, participantId, nextPaid).catch(() => undefined)
+  await billStore.markPaid(billId.value, participantId, nextPaid)
 }
 
 const usableQrs = computed(() => paymentProfiles.value.filter((profile) => profile.qrImageUrl))
@@ -222,7 +254,27 @@ const shownQr = computed(() => {
 // One saved QR is put on every new split already, so there is only something to choose with two, or when it is missing.
 const canChooseQr = computed(() => usableQrs.value.length > (shownQr.value ? 1 : 0))
 function chooseQr(event: Event) {
-  void billStore.setBillPaymentProfile(billId.value, (event.target as HTMLSelectElement).value || null).catch(() => undefined)
+  void billStore.setBillPaymentProfile(billId.value, (event.target as HTMLSelectElement).value || null)
+}
+
+// Someone who paid but has no account cannot add their own QR, so the owner can add the picture they send.
+const canAddPayerQr = computed(() =>
+  !youPaid.value && !payer.value.participant?.onDuit && !isClosed.value && !isExpired.value)
+const readingQr = ref(false)
+async function pickPayerQr(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  error.value = null
+  readingQr.value = true
+  try {
+    await billStore.setPayerQr(billId.value, await qrPictureToDataUrl(file))
+  } catch (failure) {
+    error.value = failure instanceof Error ? failure.message : 'Could not read that picture'
+  } finally {
+    readingQr.value = false
+  }
 }
 
 const fxRate = ref('')
@@ -238,13 +290,13 @@ async function recordMine() {
   <div class="owner-page">
     <PageHeader
       :title="currentBill?.merchantName || 'Receipt Split'"
-      :description="currentBill ? formatExpiry(currentBill.expiresAt, new Date(now)) : undefined"
+      :description="currentBill ? `${money(currentBill.totalAmount)} · ${formatExpiry(currentBill.expiresAt, new Date(now))}` : undefined"
       :back="groupId
         ? { to: { name: 'split-group', params: { id: groupId } }, label: 'Group' }
         : { to: { name: 'split-groups' }, label: 'Friends' }"
     />
-    <!-- Said next to what was being changed when an item or a pop-up is open. -->
-    <ErrorBanner class="mb-5" :message="openItem || sheet ? null : error" />
+    <!-- A pop-up says what went wrong itself. This one stays in view, next to whichever item was tapped. -->
+    <ErrorBanner class="mb-5 owner-alert" :message="sheet ? null : error" />
     <ErrorBanner class="mb-5" :message="terminalMessage" />
     <LoadingSkeleton v-if="loading && !currentBill && !ownerTerminalState" />
 
@@ -273,52 +325,101 @@ async function recordMine() {
 
       <div v-if="tab === 'share'" class="owner-panel">
         <QRShareCard v-if="!isClosed && !isExpired" :share-url="shareUrl" />
-        <section v-if="!isClosed" class="owner-card owner-line">
-          <p>
-            <b>Someone without a phone?</b>
-            <small>Add their name and pick for them.</small>
-          </p>
-          <button type="button" class="pill-soft" @click="show('add')">Add</button>
-        </section>
-        <p class="owner-note" role="status">
-          {{ people.length > 1 ? `On this split: ${people.map((person) => person.name).join(', ')}` : 'Friends show up here once they open your link.' }}
-        </p>
+        <button v-if="!isClosed" type="button" class="owner-add" @click="show('add')">
+          <span><AppIcon name="plus" /></span>Add someone without a phone
+        </button>
+        <p v-if="people.length > 1" class="owner-note" role="status">On this split: {{ people.map((person) => person.name).join(', ') }}</p>
       </div>
 
       <div v-else-if="tab === 'items'" class="owner-panel">
-        <section class="owner-card">
-          <p class="owner-small">Bill total</p>
-          <div class="owner-line">
-            <strong class="owner-total num">{{ money(currentBill.totalAmount) }}</strong>
-            <span class="owner-small" :class="{ 'owner-left': toPick > 0 }">
-              {{ toPick > 0 ? `${money(currentBill.unallocatedTotal)} to pick` : 'All picked' }}
-            </span>
+        <ul class="owner-card owner-people" aria-label="People">
+          <li v-for="person in shownPeople" :key="person.id">
+            <button type="button" @click="showPerson(person)">
+              <PersonAvatar :name="person.name" :tone="person.tone" />
+              <span>
+                <b>{{ person.name }}</b>
+                <small v-if="person.participant?.isPaid">Paid</small>
+                <small v-else-if="person.participant?.removable">Added by you</small>
+              </span>
+              <span class="num">{{ money(share(person)) }}</span>
+              <i class="owner-chevron" aria-hidden="true" />
+            </button>
+          </li>
+          <li v-if="people.length > FEW">
+            <button type="button" class="owner-text" :aria-expanded="allPeople" @click="allPeople = !allPeople">
+              {{ allPeople ? 'Show fewer' : `Show all ${people.length} people` }}
+            </button>
+          </li>
+          <li v-if="!groupId && !isClosed" class="owner-people-add">
+            <button type="button" class="owner-add" @click="show('add')">
+              <span><AppIcon name="plus" /></span>Add someone
+            </button>
+          </li>
+        </ul>
+
+        <section aria-labelledby="items-title">
+          <div class="owner-heading">
+            <h2 id="items-title" class="section-title">Items ({{ items.length }})</h2>
+            <span v-if="unassigned.length" class="owner-left">{{ unassigned.length }} unassigned</span>
           </div>
-          <div class="owner-bar" aria-hidden="true"><i :style="{ width: `${pickedPercent}%` }" /></div>
-          <p class="owner-small owner-breakdown">
-            <span>Subtotal {{ money(currentBill.subtotal) }}</span>
-            <span v-if="Number(currentBill.taxAmount)">Tax {{ money(currentBill.taxAmount) }}</span>
-            <span v-if="Number(currentBill.serviceCharge)">Service {{ money(currentBill.serviceCharge) }}</span>
-            <span v-if="currentBill.discountAmount !== '0.0000'">Discount {{ money(`-${currentBill.discountAmount}`) }}</span>
-          </p>
-          <p v-if="hasReconciliation" class="owner-small">
-            Receipt adjustment: {{ money(currentBill.lineAdjustment) }} on items and
-            {{ money(currentBill.totalAdjustment) }} on the total.
-          </p>
-          <p v-if="toPick > 0 && youPaid && currentBill.inExpenses" class="owner-small owner-counted">
-            Your expenses count what is left as yours until someone picks it.
-          </p>
-          <BillDiscount
-            v-if="!isClosed"
-            :currency="currentBill.currency"
-            :total="currentBill.totalAmount"
-            :discount="currentBill.discountAmount"
-            :disabled="saving"
-            @save="billStore.setDiscount(currentBill.id, $event)"
-          />
+          <div v-if="canShareAll" class="owner-bulk">
+            <button type="button" class="pill-soft" :disabled="saving" @click="splitEqually">Split equally</button>
+            <button v-if="anyPicked" type="button" class="pill-soft owner-clear" :disabled="saving" @click="show('clear')">Clear all</button>
+          </div>
+          <div class="owner-card owner-receipt">
+            <ul>
+              <BillItemCard
+                v-for="item in items"
+                :id="`item-${item.id}`"
+                :key="item.id"
+                :item="item"
+                :currency="currentBill.currency"
+                :people="people"
+                :taps="taps"
+                :open="openItem === item.id"
+                :locked="isClosed"
+                @toggle="toggleItem(item.id)"
+                @give="(personId, shares) => billStore.giveItem(currentBill!.id, item.id, personId, shares)"
+                @split="billStore.splitItem(currentBill.id, item.id, $event)"
+                @all="shareItems($event, [item])"
+                @edit="editItem(item)"
+              />
+            </ul>
+            <button v-if="!isClosed" type="button" class="owner-add" @click="editItem()">
+              <span><AppIcon name="plus" /></span>Add an item
+            </button>
+            <dl>
+              <div><dt>Subtotal</dt><dd>{{ money(addDecimalStrings(items.map((item) => item.lineTotal))) }}</dd></div>
+              <div v-if="Number(currentBill.taxAmount)"><dt>Tax</dt><dd>{{ money(currentBill.taxAmount) }}</dd></div>
+              <div v-if="Number(currentBill.serviceCharge)"><dt>Service</dt><dd>{{ money(currentBill.serviceCharge) }}</dd></div>
+              <div v-if="Number(adjustment)"><dt>Adjustment</dt><dd>{{ money(adjustment) }}</dd></div>
+              <div v-if="Number(currentBill.discountAmount)"><dt>Discount</dt><dd>{{ money(`-${currentBill.discountAmount}`) }}</dd></div>
+              <div class="owner-total"><dt>Total</dt><dd>{{ money(currentBill.totalAmount) }}</dd></div>
+            </dl>
+            <BillDiscount
+              v-if="!isClosed"
+              :currency="currentBill.currency"
+              :total="currentBill.totalAmount"
+              :discount="currentBill.discountAmount"
+              :disabled="saving"
+              @save="billStore.setDiscount(currentBill.id, $event)"
+            />
+          </div>
         </section>
 
-        <section v-if="!groupId" class="owner-card owner-line">
+        <button
+          v-if="!isClosed && (unassigned.length || !groupId)"
+          type="button"
+          class="btn owner-next"
+          :class="unassigned.length ? 'b2' : 'b1'"
+          @click="next"
+        >
+          {{ unassigned.length ? `Assign ${unassigned.length} more ${unassigned.length === 1 ? 'item' : 'items'}` : 'Go to payment' }}
+        </button>
+      </div>
+
+      <div v-else class="owner-panel">
+        <section class="owner-card owner-line">
           <PersonAvatar :name="payer.name" :tone="payer.tone" />
           <p>
             <small>Paid by</small>
@@ -327,82 +428,47 @@ async function recordMine() {
           <button v-if="!isClosed" type="button" class="pill-soft" aria-label="Change who paid" @click="show('payer')">Change</button>
         </section>
 
-        <section aria-labelledby="people-title">
-          <div class="owner-heading">
-            <h2 id="people-title" class="section-title">People</h2>
-            <button v-if="!groupId && !isClosed" type="button" class="pill-soft" aria-label="Add someone" @click="show('add')">Add</button>
-          </div>
-          <ul class="owner-card owner-people">
-            <li v-for="person in people" :key="person.id">
-              <button type="button" @click="showPerson(person)">
-                <PersonAvatar :name="person.name" :tone="person.tone" />
-                <b>{{ person.name }}</b>
-                <small class="num">{{ money(share(person)) }}</small>
-              </button>
-            </li>
-          </ul>
-        </section>
-
-        <section aria-labelledby="items-title">
-          <div class="owner-heading">
-            <h2 id="items-title" class="section-title">Items</h2>
-            <button v-if="people.length > 1 && !isClosed" type="button" class="pill-soft" :disabled="saving" @click="askSplitEqually">
-              Split all equally
-            </button>
-          </div>
-          <ul class="owner-card owner-items">
-            <BillItemCard
-              v-for="item in currentBill.items"
-              :key="item.id"
-              :item="item"
-              :currency="currentBill.currency"
-              :people="people"
-              :participants="participants"
-              :open="openItem === item.id"
-              :locked="isClosed"
-              :saving="saving"
-              :error="error"
-              @toggle="toggleItem(item.id)"
-              @done="saveItem"
-            />
-          </ul>
-        </section>
-
-        <button v-if="!groupId" type="button" class="btn b1" :disabled="toPick > 0" @click="openTab('payment')">
-          {{ toPick > 0 ? `${money(currentBill.unallocatedTotal)} still to pick` : 'Go to payment' }}
-        </button>
-      </div>
-
-      <div v-else class="owner-panel">
         <section class="owner-card owner-pay">
           <h2>{{ youPaid ? 'Friends pay you' : `Pay ${payer.name}` }}</h2>
-          <template v-if="shownQr">
-            <p>{{ youPaid ? 'Everyone on this split sees your own QR.' : `${payer.name} agreed to show this to people on this split.` }}</p>
-            <PaymentQrFrame :image-url="shownQr.qrImageUrl" :name="shownQr.displayName" :provider="shownQr.provider" />
+          <PaymentQrFrame v-if="shownQr" :image-url="shownQr.qrImageUrl" :name="shownQr.displayName" :provider="shownQr.provider" />
+          <template v-if="youPaid">
+            <label v-if="canChooseQr" class="field">
+              QR on this split
+              <select :value="currentBill.paymentQrProfile?.id ?? ''" :disabled="saving || isClosed" @change="chooseQr">
+                <option value="">None</option>
+                <option v-for="profile in usableQrs" :key="profile.id" :value="profile.id">
+                  {{ profile.displayName }} · {{ profile.provider }}
+                </option>
+              </select>
+            </label>
+            <template v-else-if="!shownQr">
+              <p>Add your QR once, and friends can scan it here.</p>
+              <RouterLink to="/settings" class="btn b2">Add my QR</RouterLink>
+            </template>
           </template>
-          <p v-else-if="youPaid && usableQrs.length">Choose your QR, and friends can scan it here to pay you back.</p>
-          <template v-else-if="youPaid">
-            <p>Add the QR from your bank or eWallet app, and friends can scan it here to pay you back.</p>
-            <RouterLink to="/settings" class="btn b2">Add my QR in Profile</RouterLink>
+          <template v-else-if="canAddPayerQr">
+            <p v-if="!shownQr">Got {{ payer.name }}'s QR and their OK? Add it here. Only this split shows it, and it's deleted when the link ends.</p>
+            <div class="owner-pair">
+              <label class="btn b2" :class="{ 'owner-busy': readingQr || saving }">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  class="sr-only"
+                  :disabled="readingQr || saving"
+                  @change="pickPayerQr"
+                />
+                {{ readingQr ? 'Finding the QR…' : shownQr ? 'Change QR' : `Add ${payer.name}'s QR` }}
+              </label>
+              <button v-if="shownQr" type="button" class="btn b2" :disabled="saving" @click="billStore.setPayerQr(currentBill.id)">
+                Remove QR
+              </button>
+            </div>
           </template>
-          <p v-else-if="currentBill.payer?.qrStatus === 'no_account'">
-            {{ payer.name }} isn't on Duit, so there is no QR to show. Pay them directly.
-          </p>
-          <p v-else-if="currentBill.payer?.qrStatus === 'declined'">
-            {{ payer.name }} chose not to show payment details. Pay them directly.
-          </p>
-          <p v-else>
-            Duit asks {{ payer.name }} to show their QR when they open this split. Waiting for a yes.
-          </p>
-          <label v-if="youPaid && canChooseQr" class="field">
-            QR on this split
-            <select :value="currentBill.paymentQrProfile?.id ?? ''" :disabled="saving || isClosed" @change="chooseQr">
-              <option value="">None</option>
-              <option v-for="profile in usableQrs" :key="profile.id" :value="profile.id">
-                {{ profile.displayName }} · {{ profile.provider }}
-              </option>
-            </select>
-          </label>
+          <p v-else-if="!shownQr">{{
+            currentBill.payer?.qrStatus === 'waiting'
+              ? `Waiting for ${payer.name} to say yes to showing their QR.`
+              : `${payer.name} isn't showing a QR. Pay them directly.`
+          }}</p>
         </section>
 
         <section aria-labelledby="paid-title">
@@ -410,7 +476,7 @@ async function recordMine() {
             <h2 id="paid-title" class="section-title">Who's paid</h2>
             <span v-if="owing.length" class="owner-small">{{ owing.filter((p) => p.isPaid).length }} of {{ owing.length }} paid</span>
           </div>
-          <div class="owner-card owner-items">
+          <div class="owner-card owner-debts">
             <template v-for="person in debtors" :key="person.id">
               <ParticipantStatusCard
                 v-if="person.participant"
@@ -432,14 +498,10 @@ async function recordMine() {
           <h2>Your expenses</h2>
           <p v-if="currentBill.inExpenses" class="owner-added">
             <AppIcon name="check" :stroke-width="2.5" />
-            {{ youPaid ? 'This bill is in your expenses. Only your share counts as spending.' : 'Your share is in your expenses.' }}
+            {{ youPaid ? 'Added. Only your share counts as spending.' : 'Your share is added.' }}
           </p>
           <template v-else>
-            <p>
-              {{ youPaid
-                ? `You paid ${money(currentBill.totalAmount)}. Duit adds the bill and counts only your share as spending.`
-                : `Your share is ${money(share(you))}.` }}
-            </p>
+            <p v-if="youPaid">Only your share counts as spending.</p>
             <label v-if="needsFxRate" class="field">
               Exchange rate: 1 {{ currentBill.currency }} in ringgit
               <input v-model="fxRate" inputmode="decimal" autocomplete="off" />
@@ -465,11 +527,7 @@ async function recordMine() {
               <span>
                 <b>{{ person.name }}</b>
                 <small>{{
-                  person === you
-                    ? (currentBill.paymentQrProfile ? 'Friends see your saved QR' : 'Friends pay you back')
-                    : person.participant?.onDuit
-                      ? 'On Duit. We ask before showing their QR'
-                      : 'Not on Duit. Friends pay them directly'
+                  person === you ? 'Friends pay you back' : person.participant?.onDuit ? 'On Duit' : 'No account'
                 }}</small>
               </span>
               <span v-if="person === payer" class="owner-check"><AppIcon name="check" :stroke-width="2.5" /></span>
@@ -480,14 +538,33 @@ async function recordMine() {
 
       <AddPersonSheet v-else-if="sheet === 'add'" :busy="saving" :error="error" @add="addPerson" @close="sheet = null" />
 
-      <AppSheet v-else-if="sheet === 'equal'" title="Split all equally?" :busy="saving" @close="sheet = null">
+      <AppSheet
+        v-else-if="sheet === 'equal' || sheet === 'clear'"
+        :title="sheet === 'equal' ? 'Split equally?' : 'Clear all?'"
+        :busy="saving"
+        @close="sheet = null"
+      >
         <div class="owner-form">
           <ErrorBanner :message="error" />
-          <p>Every item is shared by all {{ people.length }} people. This replaces what people already picked.</p>
-          <button type="button" class="btn b1" :disabled="saving" @click="splitEqually">Split all equally</button>
-          <button type="button" class="btn b2" :disabled="saving" @click="sheet = null">Keep the picks</button>
+          <p>This replaces what everyone picked.</p>
+          <button type="button" class="btn b1" :disabled="saving" @click="shareItems(sheet === 'equal', items)">
+            {{ sheet === 'equal' ? 'Split equally' : 'Clear all' }}
+          </button>
+          <button type="button" class="btn b2" :disabled="saving" @click="sheet = null">Cancel</button>
         </div>
       </AppSheet>
+
+      <BillItemSheet
+        v-else-if="sheet === 'item'"
+        :item="editing"
+        :currency="currentBill.currency"
+        :removable="items.length > 1"
+        :busy="saving"
+        :error="error"
+        @save="saveItem"
+        @remove="removeItem"
+        @close="sheet = null"
+      />
 
       <AppSheet v-else-if="sheet === 'person' && shownPerson" :title="shownPerson.name" :busy="saving" @close="sheet = null">
         <div class="owner-form">
@@ -528,6 +605,18 @@ async function recordMine() {
 </template>
 
 <style scoped>
+.owner-pair {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 8px;
+}
+.owner-alert {
+  position: sticky;
+  z-index: 5;
+  top: calc(66px + env(safe-area-inset-top, 0px));
+  background: #fdf1ef;
+}
 .owner-page {
   max-width: 680px;
 }
@@ -611,43 +700,13 @@ async function recordMine() {
   font-size: 13px;
   line-height: 19px;
 }
-.owner-small {
-  margin: 0;
-}
 .owner-note {
   margin: 0 4px;
 }
-.owner-total {
-  font-size: clamp(30px, 4vw, 36px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
 .owner-left {
   color: var(--saffron-deep);
+  font-size: 14px;
   font-weight: 600;
-}
-.owner-bar {
-  height: 6px;
-  margin: 12px 0;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--sunken);
-}
-.owner-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width var(--dur-slow) var(--ease-out);
-}
-.owner-breakdown {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 16px;
-}
-.owner-counted {
-  margin-top: 8px;
 }
 .owner-heading {
   display: flex;
@@ -660,42 +719,138 @@ async function recordMine() {
 .owner-heading .section-title {
   margin: 0;
 }
-.owner-people {
-  display: flex;
-  gap: 4px;
-  padding: 12px 8px;
-  overflow-x: auto;
+.owner-people,
+.owner-debts {
+  padding: 0 16px;
 }
-.owner-people button {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 80px;
-  padding: 4px 2px;
+.owner-people li + li {
+  border-top: 1px solid var(--rule);
+}
+.owner-people li > button:not(.owner-add) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 0;
   border: 0;
-  border-radius: var(--radius-field);
   background: transparent;
   color: var(--ink);
+  text-align: left;
   cursor: pointer;
 }
-.owner-people button:focus-visible {
-  outline-offset: -2px;
+.owner-people li > button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.owner-people b,
+.owner-people small {
+  display: block;
 }
 .owner-people b {
-  max-width: 100%;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .owner-people small {
   color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
+  font-size: 13px;
 }
-.owner-items {
-  padding: 0 16px;
+.owner-people .num {
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+}
+.owner-people li > .owner-text {
+  min-height: 48px;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+.owner-chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border: solid var(--muted);
+  border-width: 0 1.75px 1.75px 0;
+  transform: rotate(-45deg);
+}
+.owner-people .owner-people-add {
+  padding: 12px 0;
+}
+/* Something that is not there yet. */
+.owner-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 16px;
+  border: 1.5px dashed var(--rule-strong);
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.owner-add > span {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.owner-bulk {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.owner-clear {
+  background: var(--panel);
+  color: var(--ink);
+}
+.owner-receipt {
+  padding: 0 0 8px;
+  overflow: hidden;
+}
+.owner-receipt > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.owner-receipt > .owner-add {
+  width: calc(100% - 32px);
+  margin: 4px 16px 0;
+}
+.owner-receipt dl,
+.owner-receipt > .bill-discount {
+  margin: 16px 16px 0;
+}
+.owner-receipt dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.owner-receipt dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.owner-receipt dl .owner-total {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--rule-strong);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+.owner-busy {
+  opacity: 0.5;
 }
 .owner-empty {
   margin: 0;
