@@ -74,9 +74,7 @@ export function formatExpiry(instant: string, now = new Date()): string {
   // UTC midnights of the local calendar days, so a clock change can't shift the count.
   const day = (value: Date) => Date.UTC(value.getFullYear(), value.getMonth(), value.getDate())
   const days = Math.round((day(expires) - day(now)) / 86_400_000)
-  if (days > 30) return `Expires ${date}`
-  const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
-  return `Expires ${when} · ${date}`
+  return `Expires ${days === 0 ? 'today' : days === 1 ? 'tomorrow' : date}`
 }
 
 function timeZoneOffsetMilliseconds(date: Date, timeZone: string): number {

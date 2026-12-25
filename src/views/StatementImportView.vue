@@ -2,11 +2,13 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useStatementStore } from '@/stores/statement'
 import { useTransactionStore } from '@/stores/transaction'
+import { useConsentStore } from '@/stores/consent'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import UsageLeft from '@/components/shared/UsageLeft.vue'
 import PageHeader from '@/components/shared/PageHeader.vue'
 import SetupNext from '@/components/shared/SetupNext.vue'
+import ScanOverlay from '@/components/receipt/ScanOverlay.vue'
 import type { StatementRow } from '@/types'
 import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 import { formatCurrency } from '@/utils/currency'
@@ -15,6 +17,7 @@ import { refundedPurchases } from '@/utils/statementRefunds'
 
 const store = useStatementStore()
 const transactionStore = useTransactionStore()
+const consentStore = useConsentStore()
 const selectedIds = ref<Set<string>>(new Set())
 const categoryOverrides = reactive<Record<string, string>>({})
 const exchangeRates = reactive<Record<string, string>>({})
@@ -33,8 +36,9 @@ watch(
     selectedIds.value = new Set(
       upload?.rows.filter(row => isImportableExpense(row) && !refunds.value.has(row.id)).map((row) => row.id) ?? []
     )
+    // Rows already imported keep the category that was chosen for them.
     for (const row of upload?.rows ?? []) {
-      categoryOverrides[row.id] = row.suggestedCategoryId ?? ''
+      if (row.status === 'pending') categoryOverrides[row.id] = row.suggestedCategoryId ?? ''
     }
   },
   { immediate: true }
@@ -133,6 +137,12 @@ const STATUS_LABELS: Partial<Record<StatementRow['status'], string>> = {
   transaction_deleted: 'Deleted',
 }
 
+function chosenCategory(row: StatementRow) {
+  // Imported on an earlier visit, so what was chosen then isn't known here.
+  if (categoryOverrides[row.id] === undefined) return ''
+  return transactionStore.categories.find((category) => category.id === categoryOverrides[row.id])?.name ?? 'No category'
+}
+
 function suggestionNote(row: StatementRow) {
   if (!row.suggestedCategoryId || !row.categorisationConfidence) return ''
   return row.categorisationConfidence.toUpperCase() === 'HIGH' ? 'Suggested by Duit' : 'Best guess, please check'
@@ -157,7 +167,7 @@ const importLabel = computed(() => {
     <section v-if="!store.upload" class="card statement-start">
       <span class="statement-icon"><AppIcon name="receipt" /></span>
       <h2>Choose a PDF Statement</h2>
-      <p>Download one from your online banking. You check every expense before it's added.</p>
+      <p>Download one from your online banking.</p>
       <p v-if="fileValidationError" role="alert" class="statement-invalid">{{ fileValidationError }}</p>
       <input
         ref="fileInput"
@@ -167,13 +177,18 @@ const importLabel = computed(() => {
         aria-label="PDF statement"
         @change="handleFile"
       />
-      <button type="button" class="btn b1" :disabled="store.uploading" @click="fileInput?.click()">
-        {{ store.uploading ? 'Reading statement…' : 'Upload PDF' }}
-      </button>
+      <button type="button" class="btn b1" :disabled="store.uploading" @click="fileInput?.click()">Upload PDF</button>
       <UsageLeft :key="String(store.uploading)" feature="statement" />
       <small class="statement-sub">Up to 10 MB. The statement's text isn't kept.</small>
     </section>
     <SetupNext v-if="!store.upload" current="statement" />
+    <ScanOverlay
+      v-if="store.uploading && !consentStore.asking"
+      title="Reading your statement…"
+      :photo="null"
+      reading
+      @cancel="store.cancelUpload()"
+    />
 
     <template v-if="store.upload">
       <section v-if="store.result" class="statement-done" role="status">
@@ -189,7 +204,7 @@ const importLabel = computed(() => {
         <div>
           <p class="statement-name">{{ store.upload.fileName }}</p>
           <p class="statement-sub">
-            {{ store.upload.rows.length }} transactions found · {{ selectedRows.length }} selected
+            {{ store.upload.rows.length }} transactions found<template v-if="store.upload.status === 'pending'"> · {{ selectedRows.length }} selected</template>
           </p>
         </div>
         <button type="button" class="btn b3" @click="store.discardUpload">
@@ -210,7 +225,7 @@ const importLabel = computed(() => {
           <tbody>
             <tr v-for="row in store.upload.rows" :key="row.id" :class="{ settled: row.status !== 'pending' }">
               <td>
-                <label class="statement-check">
+                <label v-if="row.status === 'pending'" class="statement-check">
                   <input
                     type="checkbox"
                     :aria-label="`Import ${row.merchantName}`"
@@ -226,19 +241,15 @@ const importLabel = computed(() => {
                 <p v-if="row.direction === 'credit'" class="statement-note">Money in. Only spending can be added.</p>
                 <label v-else-if="row.currency !== 'MYR' && row.status === 'pending'" class="field statement-rate">
                   Exchange rate that day (MYR for 1 {{ row.currency }})
-                  <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
+                  <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="E.g. 3.32" />
                 </label>
                 <p v-if="refunds.has(row.id) && row.status === 'pending'" class="statement-note">
                   Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}<template v-if="!selectedIds.has(row.id)">, so it's left out. Tick it to add it anyway</template>.
                 </p>
               </td>
               <td>
-                <div v-if="row.direction === 'debit'" class="field">
-                  <select
-                    v-model="categoryOverrides[row.id]"
-                    :aria-label="`Category for ${row.merchantName}`"
-                    :disabled="row.status !== 'pending'"
-                  >
+                <div v-if="row.direction === 'debit' && row.status === 'pending'" class="field">
+                  <select v-model="categoryOverrides[row.id]" :aria-label="`Category for ${row.merchantName}`">
                     <option value="">No category</option>
                     <option v-for="category in transactionStore.categories" :key="category.id" :value="category.id">
                       {{ category.name }}
@@ -246,6 +257,7 @@ const importLabel = computed(() => {
                   </select>
                   <small v-if="suggestionNote(row)" class="statement-sub">{{ suggestionNote(row) }}</small>
                 </div>
+                <p v-else-if="row.status === 'imported'" class="statement-sub">{{ chosenCategory(row) }}</p>
               </td>
               <td>
                 <p class="statement-amount" :class="{ credit: row.direction === 'credit' }">
@@ -265,7 +277,7 @@ const importLabel = computed(() => {
           class="card statement-card"
           :class="{ settled: row.status !== 'pending' }"
         >
-          <label class="statement-check">
+          <label v-if="row.status === 'pending'" class="statement-check">
             <input
               type="checkbox"
               :aria-label="`Import ${row.merchantName}`"
@@ -292,14 +304,10 @@ const importLabel = computed(() => {
               </p>
               <label v-if="row.currency !== 'MYR' && row.status === 'pending'" class="field statement-rate">
                 Exchange rate that day (MYR for 1 {{ row.currency }})
-                <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
+                <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="E.g. 3.32" />
               </label>
-              <div class="field statement-rate">
-                <select
-                  v-model="categoryOverrides[row.id]"
-                  :aria-label="`Category for ${row.merchantName}`"
-                  :disabled="row.status !== 'pending'"
-                >
+              <div v-if="row.status === 'pending'" class="field statement-rate">
+                <select v-model="categoryOverrides[row.id]" :aria-label="`Category for ${row.merchantName}`">
                   <option value="">No category</option>
                   <option v-for="category in transactionStore.categories" :key="category.id" :value="category.id">
                     {{ category.name }}
@@ -487,6 +495,9 @@ const importLabel = computed(() => {
 .statement-card {
   display: flex;
   padding: 8px 16px 16px 4px;
+}
+.statement-card.settled {
+  padding-left: 16px;
 }
 .statement-card-body {
   flex: 1;

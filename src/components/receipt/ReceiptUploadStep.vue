@@ -95,8 +95,7 @@ onUnmounted(() => {
           :accept="RECEIPT_IMAGE_ACCEPT"
           @change="handleFileChange"
         /><span class="receipt-camera"><AppIcon name="camera" /></span
-        ><strong>Choose receipt image</strong
-        ><small>Take a photo or select one from your phone</small></label
+        ><strong>Take or choose a photo</strong></label
       >
     </div>
     <p v-if="validationError" role="alert" class="receipt-validation">
@@ -114,7 +113,7 @@ onUnmounted(() => {
         {{ actionLabel }}
       </button>
     </div>
-    <p class="receipt-file-help">JPEG, PNG, or WebP · up to 10 MB</p>
+    <p class="receipt-file-help">JPEG, PNG or WebP · Up to 10 MB</p>
   </div>
 </template>
 <style scoped>
@@ -160,11 +159,6 @@ onUnmounted(() => {
 .receipt-drop strong {
   font-size: 14px;
   font-weight: 600;
-}
-.receipt-drop small {
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 12px;
 }
 .receipt-file-help {
   margin: 12px 0 0;

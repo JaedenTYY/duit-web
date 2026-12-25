@@ -12,5 +12,4 @@ export interface SetBillDiscountRequest {
      * @pattern ^[0-9]{1,8}([.][0-9]{1,4})?$
      */
   discountAmount: string;
-  expectedAllocationVersion: number;
 }

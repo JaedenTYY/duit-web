@@ -74,7 +74,7 @@ it('shows guests the privacy notice before they can join', async () => {
   const wrapper = mount(SplitInvite, { global })
   await wrapper.findAll('button').find((button) => button.text() === 'Continue as guest')!.trigger('click')
   const notice = wrapper.get('[data-testid="guest-privacy"]').text()
-  for (const part of ['your name, the items you pick and your share', 'can mark you as paid', 'Whoever paid the bill sees your name', '7 days', 'correct or remove your name']) {
+  for (const part of ['your name, items and share', 'The person who made the bill sees them', 'Whoever paid sees your name and what you owe', '7 days', 'correct or remove your name']) {
     expect(notice).toContain(part)
   }
   expect(wrapper.emitted('guest')).toBeUndefined()

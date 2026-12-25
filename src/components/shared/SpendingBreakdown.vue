@@ -12,13 +12,15 @@ const palette = ['#C9772E', '#A0566E', '#4C8466', '#3F6C98', '#B5AFA4']
 
 const breakdown = computed(() => {
   if (!props.categories || props.categories.length === 0) return []
-  const primary = props.categories.slice(0, 4).map((category, index) => ({
+  // "Other" is also a category of its own. It joins the small ones at the end, so the name shows once.
+  const top = props.categories.filter((category) => category.categoryName !== 'Other').slice(0, 4)
+  const primary = top.map((category, index) => ({
     name: category.categoryName,
     percentage: Math.max(0, toPresentationNumber(category.percentage)),
     color: palette[index % palette.length],
   }))
   const rest = props.categories
-    .slice(4)
+    .filter((category) => !top.includes(category))
     .reduce(
       (sum, category) =>
         sum + Math.max(0, toPresentationNumber(category.percentage)),

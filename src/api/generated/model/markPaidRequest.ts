@@ -7,7 +7,11 @@
  */
 
 export interface MarkPaidRequest {
-  expectedAllocationVersion: number;
+  /**
+     * What this person owes on the owner's screen. Required to mark as paid, and refused if it has changed since.
+     * @pattern ^[0-9]{1,8}([.][0-9]{1,4})?$
+     */
+  amount?: string;
   isPaid: boolean;
   participantId: string;
 }

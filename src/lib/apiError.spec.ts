@@ -153,6 +153,14 @@ describe('extractApiFailure', () => {
     )
   })
 
+  it('says how long to wait once, not "later" as well', () => {
+    const limited = (headers: Record<string, string>) => apiFailureMessage(extractApiFailure({
+      response: { status: 429, data: { error: { message: 'Too many requests. Please try again later.' } }, headers },
+    }))
+    expect(limited({ 'retry-after': '170' })).toBe('Too many requests. Try again in 3 minutes.')
+    expect(limited({})).toBe('Too many requests. Please try again later.')
+  })
+
   it('reads waits in seconds below a minute and whole minutes above', () => {
     expect(waitText(1)).toBe('1 second')
     expect(waitText(59)).toBe('59 seconds')

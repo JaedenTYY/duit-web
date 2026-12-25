@@ -31,6 +31,7 @@ export type AppIconName =
   | 'alert'
   | 'cloud'
   | 'external'
+  | 'lock'
 
 withDefaults(
   defineProps<{
@@ -250,6 +251,10 @@ withDefaults(
     <g v-else-if="name === 'alert'" stroke-linecap="round" stroke-linejoin="round">
       <path d="M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
       <path d="M12 9.5v4M12 17h.01" />
+    </g>
+    <g v-else-if="name === 'lock'" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="11" width="14" height="9" rx="2.5" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
     </g>
     <path
       v-else-if="name === 'cloud'"

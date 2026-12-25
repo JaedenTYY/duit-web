@@ -90,7 +90,7 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
     await page.getByRole('button', { name: 'Filters' }).click()
     await page.getByRole('radio', { name: 'Manual' }).click()
     await page.getByRole('button', { name: 'Apply filters' }).click()
-    await expect(page.getByRole('status')).toContainText('Showing 0 of 2 loaded transactions')
+    await expect(page.getByRole('status')).toContainText('0 of 2 expenses')
     await noOverflow()
     await page.getByRole('button', { name: 'Add spending', exact: true }).filter({ visible: true }).click()
     await page.getByRole('button', { name: /Scan a receipt/ }).click()

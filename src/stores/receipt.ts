@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { isAxiosError } from 'axios'
 import type { ReceiptExtractionResponse, Transaction } from '@/types'
 import {
   confirmExtraction as confirmExtractionContract,
@@ -88,7 +89,8 @@ export const useReceiptStore = defineStore('receipt', () => {
   }
 
   function _extractError(err: unknown): string {
-    if (err && typeof err === 'object' && 'response' in err) {
+    // A dropped connection has no answer to read, and "Network Error" helps nobody.
+    if (isAxiosError(err)) {
       const failure = extractApiFailure(err)
       return apiFailureMessage(
         { ...failure, message: normalizeReceiptUploadError(failure.message) }

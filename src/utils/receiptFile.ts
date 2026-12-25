@@ -8,18 +8,18 @@ export const RECEIPT_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
 
 export function validateReceiptImageFile(file: File): string | null {
   if (file.size <= 0) {
-    return 'This receipt image is empty. Choose a different photo.'
+    return 'This photo is empty. Choose another.'
   }
 
   if (file.size > MAX_RECEIPT_IMAGE_BYTES) {
-    return 'Receipt image is too large. Use a JPEG, PNG, or WebP image under 10 MB.'
+    return 'This photo is too large. Choose one under 10 MB.'
   }
 
   const contentType = file.type.toLowerCase()
   const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
 
   if (!SUPPORTED_IMAGE_TYPES.has(contentType) && !SUPPORTED_EXTENSIONS.has(extension)) {
-    return 'Use a JPEG, PNG, or WebP receipt image. HEIC and PDF files are not supported for receipt OCR.'
+    return 'Choose a JPEG, PNG or WebP photo.'
   }
 
   return null
@@ -27,7 +27,7 @@ export function validateReceiptImageFile(file: File): string | null {
 
 export function normalizeReceiptUploadError(message: string): string {
   if (/bad image data/i.test(message)) {
-    return 'Google Vision could not read this image. Retake the receipt photo or export it as JPEG, PNG, or WebP before uploading.'
+    return "Duit couldn't read this photo. Take it again or choose another."
   }
 
   return message
@@ -39,6 +39,6 @@ export function hardToReadNote({ confidence, extractedData }: Pick<ReceiptExtrac
   if (!fields.length && confidence === 'high') return null
   const parts = !fields.length || fields.includes('ocr_text')
     ? 'everything'
-    : fields.map((field) => field.replace('_amount', '').replaceAll('_', ' ')).join(', ')
+    : `the ${new Intl.ListFormat('en-GB').format(fields.map((field) => field.replace('_amount', '').replaceAll('_', ' ')))}`
   return `Some of this was hard to read. Please check ${parts}.`
 }

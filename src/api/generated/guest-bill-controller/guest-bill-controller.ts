@@ -34,10 +34,13 @@ import type {
   ApiError,
   ApiResponseGuestBillResponse,
   ApiResponseGuestBillSummaryResponse,
+  ApiResponseGuestPicksResponse,
   ApiResponseJoinBillResponse,
+  GetGuestPicksHeaders,
   JoinBillRequest,
   JoinHeaders,
-  SelectBillItemsRequest,
+  PickBillItemRequest,
+  ServerSentEventString,
   SummaryHeaders
 } from '../model';
 
@@ -110,18 +113,17 @@ export function useGetGuestBill<TData = Awaited<ReturnType<typeof getGuestBill>>
 
 
 
-export const selectItems = (
+/**
+ * @summary Hear when something on a shared bill changes
+ */
+export const guestBillEvents = (
     shareToken: MaybeRefOrGetter<string>,
-    selectBillItemsRequest: MaybeRefOrGetter<SelectBillItemsRequest>,
  signal?: AbortSignal
 ) => {
       shareToken = toValue(shareToken);
-selectBillItemsRequest = toValue(selectBillItemsRequest);
 
-      return orvalMutator<ApiResponseGuestBillSummaryResponse>(
-      {url: `/guest/bills/${shareToken}/items`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: selectBillItemsRequest, signal
+      return orvalMutator<ServerSentEventString[]>(
+      {url: `/guest/bills/${shareToken}/events`, method: 'GET', signal
     },
       );
     }
@@ -129,48 +131,59 @@ selectBillItemsRequest = toValue(selectBillItemsRequest);
 
 
 
-export const getSelectItemsMutationOptions = <TError = ApiError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof selectItems>>, TError,{shareToken: string;data: SelectBillItemsRequest}, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof selectItems>>, TError,{shareToken: string;data: SelectBillItemsRequest}, TContext> => {
-
-const mutationKey = ['selectItems'];
-const {mutation: mutationOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof selectItems>>, {shareToken: string;data: SelectBillItemsRequest}> = (props) => {
-          const {shareToken,data} = props ?? {};
-
-          return  selectItems(shareToken,data,)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type SelectItemsMutationResult = NonNullable<Awaited<ReturnType<typeof selectItems>>>
-    export type SelectItemsMutationBody = SelectBillItemsRequest
-    export type SelectItemsMutationError = ApiError
-
-    export const useSelectItems = <TError = ApiError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof selectItems>>, TError,{shareToken: string;data: SelectBillItemsRequest}, TContext>, }
- , queryClient?: QueryClient): UseMutationReturnType<
-        Awaited<ReturnType<typeof selectItems>>,
-        TError,
-        {shareToken: string;data: SelectBillItemsRequest},
-        TContext
-      > => {
-      return useMutation(getSelectItemsMutationOptions(options), queryClient);
+export const getGuestBillEventsQueryKey = (shareToken: MaybeRefOrGetter<string>,) => {
+    return [
+    'guest','bills',shareToken,'events'
+    ] as const;
     }
-    export const join = (
+
+
+export const getGuestBillEventsQueryOptions = <TData = Awaited<ReturnType<typeof guestBillEvents>>, TError = ApiError>(shareToken: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof guestBillEvents>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGuestBillEventsQueryKey(shareToken);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof guestBillEvents>>> = ({ signal }) => guestBillEvents(shareToken, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(shareToken) !== null && toValue(shareToken) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof guestBillEvents>>, TError, TData>
+}
+
+export type GuestBillEventsQueryResult = NonNullable<Awaited<ReturnType<typeof guestBillEvents>>>
+export type GuestBillEventsQueryError = ApiError
+
+
+/**
+ * @summary Hear when something on a shared bill changes
+ */
+
+export function useGuestBillEvents<TData = Awaited<ReturnType<typeof guestBillEvents>>, TError = ApiError>(
+ shareToken: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof guestBillEvents>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGuestBillEventsQueryOptions(shareToken,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+export const join = (
     shareToken: MaybeRefOrGetter<string>,
     joinBillRequest: MaybeRefOrGetter<JoinBillRequest>,
     headers: MaybeRefOrGetter<JoinHeaders>,
@@ -231,6 +244,148 @@ const {mutation: mutationOptions} = options ?
         TContext
       > => {
       return useMutation(getJoinMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary The items as they are now, and what this person has picked
+ */
+export const getGuestPicks = (
+    shareToken: MaybeRefOrGetter<string>,
+    headers: MaybeRefOrGetter<GetGuestPicksHeaders>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+headers = toValue(headers);
+
+      return orvalMutator<ApiResponseGuestPicksResponse>(
+      {url: `/guest/bills/${shareToken}/picks`, method: 'GET',
+      headers, signal
+    },
+      );
+    }
+
+
+
+
+export const getGetGuestPicksQueryKey = (shareToken: MaybeRefOrGetter<string>,) => {
+    return [
+    'guest','bills',shareToken,'picks'
+    ] as const;
+    }
+
+
+export const getGetGuestPicksQueryOptions = <TData = Awaited<ReturnType<typeof getGuestPicks>>, TError = ApiError>(shareToken: MaybeRefOrGetter<string>,
+    headers: MaybeRefOrGetter<GetGuestPicksHeaders>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestPicks>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGetGuestPicksQueryKey(shareToken);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getGuestPicks>>> = ({ signal }) => getGuestPicks(shareToken,headers, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(shareToken) !== null && toValue(shareToken) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getGuestPicks>>, TError, TData>
+}
+
+export type GetGuestPicksQueryResult = NonNullable<Awaited<ReturnType<typeof getGuestPicks>>>
+export type GetGuestPicksQueryError = ApiError
+
+
+/**
+ * @summary The items as they are now, and what this person has picked
+ */
+
+export function useGetGuestPicks<TData = Awaited<ReturnType<typeof getGuestPicks>>, TError = ApiError>(
+ shareToken: MaybeRefOrGetter<string>,
+    headers: MaybeRefOrGetter<GetGuestPicksHeaders>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getGuestPicks>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetGuestPicksQueryOptions(shareToken,headers,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * Saved straight away. Only this person's part of this item changes, so people can tap at the same time.
+ * @summary Pick one item, change how many shares of it, or put it back
+ */
+export const pickBillItem = (
+    shareToken: MaybeRefOrGetter<string>,
+    pickBillItemRequest: MaybeRefOrGetter<PickBillItemRequest>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+pickBillItemRequest = toValue(pickBillItemRequest);
+
+      return orvalMutator<ApiResponseGuestPicksResponse>(
+      {url: `/guest/bills/${shareToken}/picks`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: pickBillItemRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getPickBillItemMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pickBillItem>>, TError,{shareToken: string;data: PickBillItemRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof pickBillItem>>, TError,{shareToken: string;data: PickBillItemRequest}, TContext> => {
+
+const mutationKey = ['pickBillItem'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pickBillItem>>, {shareToken: string;data: PickBillItemRequest}> = (props) => {
+          const {shareToken,data} = props ?? {};
+
+          return  pickBillItem(shareToken,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PickBillItemMutationResult = NonNullable<Awaited<ReturnType<typeof pickBillItem>>>
+    export type PickBillItemMutationBody = PickBillItemRequest
+    export type PickBillItemMutationError = ApiError
+
+    /**
+ * @summary Pick one item, change how many shares of it, or put it back
+ */
+export const usePickBillItem = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pickBillItem>>, TError,{shareToken: string;data: PickBillItemRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof pickBillItem>>,
+        TError,
+        {shareToken: string;data: PickBillItemRequest},
+        TContext
+      > => {
+      return useMutation(getPickBillItemMutationOptions(options), queryClient);
     }
     export const summary = (
     shareToken: MaybeRefOrGetter<string>,

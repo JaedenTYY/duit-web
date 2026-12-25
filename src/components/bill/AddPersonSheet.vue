@@ -14,9 +14,8 @@ const name = ref('')
       <ErrorBanner :message="error" />
       <label class="field">
         Name
-        <input v-model="name" required maxlength="120" autocomplete="off" placeholder="e.g. Mei" />
+        <input v-model="name" required maxlength="120" autocomplete="off" placeholder="E.g. Mei" />
       </label>
-      <p>For someone without a phone. You pick their items.</p>
       <button type="submit" class="btn b1" :disabled="busy || !name.trim()">Add</button>
     </form>
   </AppSheet>
@@ -26,11 +25,5 @@ const name = ref('')
 .add-person {
   display: grid;
   gap: 12px;
-}
-.add-person p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 20px;
 }
 </style>

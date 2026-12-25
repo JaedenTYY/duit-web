@@ -120,7 +120,7 @@ async function submit() {
                 v-model="email"
                 type="email"
                 autocomplete="email"
-                placeholder="you@example.com"
+                placeholder="Your email"
                 required
               />
             </div>

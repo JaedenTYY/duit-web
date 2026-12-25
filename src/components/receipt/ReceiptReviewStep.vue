@@ -108,10 +108,10 @@ async function forgetPreference(merchantId: string) {
     await forgetMerchantCategoryPreference(merchantId)
     await fetchCategorisation(merchantName.value)
     categorisationStatus.value =
-      'Saved merchant category forgotten. The category selected for this receipt was kept.'
+      'Forgotten. This receipt keeps its category.'
   } catch (err) {
     categorisationStatus.value =
-      'Could not forget the saved merchant category. It is still unchanged.'
+      'Could not forget the saved category. Try again.'
     logger.error('Failed to forget merchant category preference', err)
   }
 }
@@ -226,7 +226,7 @@ function handleConfirm() {
         <input
           v-model="merchantName"
           type="text"
-          placeholder="e.g. Kopitiam"
+          placeholder="E.g. Kopitiam"
           class="receipt-input"
         />
       </div>
@@ -280,7 +280,7 @@ function handleConfirm() {
           type="checkbox"
         />
         <span
-          >Use this category for future transactions from this merchant</span
+          >Use this category next time for this merchant</span
         >
       </label>
 

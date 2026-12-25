@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useInsightStore } from '@/stores/insight'
 import { useAnomalyStore } from '@/stores/anomaly'
+import { useConsentStore } from '@/stores/consent'
 import { currentReportingYearMonth } from '@/utils/localDateTime'
 import { formatCurrency } from '@/utils/currency'
 import PageHeader from '@/components/shared/PageHeader.vue'
@@ -20,6 +21,7 @@ import AppIcon from '@/components/shared/AppIcon.vue'
 const store = useTransactionStore()
 const insightStore = useInsightStore()
 const anomalyStore = useAnomalyStore()
+const consentStore = useConsentStore()
 const route = useRoute()
 const router = useRouter()
 const anomalySection = ref<HTMLElement | null>(null)
@@ -42,6 +44,9 @@ const freshInsight = computed(
 const pastInsights = computed(() =>
   insightStore.insights.filter((i) => i.id !== freshId.value)
 )
+
+// Nothing is being written while the permission question is still open.
+const writing = computed(() => insightStore.generating && !consentStore.asking)
 
 async function reviewWeek() {
   await insightStore.generateWeeklyInsight()
@@ -79,7 +84,7 @@ watch(() => route.hash, focusAlerts)
       v-if="isEmpty"
       icon="insights"
       title="No insights yet"
-      message="Add some spending and Duit will sum up your week and point out anything unusual."
+      message="Add some spending first."
       action-label="Import Spending"
       @action="router.push('/inbox')"
     />
@@ -90,21 +95,15 @@ watch(() => route.hash, focusAlerts)
         <section class="insight-section">
           <div class="insight-heading">
             <h2 class="section-title">Your Week in Review</h2>
-            <button
-              v-if="insightStore.generating || insightStore.insights.length"
-              type="button"
-              class="b3 btn"
-              :disabled="insightStore.generating"
-              @click="reviewWeek"
-            >
-              {{ insightStore.generating ? 'Writing…' : 'Refresh' }}
+            <button v-if="insightStore.insights.length && !writing" type="button" class="b3 btn" @click="reviewWeek">
+              Refresh
             </button>
           </div>
 
           <WeeklyReviewReveal
-            v-if="insightStore.generating || freshInsight"
+            v-if="writing || freshInsight"
             :insight="freshInsight"
-            :thinking="insightStore.generating"
+            :thinking="writing"
           />
 
           <div v-if="!insightStore.loaded && !insightStore.error">
@@ -148,7 +147,7 @@ watch(() => route.hash, focusAlerts)
                   {{ insight.content.positiveNote }}
                 </p>
                 <p v-if="insight.content.recommendation" class="insight-rec">
-                  <strong>Worth trying:</strong>
+                  <strong>Tip:</strong>
                   {{ insight.content.recommendation }}
                 </p>
               </div>
@@ -156,13 +155,9 @@ watch(() => route.hash, focusAlerts)
           </div>
 
           <div
-            v-else-if="!insightStore.generating && !freshInsight"
+            v-else-if="!writing && !freshInsight"
             class="insight-start"
           >
-            <p>
-              See how your week went. Duit sums up the last 7 days of spending
-              in a few lines.
-            </p>
             <button type="button" class="btn b1" @click="reviewWeek">
               Review my week
             </button>
@@ -179,9 +174,6 @@ watch(() => route.hash, focusAlerts)
           class="insight-section scroll-mt-6"
         >
           <h2 class="section-title">Unusual for You</h2>
-          <p class="section-lede">
-            Purchases that don't fit your usual spending.
-          </p>
           <AnomalyDashboard />
         </section>
       </div>
@@ -210,7 +202,6 @@ watch(() => route.hash, focusAlerts)
                 <small>
                   {{ store.monthlySummary.transactionCount }}
                   {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
-                  recorded
                 </small>
               </template>
               <SpendingBreakdown

@@ -70,8 +70,8 @@ watch(() => props.shareUrl, renderQr)
 
 <template>
   <section class="share-card">
-    <h2>Ask everyone to scan</h2>
-    <p>They pick what they had on their own phone. No app or account needed.</p>
+    <h2>Scan to pick your items</h2>
+    <p>No app or account needed</p>
     <div class="share-qr">
       <img
         v-if="qrDataUrl"

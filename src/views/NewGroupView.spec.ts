@@ -16,10 +16,10 @@ beforeEach(() => {
 
 it('creates a group with its currency, rate and people, including a name not added yet', async () => {
   const wrapper = open()
-  await wrapper.get('input[placeholder="e.g. Penang trip"]').setValue('Bangkok')
+  await wrapper.get('input[placeholder="E.g. Penang trip"]').setValue('Bangkok')
   await wrapper.getComponent(CurrencyPicker).setValue('THB')
   await wrapper.get('input[placeholder="Optional"]').setValue('0.13')
-  const person = wrapper.get('input[placeholder="e.g. Mei"]')
+  const person = wrapper.get('input[placeholder="E.g. Mei"]')
   for (const name of ['Mei', 'Ben']) {
     await person.setValue(name)
     await person.trigger('keydown', { key: 'Enter' })
@@ -35,7 +35,7 @@ it('creates a group with its currency, rate and people, including a name not add
 
 it('asks for no rate in ringgit and sends none', async () => {
   const wrapper = open()
-  await wrapper.get('input[placeholder="e.g. Penang trip"]').setValue('Penang')
+  await wrapper.get('input[placeholder="E.g. Penang trip"]').setValue('Penang')
   expect(wrapper.find('input[placeholder="Optional"]').exists()).toBe(false)
   await wrapper.get('form').trigger('submit')
   expect(createSplitGroup).toHaveBeenCalledWith(expect.objectContaining({ currency: 'MYR', fxRate: undefined, memberNames: [] }))
@@ -43,7 +43,7 @@ it('asks for no rate in ringgit and sends none', async () => {
 
 it('stops at a rate that is not a number', async () => {
   const wrapper = open()
-  await wrapper.get('input[placeholder="e.g. Penang trip"]').setValue('Bangkok')
+  await wrapper.get('input[placeholder="E.g. Penang trip"]').setValue('Bangkok')
   await wrapper.getComponent(CurrencyPicker).setValue('THB')
   await wrapper.get('input[placeholder="Optional"]').setValue('0,13')
   expect(wrapper.get('[role="alert"]').text()).not.toBe('')

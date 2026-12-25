@@ -14,65 +14,73 @@ const props = defineProps<{
   saved?: BillParticipantItem
   disabled?: boolean
 }>()
-/** Shares of it this person is taking. None means they did not have it. */
+/** Shares of it this person has. None means they did not have it. */
 const shares = defineModel<number>('shares', { required: true })
 
 const parts = computed(() => itemShares(props.item))
 const free = computed(() => freeShares(props.item, props.saved))
-const others = computed(() => props.item.claimantCount - (props.saved ? 1 : 0))
+// The bill and this person's own picks can arrive a moment apart, so their own may not be counted yet.
+const others = computed(() => Math.max(0, props.item.claimantCount - (props.saved ? 1 : 0)))
+const gone = computed(() => !shares.value && (free.value === 0 || (props.item.taken && !props.saved)))
 
+const each = computed(() => partOf(props.item.lineTotal, 1, parts.value ?? 1))
+const canHaveMore = computed(() => shares.value > 0 && free.value > 1)
+
+/** What a tap costs, and once tapped what this person pays for it. */
+const price = computed(() => {
+  const { lineTotal } = props.item
+  if (parts.value !== null) return partOf(lineTotal, shares.value || 1, parts.value)
+  return shares.value ? partOf(lineTotal, 1, others.value + 1) : lineTotal
+})
 const detail = computed(() => {
   const { item, currency } = props
-  const each = (count: number) => `${formatCurrency(partOf(item.lineTotal, 1, count), currency)} each`
-  // How many are left only says something once friends have taken some.
-  const left = parts.value !== null && others.value > 0 ? free.value - shares.value : 0
-  const count = item.shareCount ?? 1
-  if (count > 1) {
-    if (!free.value) return [`Shared by ${count}`, 'all taken']
-    return left ? [each(count), `${left} of ${count} left`] : [`Shared by ${count}`, each(count)]
+  if (gone.value) return ''
+  if (parts.value !== null) {
+    const left = free.value - shares.value
+    if (!shares.value) return `${left} of ${parts.value} left`
+    return [canHaveMore.value && `${formatCurrency(each.value, currency)} each`, left && `${left} left`].filter(Boolean).join(' · ')
   }
-  if (parts.value === null && others.value > 0) {
-    return shares.value ? [`Shared by ${others.value + 1}`, each(others.value + 1)] : [`Picked by ${others.value}`]
-  }
-  return [
-    ...(Number(item.quantity) === 1 ? [] : [`${formatQuantity(item.quantity)} × ${formatCurrency(item.unitPrice, currency)}`]),
-    ...(free.value ? (left ? [`${left} left`] : []) : ['taken']),
-  ]
+  if (others.value) return shares.value ? `Shared by ${others.value + 1}` : others.value === 1 ? '1 person has this' : `${others.value} people have this`
+  return Number(item.quantity) === 1 ? '' : `${formatQuantity(item.quantity)} × ${formatCurrency(item.unitPrice, currency)}`
 })
 </script>
 
 <template>
-  <div class="guest-item-wrap">
-    <button
-      type="button"
-      class="guest-item"
-      :class="{ chosen: shares > 0 }"
-      :disabled="disabled || !free"
-      :aria-pressed="shares > 0"
-      @click="shares = shares ? 0 : 1"
-    >
-      <span class="guest-check" aria-hidden="true"><AppIcon v-if="shares" name="check" :stroke-width="2.5" /></span>
+  <li class="guest-item-wrap" :class="{ chosen: shares > 0, gone }">
+    <button type="button" class="guest-item" :disabled="disabled || gone" :aria-pressed="shares > 0" @click="shares = shares ? 0 : 1">
+      <span class="guest-check" aria-hidden="true">
+        <AppIcon v-if="gone" name="lock" />
+        <AppIcon v-else-if="shares" name="check" :stroke-width="3" />
+      </span>
       <span class="guest-item-info">
         <strong>{{ item.name }}</strong>
-        <small v-if="detail.length">
-          <template v-for="(part, index) in detail" :key="index"><template v-if="index"> · </template><span>{{ part }}</span></template>
-        </small>
+        <small v-if="detail">{{ detail }}</small>
       </span>
-      <b v-if="!shares || free < 2" class="num">{{ formatCurrency(item.lineTotal, currency) }}</b>
+      <b v-if="gone" class="guest-taken">Taken</b>
+      <b v-else-if="!canHaveMore" class="num">{{ formatCurrency(price, currency) }}</b>
     </button>
-    <CountStepper v-if="shares && free > 1" v-model="shares" :max="free" :label="`shares of ${item.name}`" :disabled="disabled" />
-  </div>
+    <CountStepper v-if="canHaveMore" v-model="shares" :max="free" :label="`shares of ${item.name}`" :disabled="disabled" />
+  </li>
 </template>
 
 <style scoped>
 .guest-item-wrap {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--sunken);
+  gap: 8px;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--rule);
+  transition: background-color var(--dur-fast) ease;
 }
-.guest-item-wrap:last-child {
-  border-bottom: 0;
+.guest-item-wrap.chosen {
+  background: var(--accent-tint);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* Nothing left to take, so it must not look like something to tap. */
+.guest-item-wrap.gone {
+  background: var(--sunken);
+  box-shadow: none;
 }
 .guest-item {
   display: flex;
@@ -81,16 +89,20 @@ const detail = computed(() => {
   gap: 12px;
   min-width: 0;
   min-height: 68px;
-  padding: 12px 0;
+  padding: 12px 16px;
   border: 0;
+  border-radius: inherit;
   background: transparent;
   color: var(--ink);
   text-align: left;
   cursor: pointer;
 }
 .guest-item:disabled {
-  opacity: 0.5;
   cursor: not-allowed;
+}
+.guest-item-wrap .stepper {
+  margin-right: 8px;
+  background: var(--panel);
 }
 .guest-check {
   display: grid;
@@ -99,13 +111,18 @@ const detail = computed(() => {
   height: 24px;
   flex: none;
   border: 1.5px solid #8a857b;
-  padding: 3px;
-  border-radius: 8px;
+  padding: 4px;
+  border-radius: 50%;
   color: #fff;
 }
-.guest-item.chosen .guest-check {
+.chosen .guest-check {
   border-color: var(--accent);
   background: var(--accent);
+}
+.gone .guest-check {
+  border-color: transparent;
+  padding: 1px;
+  color: var(--caption);
 }
 .guest-item-info {
   display: flex;
@@ -116,19 +133,29 @@ const detail = computed(() => {
 }
 .guest-item-info strong {
   overflow-wrap: anywhere;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 21px;
+}
+.gone strong {
+  color: var(--caption);
+  font-weight: 500;
 }
 .guest-item-info small {
   color: var(--muted);
   font-size: 13px;
 }
-.guest-item b,
-.guest-item-info small span {
-  white-space: nowrap;
-}
 .guest-item b {
+  flex: none;
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
+}
+.guest-item .guest-taken {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--rule);
+  color: var(--caption);
+  font-size: 13px;
 }
 </style>

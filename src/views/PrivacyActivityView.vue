@@ -54,7 +54,6 @@ const time = (value: string) => new Date(value).toLocaleString('en-MY', { dateSt
 <style scoped>
 .activity {
   max-width: 760px;
-  margin-inline: auto;
 }
 .activity .rt b,
 .activity .rt span {

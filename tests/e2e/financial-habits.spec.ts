@@ -109,7 +109,7 @@ for (const width of [390, 1280]) {
 
     await page.getByRole('button', { name: 'Hide this' }).click()
     await page.reload()
-    await expect(page.getByText('Nothing recorded this month yet')).toBeVisible()
+    await expect(page.getByText('Nothing this month yet')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Get Started' })).toBeHidden()
   })
 }

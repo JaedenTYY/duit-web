@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   saveReceiptPhoto: vi.fn(),
   noteMissedPhoto: vi.fn(),
   push: vi.fn(),
+  fetchBill: vi.fn(),
   receipt: {
     uploading: false, confirming: false, error: null, extraction: { extractionId: 'extraction-1' },
     uploadReceipt: vi.fn(), cancelUpload: vi.fn(), confirmExtraction: vi.fn(), reset: vi.fn(),
@@ -25,10 +26,11 @@ const consent = reactive({ asking: null as string | null })
 vi.mock('@/stores/receipt', () => ({ useReceiptStore: () => receipt }))
 vi.mock('@/stores/consent', () => ({ useConsentStore: () => consent }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => mocks.transaction }))
+vi.mock('@/stores/bill', () => ({ useBillStore: () => ({ fetchBill: mocks.fetchBill }) }))
 
 const UploadStep = defineComponent({ emits: ['file-selected'], template: '<div class="upload-step" />' })
 const ReviewStep = defineComponent({ emits: ['confirm'], template: '<div class="review-step" />' })
-const SplitStep = defineComponent({ emits: ['created', 'back'], template: '<div class="split-step" />' })
+const SplitStep = defineComponent({ emits: ['created', 'back', 'update:saving'], template: '<div class="split-step" />' })
 const photo = new File(['jpeg'], 'receipt.jpg', { type: 'image/jpeg' })
 
 function mountModal(props = {}) {
@@ -38,6 +40,11 @@ function mountModal(props = {}) {
   })
 }
 
+const later = () => {
+  let finish!: (value?: unknown) => void
+  return { promise: new Promise((resolve) => { finish = resolve }), finish: (value?: unknown) => finish(value) }
+}
+
 describe('ReceiptUploadModal and Google Drive', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -45,6 +52,7 @@ describe('ReceiptUploadModal and Google Drive', () => {
     URL.createObjectURL = vi.fn(() => 'blob:photo')
     URL.revokeObjectURL = vi.fn()
     mocks.receipt.uploadReceipt.mockResolvedValue({})
+    mocks.fetchBill.mockResolvedValue({})
     mocks.receipt.confirmExtraction.mockResolvedValue({ amount: '84.1000', currency: 'MYR', merchantName: 'Pak Din' })
   })
   afterEach(() => vi.useRealTimers())
@@ -84,8 +92,59 @@ describe('ReceiptUploadModal and Google Drive', () => {
     expect(wrapper.text()).toContain('Check the Details')
     expect(mocks.push).not.toHaveBeenCalled()
     wrapper.getComponent(SplitStep).vm.$emit('created', { id: 'bill-1' })
+    await flushPromises()
     expect(mocks.push).toHaveBeenCalledWith({ name: 'owner-bill-split', params: { id: 'bill-1' } })
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('covers the whole screen until the split is open, so the form never shows again', async () => {
+    const loading = later()
+    const opening = later()
+    mocks.fetchBill.mockReturnValue(loading.promise)
+    mocks.push.mockReturnValue(opening.promise)
+    const wrapper = mountModal({ split: true })
+    wrapper.getComponent(UploadStep).vm.$emit('file-selected', photo)
+    await flushPromises()
+    wrapper.getComponent(SplitStep).vm.$emit('update:saving', true)
+    await flushPromises()
+    expect(wrapper.get('.scan-layer').text()).toBe('Creating your split…')
+
+    wrapper.getComponent(SplitStep).vm.$emit('created', { id: 'bill-1' })
+    wrapper.getComponent(SplitStep).vm.$emit('update:saving', false)
+    for (const { finish } of [loading, opening]) {
+      await flushPromises()
+      expect(wrapper.find('.scan-layer').exists()).toBe(true)
+      expect(wrapper.emitted('close')).toBeUndefined()
+      finish()
+    }
+    await flushPromises()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
+  it('covers the whole screen until an expense is saved and the totals are up to date', async () => {
+    const saving = later()
+    const totals = later()
+    mocks.receipt.confirmExtraction.mockReturnValue(saving.promise)
+    mocks.transaction.reconcileAfterFinancialMutation.mockReturnValueOnce(totals.promise)
+    mocks.saveReceiptPhoto.mockResolvedValue('off')
+    const wrapper = mountModal()
+    wrapper.getComponent(UploadStep).vm.$emit('file-selected', photo)
+    await flushPromises()
+    await wrapper.findAll('.receipt-choice')[0]!.trigger('click')
+    await flushPromises()
+    wrapper.getComponent(ReviewStep).vm.$emit('confirm', { extractionId: 'extraction-1' })
+    // A second tap while it is saving must not save it twice.
+    wrapper.getComponent(ReviewStep).vm.$emit('confirm', { extractionId: 'extraction-1' })
+    await flushPromises()
+    expect(wrapper.get('.scan-layer').text()).toBe('Saving your expense…')
+    saving.finish({ amount: '84.1000', currency: 'MYR', merchantName: 'Pak Din' })
+    await flushPromises()
+    expect(wrapper.find('.scan-layer').exists()).toBe(true)
+    totals.finish()
+    await flushPromises()
+    expect(wrapper.find('.scan-layer').exists()).toBe(false)
+    expect(mocks.receipt.confirmExtraction).toHaveBeenCalledOnce()
+    expect(wrapper.text()).toContain('RM 84.10')
   })
 
   it('goes straight from the photo to the split when opened to split a bill', async () => {
@@ -95,6 +154,7 @@ describe('ReceiptUploadModal and Google Drive', () => {
 
     expect(wrapper.find('.receipt-choice').exists()).toBe(false)
     wrapper.getComponent(SplitStep).vm.$emit('created', { id: 'bill-1' })
+    await flushPromises()
     expect(mocks.push).toHaveBeenCalledWith({ name: 'split-group', params: { id: 'group-1' } })
   })
 

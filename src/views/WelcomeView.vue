@@ -114,9 +114,6 @@ async function next() {
           >
             {{ question.title }}
           </h1>
-          <p class="welcome-sub">
-            {{ question.subtitle }}
-          </p>
 
           <fieldset class="welcome-options">
             <legend class="sr-only">
@@ -139,7 +136,6 @@ async function next() {
               <span class="welcome-option-icon"><AppIcon :name="option.icon" /></span>
               <span class="welcome-option-text">
                 <b>{{ option.label }}</b>
-                <small>{{ option.hint }}</small>
               </span>
               <span
                 class="welcome-option-check"
@@ -160,7 +156,7 @@ async function next() {
               class="welcome-back"
               @click="goTo(step - 1)"
             >
-              ← Back
+              Back
             </button>
             <button type="button" class="welcome-back" :disabled="habitsStore.saving" @click="skip">
               Skip
@@ -172,7 +168,7 @@ async function next() {
               :disabled="habitsStore.saving"
               @click="next"
             >
-              {{ habitsStore.saving ? 'Saving…' : !isLast ? 'Continue →' : retaking ? 'Save' : 'Show me around →' }}
+              {{ habitsStore.saving ? 'Saving…' : !isLast ? 'Continue' : retaking ? 'Save' : 'Show me around' }}
             </button>
           </div>
         </section>
@@ -180,7 +176,7 @@ async function next() {
     </main>
 
     <p class="welcome-privacy">
-      Only used to suggest where to start. Change your answers anytime in Profile.
+      You can change this in Profile.
     </p>
   </div>
 </template>
@@ -194,7 +190,8 @@ async function next() {
   gap: 20px;
   min-height: 100svh;
   padding: 20px 16px 40px;
-  overflow: hidden;
+  /* Clip, not hidden: a hidden box can still be pushed sideways when something in it takes focus. */
+  overflow: clip;
 }
 
 .welcome-glow {
@@ -282,11 +279,6 @@ async function next() {
   outline: none;
 }
 
-.welcome-sub {
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 22px;
-}
 
 .welcome-options {
   display: grid;
@@ -362,11 +354,6 @@ async function next() {
   font-weight: 600;
 }
 
-.welcome-option-text small {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
-}
 
 .welcome-option-check {
   display: grid;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { observeOwnerBill } from './billLiveUpdates'
+import { observeBill } from './billLiveUpdates'
 
 const refreshSession = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock('@/lib/sessionCoordinator', () => ({ refreshSessionSingleFlight: refreshSession }))
@@ -14,7 +14,7 @@ function stream(chunks: string[]) {
   }), { headers: { 'content-type': 'text/event-stream' } })
 }
 
-describe('observeOwnerBill', () => {
+describe('observeBill', () => {
   const fetchMock = vi.fn<typeof fetch>()
   let live: AbortController
 
@@ -30,31 +30,43 @@ describe('observeOwnerBill', () => {
     refreshSession.mockClear()
   })
 
-  it('refreshes once per bill-updated event, even when a frame arrives in pieces', async () => {
+  it('refreshes at once, then once more for everything that changed meanwhile', async () => {
+    vi.useFakeTimers()
     fetchMock.mockResolvedValueOnce(stream([
       ': ping\n\n',
       'event: bill-upd',
       'ated\ndata: {}\n\nevent: other\n\n',
       'event: bill-updated\r\n\r\n',
-    ]))
-    const refresh = vi.fn(async () => {
-      if (refresh.mock.calls.length === 2) live.abort()
-    })
+      'event: bill-updated\n\n',
+    ])).mockResolvedValue(new Response(null, { status: 404 }))
+    const refresh = vi.fn(async () => undefined)
 
-    await observeOwnerBill('bill/1', 'token', live.signal, refresh)
+    const done = observeBill('/bills/bill%2F1/events', 'token', live.signal, refresh)
+    await vi.advanceTimersByTimeAsync(1_900)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(5_000)
+    await done
 
     expect(refresh).toHaveBeenCalledTimes(2)
-    expect(fetchMock).toHaveBeenCalledOnce()
     const [url, init] = fetchMock.mock.calls[0]!
     expect(String(url)).toContain('/bills/bill%2F1/events')
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer token')
+  })
+
+  it('needs no sign-in for a guest, and a refused link does not touch the session', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }))
+
+    await observeBill('/guest/bills/share-1/events', null, live.signal, vi.fn())
+
+    expect(new Headers(fetchMock.mock.calls[0]![1]?.headers).has('Authorization')).toBe(false)
+    expect(refreshSession).not.toHaveBeenCalled()
   })
 
   it('stops and renews the session when the login has expired', async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }))
     const refresh = vi.fn(async () => undefined)
 
-    await observeOwnerBill('bill-1', 'old', live.signal, refresh)
+    await observeBill('/bills/bill-1/events', 'old', live.signal, refresh)
 
     expect(refreshSession).toHaveBeenCalledOnce()
     expect(refresh).not.toHaveBeenCalled()
@@ -64,7 +76,7 @@ describe('observeOwnerBill', () => {
   it.each([403, 404])('stops for good when the bill is gone or not yours (%i)', async status => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status }))
 
-    await observeOwnerBill('bill-1', 'token', live.signal, vi.fn())
+    await observeBill('/bills/bill-1/events', 'token', live.signal, vi.fn())
 
     expect(fetchMock).toHaveBeenCalledOnce()
     expect(refreshSession).not.toHaveBeenCalled()
@@ -81,11 +93,12 @@ describe('observeOwnerBill', () => {
       })
     const refresh = vi.fn(async () => undefined)
 
-    const done = observeOwnerBill('bill-1', 'token', live.signal, refresh)
+    const done = observeBill('/bills/bill-1/events', 'token', live.signal, refresh)
     await vi.advanceTimersByTimeAsync(999)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(1_001)
     await done
+    await vi.advanceTimersByTimeAsync(2_000)
 
     expect(fetchMock).toHaveBeenCalledTimes(3)
     // The 503 and the non-stream reply each mean "we may have missed an update", so reload.
@@ -99,7 +112,7 @@ describe('observeOwnerBill', () => {
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
     const refresh = vi.fn(async () => undefined)
 
-    const done = observeOwnerBill('bill-1', 'token', live.signal, refresh)
+    const done = observeBill('/bills/bill-1/events', 'token', live.signal, refresh)
     await vi.advanceTimersByTimeAsync(1_000)
     await done
 
@@ -110,7 +123,7 @@ describe('observeOwnerBill', () => {
   it('does nothing once the page has closed', async () => {
     live.abort()
 
-    await observeOwnerBill('bill-1', 'token', live.signal, vi.fn())
+    await observeBill('/bills/bill-1/events', 'token', live.signal, vi.fn())
 
     expect(fetchMock).not.toHaveBeenCalled()
   })

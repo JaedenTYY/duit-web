@@ -133,7 +133,7 @@ async function handleLogout() {
           <div v-else-if="paymentQr.loaded.value" class="you-qr-empty">
             <span class="you-qr-icon"><AppIcon name="qr" /></span>
             <b>Add your payment QR</b>
-            <p>Upload the QR from your bank or eWallet app. Friends scan it to pay you back.</p>
+            <p>Friends scan your QR to pay you back.</p>
           </div>
           <div v-if="!pendingQr && paymentQr.loaded.value" class="you-qr-actions">
             <label class="pill-btn you-qr-upload" :class="{ busy: reading || paymentQr.saving.value }">
@@ -166,7 +166,6 @@ async function handleLogout() {
             <div class="row">
               <div class="rt">
                 <b>Default Currency</b>
-                <span>New expenses start in this currency</span>
               </div>
               <CurrencyPicker
                 :model-value="user?.preferredCurrency || 'MYR'"
@@ -191,12 +190,12 @@ async function handleLogout() {
           <div class="grp">
             <RouterLink to="/inbox" class="row">
               <span class="av"><AppIcon name="receipt" /></span>
-              <div class="rt"><b>Import Spending</b><span>Gmail, bank statements and receipts</span></div>
+              <div class="rt"><b>Import Spending</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
             <RouterLink to="/settings/privacy" class="row">
               <span class="av"><AppIcon name="cloud" /></span>
-              <div class="rt"><b>Google Drive</b><span>Save receipt photos and a Sheet</span></div>
+              <div class="rt"><b>Google Drive</b></div>
               <span class="you-go" aria-hidden="true">›</span>
             </RouterLink>
           </div>
@@ -212,7 +211,7 @@ async function handleLogout() {
               </div>
             </div>
           </div>
-          <p class="you-usage-reset">Daily allowances reset at {{ clockTime(usage[0]!.dayResetsAt) }}.</p>
+          <p class="you-usage-reset">Resets at {{ clockTime(usage[0]!.dayResetsAt) }}.</p>
         </section>
 
         <section class="you-section" aria-labelledby="you-account-title">

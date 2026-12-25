@@ -30,10 +30,12 @@ defineProps<{
   gap: var(--space-4);
   /* As tall as a round button, so the title sits at the same height with or without actions. */
   min-height: 48px;
-  margin-bottom: var(--space-5);
+  /* A page laid out with a gap names it in --page-gap, so its title sits where it does everywhere else. */
+  margin-bottom: calc(var(--space-5) - var(--page-gap, 0px));
 }
 .page-heading.has-back {
   min-height: 0;
+  margin-top: calc(-1 * var(--page-gap, 0px));
 }
 .page-heading h1 {
   margin: 0;

@@ -64,7 +64,7 @@ describe('ReceiptReviewStep', () => {
       props: { extraction, categories },
     })
 
-    expect(wrapper.text()).not.toContain('Use this category for future transactions from this merchant')
+    expect(wrapper.text()).not.toContain('Use this category next time for this merchant')
 
     await wrapper.get('select').setValue('food')
     const checkbox = wrapper.get('input[type="checkbox"]')
@@ -146,7 +146,7 @@ describe('ReceiptReviewStep', () => {
     })
     await wrapper.get('select').setValue('food')
     await wrapper.get('input[type="checkbox"]').setValue(true)
-    await wrapper.get('input[placeholder="e.g. Kopitiam"]').setValue('   ')
+    await wrapper.get('input[placeholder="E.g. Kopitiam"]').setValue('   ')
 
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
 
@@ -181,9 +181,9 @@ describe('ReceiptReviewStep', () => {
       props: { extraction, categories: multiCategories },
     })
 
-    await wrapper.get('input[placeholder="e.g. Kopitiam"]').setValue('Slow Merchant')
+    await wrapper.get('input[placeholder="E.g. Kopitiam"]').setValue('Slow Merchant')
     await vi.advanceTimersByTimeAsync(500)
-    await wrapper.get('input[placeholder="e.g. Kopitiam"]').setValue('Fast Merchant')
+    await wrapper.get('input[placeholder="E.g. Kopitiam"]').setValue('Fast Merchant')
     await vi.advanceTimersByTimeAsync(500)
 
     resolveFast({

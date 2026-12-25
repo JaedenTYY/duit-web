@@ -2,19 +2,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
   createFromReviewedReceipt,
+  getBill,
   joinSharedBill,
   recordSharedBillExpense,
+  updateBillItems,
 } from '@/api/generated/bill-controller/bill-controller'
-import { selectItems } from '@/api/generated/guest-bill-controller/guest-bill-controller'
 import { addSplitGroupBill, getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReceiptExtractionResponse } from '@/types'
 import SplitReviewStep from './SplitReviewStep.vue'
 
 vi.mock('@/lib/driveReceipts', () => ({ saveReceiptPhoto: vi.fn().mockResolvedValue('off'), noteMissedPhoto: vi.fn() }))
 vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
-  createFromReviewedReceipt: vi.fn(), joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(),
+  createFromReviewedReceipt: vi.fn(), getBill: vi.fn(), joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(),
+  updateBillItems: vi.fn(),
 }))
-vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => ({ selectItems: vi.fn() }))
 vi.mock('@/api/generated/split-group-controller/split-group-controller', () => ({ addSplitGroupBill: vi.fn(), getSplitGroup: vi.fn() }))
 
 // The sample receipt given to testers: four lines, 10% service charge, no tax.
@@ -46,7 +47,8 @@ beforeEach(() => {
     id: 'bill-1', shareToken: 'share-1',
     items: [saved('tea', 'Teh Ais', '3.0000', '4.0000'), saved('rice', 'Nasi Goreng Kampung', '1.0000', '14.0000'), saved('mee', 'Mee Goreng Mamak', '1.0000', '13.0000')],
   } } as never)
-  vi.mocked(joinSharedBill).mockResolvedValue({ data: { participantToken: 'me', summary: { allocationVersion: 4 } } } as never)
+  vi.mocked(joinSharedBill).mockResolvedValue({ data: { participantToken: 'me' } } as never)
+  vi.mocked(getBill).mockResolvedValue({ data: { participants: [{ id: 'aina', isOwner: false }, { id: 'jae', isOwner: true }] } } as never)
   vi.mocked(getSplitGroup).mockResolvedValue({ data: { currency: 'MYR' } } as never)
 })
 
@@ -87,8 +89,8 @@ it('claims what the owner ticked and adds their part to their expenses', async (
     subtotal: '57.00', tax: '0.00', serviceCharge: '5.70', total: '62.70',
   }))
   expect(vi.mocked(createFromReviewedReceipt).mock.calls[0]![0]).toMatchObject({ items: { 0: { name: 'Nasi Goreng Kampung', quantity: '1', unitPrice: '14.00' } } })
-  expect(selectItems).toHaveBeenCalledWith('share-1', {
-    participantToken: 'me', itemIds: ['rice', 'tea'], quantities: { tea: '2' }, expectedAllocationVersion: 4,
+  expect(updateBillItems).toHaveBeenCalledExactlyOnceWith('bill-1', {
+    items: [{ itemId: 'rice', shares: { jae: 1 } }, { itemId: 'tea', shares: { jae: 2 } }],
   })
   expect(recordSharedBillExpense).toHaveBeenCalledWith('share-1', { participantToken: 'me', fxRate: undefined })
   expect(wrapper.emitted('created')![0]![0]).toMatchObject({ id: 'bill-1' })

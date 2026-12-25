@@ -241,10 +241,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 </span>
                 <span class="rt">
                   <b>{{ step.title }}</b>
-                  <span v-if="!step.done">{{ step.detail }}</span>
                 </span>
                 <span class="sr-only">{{ step.done ? 'Done' : 'To do' }}</span>
-                <span class="home-plan-go" aria-hidden="true">→</span>
+                <span class="home-plan-go" aria-hidden="true">›</span>
               </RouterLink>
             </li>
           </ul>
@@ -269,12 +268,12 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               <template v-if="transactions.monthlySummary?.transactionCount">
                 {{ transactions.monthlySummary.transactionCount }}
                 {{ transactions.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
-                recorded this month
+                this month
               </template>
-              <template v-else>Nothing recorded this month yet</template>
+              <template v-else>Nothing this month yet</template>
             </p>
             <p v-if="forFriends" class="home-caption home-friends">
-              Your share only. You also paid {{ forFriends }} for friends.
+              You also paid {{ forFriends }} for friends
             </p>
             <SpendingBreakdown
               v-if="transactions.monthlySummary?.byCategory?.length"
@@ -288,12 +287,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <RouterLink to="/transactions?add=1" class="home-quick-card">
             <span class="home-quick-icon"><AppIcon name="plus" /></span>
             <b>Add expense</b>
-            <span class="home-caption">Type it in yourself</span>
           </RouterLink>
           <RouterLink :to="{ name: 'new-group' }" class="home-quick-card">
             <span class="home-quick-icon home-quick-icon--group"><AppIcon name="users" /></span>
             <b>New group</b>
-            <span class="home-caption">For a trip or day out</span>
           </RouterLink>
         </nav>
 
@@ -318,7 +315,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               <span class="av home-alert-icon"><AppIcon name="alert" /></span>
               <span class="rt">
                 <b>{{ reviewItems }} {{ reviewItems === 1 ? 'thing' : 'things' }} to check</b>
-                <span>Saved twice, or money just moved</span>
               </span>
               <span class="home-link">Review</span>
             </RouterLink>
@@ -356,8 +352,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             >
               <span class="av home-tool-icon"><AppIcon name="users" /></span>
               <span class="rt">
-                <b>{{ bills.bill.merchantName || 'Shared bill split' }}</b>
-                <span>View participants and settlement</span>
+                <b>{{ bills.bill.merchantName || 'Shared bill' }}</b>
               </span>
               <span class="home-link">Open</span>
             </RouterLink>
@@ -366,7 +361,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <LoadingSkeleton v-else-if="anomalies.loading" :rows="1" />
           <p v-else-if="!anomalies.error" class="home-review-empty">
             <AppIcon name="check" />
-            All caught up. Nothing needs you right now.
+            All caught up
           </p>
         </section>
 
@@ -431,11 +426,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               </li>
             </ul>
           </template>
-          <p v-else-if="!insights.error" class="home-caption">
-            A short summary of your last 7 days.
-          </p>
           <RouterLink to="/insights" class="home-link">
-            {{ latestInsight ? 'Read the full review' : 'Get your first review' }} <span aria-hidden="true">→</span>
+            {{ latestInsight ? 'Read the full review' : 'Get your first review' }}
           </RouterLink>
         </section>
 
@@ -446,7 +438,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               <span class="av home-tool-icon"><AppIcon name="receipt" /></span>
               <span class="rt">
                 <b>Import Spending</b>
-                <span>Gmail, bank statements and receipts</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
             </RouterLink>
@@ -454,7 +445,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               <span class="av home-tool-icon"><AppIcon name="cloud" /></span>
               <span class="rt">
                 <b>Google Drive</b>
-                <span>Save receipt photos and a Sheet</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
             </RouterLink>
@@ -462,7 +452,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               <span class="av home-tool-icon"><AppIcon name="users" /></span>
               <span class="rt">
                 <b>Split a Bill</b>
-                <span>Share a receipt and track payments</span>
               </span>
               <span class="home-chevron" aria-hidden="true">›</span>
             </RouterLink>

@@ -12,14 +12,6 @@ const emit = defineEmits<{
   (e: 'open', transaction: Transaction): void
 }>()
 
-const formattedDate = computed(() =>
-  new Date(props.transaction.occurredAt).toLocaleDateString('en-MY', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'Asia/Kuala_Lumpur',
-  })
-)
-
 const merchant = computed(
   () =>
     props.transaction.merchantName ||
@@ -70,12 +62,7 @@ function avatarStyle(categoryName?: string | null) {
     </span>
     <span class="transaction-info">
       <strong>{{ merchant }}</strong>
-      <small
-        >{{ transaction.categoryName || 'Uncategorised' }} ·
-        <time :datetime="transaction.occurredAt">{{
-          formattedDate
-        }}</time></small
-      >
+      <small>{{ transaction.categoryName || 'Uncategorised' }}</small>
     </span>
     <span class="transaction-amount">
       {{ formatCurrency(transaction.amount, transaction.currency) }}

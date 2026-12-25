@@ -244,11 +244,10 @@ async function handleAccountDeletion(): Promise<void> {
       />
       <h3>Receipt photos</h3>
       <p>
-        Each new receipt you scan is saved to Duit/Receipts in your Drive. Duit keeps no photos itself, so
-        earlier ones can't be added.
+        New receipts you scan are saved to Duit/Receipts. Duit keeps no photos itself.
       </p>
       <p v-if="driveResult === 'connected'" class="privacy-ok" role="status">
-        Google Drive is connected. New receipt photos will be saved to Duit/Receipts.
+        Google Drive is connected.
       </p>
       <button
         v-if="receiptPhotosOn !== null"
@@ -287,7 +286,7 @@ async function handleAccountDeletion(): Promise<void> {
       </button>
     </section>
 
-    <SetupNext class="privacy-next" current="drive" />
+    <SetupNext class="privacy-next" current="drive" except="gmail" />
 
     <section class="card">
       <div class="privacy-head">
@@ -296,7 +295,7 @@ async function handleAccountDeletion(): Promise<void> {
           {{ gmailStore.status?.connected ? 'Connected' : 'Not connected' }}
         </span>
       </div>
-      <p v-if="gmailStore.status?.connected">Duit has read-only access and looks for receipts. It can't send, change or delete your mail.</p>
+      <p v-if="gmailStore.status?.connected">Duit can only read your mail. It can't send, change or delete your mail.</p>
       <p v-else>Duit can find the receipts in your email. <RouterLink to="/gmail">Connect Gmail</RouterLink></p>
 
       <ApiErrorAlert
@@ -443,13 +442,10 @@ async function handleAccountDeletion(): Promise<void> {
 
 <style scoped>
 .privacy-page {
+  --page-gap: var(--space-4);
   display: grid;
-  gap: var(--space-4);
+  gap: var(--page-gap);
   max-width: 760px;
-  margin-inline: auto;
-}
-.privacy-page :deep(.page-heading) {
-  margin-bottom: var(--space-2);
 }
 .card {
   display: grid;

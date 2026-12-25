@@ -17,7 +17,7 @@ const { route, router, api, billApi, guestApi } = vi.hoisted(() => ({
     removeSplitGroupMember: vi.fn(),
     updateSplitGroup: vi.fn(),
   },
-  billApi: { getBill: vi.fn(), setBillDiscount: vi.fn() },
+  billApi: { setBillDiscount: vi.fn() },
   guestApi: { getGuestSplitGroup: vi.fn(), joinSplitGroup: vi.fn() },
 }))
 
@@ -79,7 +79,26 @@ describe('SplitGroupView', () => {
     expect(guestApi.getGuestSplitGroup).toHaveBeenCalledWith('group-share', { 'X-Member-Token': 'member-alex' })
     expect(wrapper.text()).toContain('Alex pays Jae')
     expect(wrapper.text()).toContain('RM 250.00')
-    expect(wrapper.text()).toContain("RM 50.00 isn't claimed by anyone yet")
+    expect(wrapper.text()).toContain("RM 50.00 isn't picked yet")
+    // Jae handed over the whole RM 600, claimed or not.
+    expect(wrapper.text()).toContain('Paid RM 600.00 · Share RM 300.00')
+  })
+
+  it('says once that a link is wrong, and offers another try only when the network failed', async () => {
+    guestApi.getGuestSplitGroup.mockRejectedValue({ isAxiosError: true, response: { status: 404, data: {}, headers: {} } })
+    const wrong = mount(SplitGroupView)
+    await flushPromises()
+    expect(wrong.text()).toContain('Group unavailable')
+    expect(wrong.find('[role="alert"]').exists()).toBe(false)
+    expect(wrong.text()).not.toContain('Try again')
+
+    guestApi.getGuestSplitGroup.mockRejectedValue({ isAxiosError: true, code: 'ERR_NETWORK' })
+    const offline = mount(SplitGroupView)
+    await flushPromises()
+    guestApi.getGuestSplitGroup.mockResolvedValue({ data: group() })
+    await offline.findAll('button').find(button => button.text() === 'Try again')!.trigger('click')
+    await flushPromises()
+    expect(offline.text()).toContain('Penang trip')
   })
 
   it('opens the bill page already signed in as this member', async () => {
@@ -135,10 +154,9 @@ describe('SplitGroupView', () => {
     expect(router.replace).toHaveBeenCalledWith({ name: 'split-group', params: { id: 'group-1' } })
   })
 
-  it('takes a discount off a receipt using its latest version', async () => {
+  it('takes a discount off a receipt', async () => {
     route.params = { id: 'group-1' }
     api.getSplitGroup.mockResolvedValue({ data: group() })
-    billApi.getBill.mockResolvedValue({ data: { allocationVersion: 9 } })
     const wrapper = mount(SplitGroupView, { global: { stubs: { QRShareCard: true } } })
     await flushPromises()
 
@@ -149,7 +167,7 @@ describe('SplitGroupView', () => {
     wrapper.getComponent({ name: 'BillDiscount' }).vm.$emit('save', '150.00')
     await flushPromises()
 
-    expect(billApi.setBillDiscount).toHaveBeenCalledWith('bill-1', { discountAmount: '150.00', expectedAllocationVersion: 9 })
+    expect(billApi.setBillDiscount).toHaveBeenCalledWith('bill-1', { discountAmount: '150.00' })
     expect(wrapper.text()).toContain('After RM 150.00 off')
   })
 

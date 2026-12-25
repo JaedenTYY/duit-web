@@ -68,10 +68,10 @@ describe('receipt store generated contract behavior', () => {
 
     await expect(
       store.uploadReceipt(new File(['pdf'], 'receipt.pdf', { type: 'application/pdf' }))
-    ).rejects.toThrow('Use a JPEG, PNG, or WebP receipt image')
+    ).rejects.toThrow('Choose a JPEG, PNG or WebP photo')
 
     expect(uploadReceipt).not.toHaveBeenCalled()
-    expect(store.error).toContain('JPEG, PNG, or WebP')
+    expect(store.error).toContain('JPEG, PNG or WebP')
   })
 
   it('confirms with the exact generated payload clears extraction and returns the transaction response', async () => {
@@ -212,6 +212,7 @@ function meta() {
 
 function apiError(code: string, message: string) {
   return {
+    isAxiosError: true,
     response: {
       status: 422,
       data: { error: { code, message, requestId: REQUEST_ID } },

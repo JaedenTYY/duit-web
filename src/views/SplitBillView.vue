@@ -64,7 +64,6 @@ async function splitRecorded() {
         <template v-if="recorded">
           <p>{{ recorded.merchantName || recorded.description || 'Recorded expense' }}</p>
           <p>{{ formatCurrency(recorded.amount, recorded.currency) }}</p>
-          <p>Duit will share this expense using the amount already recorded.</p>
           <button type="button" class="btn b1" :disabled="saving" @click="splitRecorded">
             Create split
           </button>
@@ -72,13 +71,9 @@ async function splitRecorded() {
       </section>
       <section v-else class="split-card" aria-labelledby="scan-title">
         <h2 id="scan-title">Start With a Receipt</h2>
-        <p>Check the items, tick what you had, then share the link.</p>
         <button type="button" class="btn b1" @click="scanning = true">Scan a receipt</button>
       </section>
-      <p class="split-note">
-        Friends pick what they had from your link and pay you back directly. Duit works out the shares and never
-        handles the money.
-      </p>
+      <p class="split-note">Friends pay you directly.</p>
     </div>
 
     <ReceiptUploadModal v-if="scanning" split :group-id="groupId" @close="scanning = false" />

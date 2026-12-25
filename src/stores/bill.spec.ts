@@ -7,18 +7,22 @@ import {
   getBill,
   joinSharedBill,
   markPaid,
+  recordSharedBillExpense,
   setBillDiscount,
+  setBillPayer,
   setPaymentQrProfile,
   updateBillItems,
 } from '@/api/generated/bill-controller/bill-controller'
 import {
   getGuestBill,
+  getGuestPicks,
   join,
-  selectItems,
+  pickBillItem,
   summary as getGuestSummary,
 } from '@/api/generated/guest-bill-controller/guest-bill-controller'
 import type {
   BillResponse,
+  ApiResponseGuestPicksResponse,
   GuestBillResponse,
   GuestBillSummaryResponse,
 } from '@/api/generated/model'
@@ -30,14 +34,17 @@ vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
   getParticipants: vi.fn(),
   joinSharedBill: vi.fn(),
   markPaid: vi.fn(),
+  recordSharedBillExpense: vi.fn(),
   setBillDiscount: vi.fn(),
+  setBillPayer: vi.fn(),
   setPaymentQrProfile: vi.fn(),
   updateBillItems: vi.fn(),
 }))
 vi.mock('@/api/generated/guest-bill-controller/guest-bill-controller', () => ({
   getGuestBill: vi.fn(),
+  getGuestPicks: vi.fn(),
   join: vi.fn(),
-  selectItems: vi.fn(),
+  pickBillItem: vi.fn(),
   summary: vi.fn(),
 }))
 vi.mock('@/api/generated/payment-qr-profile-controller/payment-qr-profile-controller', () => ({
@@ -161,81 +168,126 @@ describe('bill split mutation integrity', () => {
     expect(localStorage.getItem(`duit_guest_participant_${SHARE_TOKEN}`)).toBe(PARTICIPANT_TOKEN)
   })
 
-  it('submits empty selection as a complete state replacement with expected allocation version', async () => {
-    vi.mocked(join)
-      .mockResolvedValueOnce({
-        data: {
-          participantToken: PARTICIPANT_TOKEN,
-          summary: asGeneratedGuestSummary(guestSummary),
-        },
-        meta: meta(),
-      })
-    vi.mocked(selectItems).mockResolvedValueOnce({ data: asGeneratedGuestSummary(guestSummary), meta: meta() })
-    vi.mocked(getGuestBill).mockResolvedValueOnce({ data: asGeneratedGuestBill(guestBill), meta: meta() })
-    const store = useBillStore()
+  it('saves a tap at once, and sends only where fast taps on one item ended up', async () => {
+    const store = await openedGuest()
+    const first = createDeferred<ApiResponseGuestPicksResponse>()
+    vi.mocked(pickBillItem).mockReturnValueOnce(first.promise).mockResolvedValueOnce(picks(9, 0))
 
-    await store.joinGuestBill(SHARE_TOKEN, 'Guest')
-    await store.selectGuestItems(SHARE_TOKEN, [])
+    const tapping = Promise.all([store.pickItem('teh', 1), store.pickItem('teh', 2), store.pickItem('teh', 0)])
+    // The page shows the newest tap straight away.
+    expect(store.taps).toEqual({ teh: 0 })
+    expect(store.savingTaps).toBe(true)
+    first.resolve(picks(8, 1))
+    await tapping
 
-    expect(selectItems).toHaveBeenCalledWith(
-      SHARE_TOKEN,
-      {
-        participantToken: PARTICIPANT_TOKEN,
-        itemIds: [],
-        quantities: {},
-        expectedAllocationVersion: 7,
-      }
-    )
-    expect(getGuestBill).toHaveBeenCalledWith(SHARE_TOKEN)
+    expect(vi.mocked(pickBillItem).mock.calls.map(([, body]) => body)).toEqual([
+      { participantToken: PARTICIPANT_TOKEN, itemId: 'teh', shares: 1 },
+      { participantToken: PARTICIPANT_TOKEN, itemId: 'teh', shares: 0 },
+    ])
+    expect(store.savingTaps).toBe(false)
+    expect(store.guestSummary?.selectedItems).toEqual([])
+    expect(store.guestBill?.allocationVersion).toBe(9)
   })
 
-  it('sends claimed quantities and explains when someone took the last ones first', async () => {
-    vi.mocked(join).mockResolvedValueOnce({
-      data: { participantToken: PARTICIPANT_TOKEN, summary: asGeneratedGuestSummary(guestSummary) },
-      meta: meta(),
+  it('never lets an answer that arrives late undo a newer one', async () => {
+    const store = await openedGuest()
+    const slow = createDeferred<ApiResponseGuestPicksResponse>()
+    vi.mocked(pickBillItem).mockReturnValueOnce(slow.promise).mockResolvedValueOnce(picks(9, 2))
+
+    const teh = store.pickItem('teh', 1)
+    await store.pickItem('nasi', 1)
+    slow.resolve(picks(8, 1))
+    await teh
+
+    expect(store.guestSummary?.totalOwed).toBe('20.0000')
+    expect(store.guestBill?.allocationVersion).toBe(9)
+  })
+
+  it('still says the share was added when an answer from just before that arrives late', async () => {
+    const store = await openedGuest()
+    const added = (value: boolean) => ({ data: { ...picks(7, 1).data, inExpenses: value }, meta: meta() })
+    const slow = createDeferred<ApiResponseGuestPicksResponse>()
+    vi.mocked(getGuestPicks).mockReturnValueOnce(slow.promise).mockResolvedValueOnce(added(true))
+    vi.mocked(recordSharedBillExpense).mockResolvedValue({ data: asGeneratedGuestSummary({ ...guestSummary, inExpenses: true }), meta: meta() })
+
+    const refreshing = store.refreshPicks()
+    await store.recordShare(SHARE_TOKEN)
+    slow.resolve(added(false))
+    await refreshing
+
+    expect(store.guestSummary?.inExpenses).toBe(true)
+  })
+
+  it('puts a refused tap back, says why and shows what is left', async () => {
+    const store = await openedGuest()
+    vi.mocked(pickBillItem).mockRejectedValueOnce(apiError('ERR_BILL_ITEM_TAKEN_409', 409, 'Taken'))
+    vi.mocked(getGuestPicks).mockResolvedValueOnce(picks(9, 0))
+
+    await store.pickItem('teh', 1)
+
+    expect(store.error).toBe('Someone else took that first.')
+    expect(store.savingTaps).toBe(false)
+    expect(store.guestBill?.allocationVersion).toBe(9)
+    expect(store.participantToken).toBe(PARTICIPANT_TOKEN)
+  })
+
+  it('never gets stuck on a tap: a dropped connection can be tried again', async () => {
+    const store = await openedGuest()
+    vi.mocked(getGuestPicks).mockRejectedValue(new Error('network lost'))
+    vi.mocked(pickBillItem).mockRejectedValueOnce({ code: 'ECONNABORTED' }).mockResolvedValueOnce(picks(8, 1))
+
+    await store.pickItem('teh', 1)
+    expect(store.savingTaps).toBe(false)
+    expect(store.saving).toBe(false)
+    expect(store.error).not.toBeNull()
+
+    await store.pickItem('teh', 1)
+    expect(store.error).toBeNull()
+    expect(store.guestSummary?.totalOwed).toBe('10.0000')
+  })
+
+  it('tells someone the owner took off the split, and lets them join again', async () => {
+    const store = await openedGuest()
+    vi.mocked(getGuestPicks).mockRejectedValueOnce(apiError('ERR_BILL_005', 404, 'Participant not found'))
+
+    await store.refreshPicks()
+
+    expect(store.participantToken).toBeNull()
+    expect(store.error).toContain("You're not on this split any more")
+    // A dropped connection says nothing. The next change puts it right.
+    const other = await openedGuest()
+    vi.mocked(getGuestPicks).mockRejectedValueOnce(new Error('network lost'))
+    await other.refreshPicks()
+    expect(other.error).toBeNull()
+  })
+
+  it('marks as paid the amount on screen, and shows the new one when it has changed', async () => {
+    const owing = (totalOwed: string, allocationVersion: number) => asGeneratedBill({
+      ...ownerBill, allocationVersion, participants: [{ id: 'aina', totalOwed }] as Bill['participants'],
     })
-    vi.mocked(selectItems).mockRejectedValueOnce(apiError('ERR_BILL_ITEM_TAKEN_409', 409, 'Taken'))
-    vi.mocked(getGuestBill).mockResolvedValue({ data: asGeneratedGuestBill(guestBill), meta: meta() })
-    const store = useBillStore()
-
-    await store.joinGuestBill(SHARE_TOKEN, 'Guest')
-    await expect(store.selectGuestItems(SHARE_TOKEN, ['item-1'], { 'item-1': '2' })).rejects.toBeDefined()
-
-    expect(selectItems).toHaveBeenCalledWith(SHARE_TOKEN, expect.objectContaining({ quantities: { 'item-1': '2' } }))
-    expect(store.error).toContain('Someone already claimed some of that')
-    expect(getGuestBill).toHaveBeenCalled()
-  })
-
-  it('sends owner mutation revisions and refetches for stale bill conflicts', async () => {
-    vi.mocked(getBill).mockResolvedValue({ data: asGeneratedBill(ownerBill), meta: meta() })
-    vi.mocked(markPaid).mockRejectedValue(staleBillConflict())
+    vi.mocked(getBill)
+      .mockResolvedValueOnce({ data: owing('4.0000', 4), meta: meta() })
+      .mockResolvedValue({ data: owing('6.0000', 5), meta: meta() })
+    vi.mocked(markPaid).mockRejectedValueOnce(apiError('ERR_BILL_STALE_409', 409, 'Bill changed'))
     const store = useBillStore()
     await store.fetchBill(ownerBill.id)
 
-    await expect(store.markPaid(ownerBill.id, 'participant-id', true)).rejects.toMatchObject({
-      response: { status: 409 },
-    })
+    expect(await store.markPaid(ownerBill.id, 'aina', true)).toBe(false)
 
-    expect(markPaid).toHaveBeenCalledWith(ownerBill.id, {
-      participantId: 'participant-id',
-      isPaid: true,
-      expectedAllocationVersion: 4,
-    })
-    expect(getBill).toHaveBeenCalledWith(ownerBill.id)
+    expect(markPaid).toHaveBeenCalledWith(ownerBill.id, { participantId: 'aina', isPaid: true, amount: '4.0000' })
+    expect(store.error).toContain('Their share just changed')
+    expect(store.bill?.participants[0]?.totalOwed).toBe('6.0000')
+    expect(store.saving).toBe(false)
   })
 
-  it('shows actionable guidance for paid allocation conflicts without auto-retrying', async () => {
+  it('explains why a paid split refuses a change', async () => {
     vi.mocked(getBill).mockResolvedValue({ data: asGeneratedBill(ownerBill), meta: meta() })
     vi.mocked(markPaid).mockRejectedValue(apiError('ERR_BILL_PAID_ALLOCATION_CONFLICT_409', 409, 'Paid participant conflict'))
     const store = useBillStore()
     await store.fetchBill(ownerBill.id)
 
-    await expect(store.markPaid(ownerBill.id, 'participant-id', true)).rejects.toMatchObject({
-      response: { status: 409 },
-    })
-
+    expect(await store.markPaid(ownerBill.id, 'participant-id', true)).toBe(false)
     expect(store.error).toContain('already marked paid')
-    expect(getBill).toHaveBeenCalledTimes(1)
   })
 
   it('preserves guest display-name context for join idempotency conflicts', async () => {
@@ -246,7 +298,7 @@ describe('bill split mutation integrity', () => {
       response: { status: 409 },
     })
 
-    expect(store.error).toContain('join attempt is already tied to another name')
+    expect(store.error).toContain('already started joining with another name')
     expect(localStorage.getItem(`duit_guest_join_operation_${SHARE_TOKEN}`)).toBe(JOIN_KEY)
   })
 
@@ -266,6 +318,22 @@ describe('bill split mutation integrity', () => {
     expect(localStorage.getItem(`duit_guest_participant_${SHARE_TOKEN}`)).toBeNull()
     expect(localStorage.getItem(`duit_guest_join_operation_${SHARE_TOKEN}`)).toBeNull()
     expect(localStorage.getItem('duit_guest_participant_other-share')).toBe('other-token')
+  })
+
+  it('keeps who paid when a refresh from just before that arrives late', async () => {
+    const paidByLim = asGeneratedBill({ ...ownerBill, payer: { participantId: 'lim', displayName: 'Uncle Lim', qrStatus: 'no_account' } })
+    const slow = createDeferred<{ data: BillResponse; meta: ReturnType<typeof meta> }>()
+    vi.mocked(getBill).mockResolvedValueOnce({ data: asGeneratedBill(ownerBill), meta: meta() }).mockReturnValueOnce(slow.promise)
+    vi.mocked(setBillPayer).mockResolvedValue({ data: paidByLim, meta: meta() })
+    const store = useBillStore()
+    await store.fetchBill(ownerBill.id)
+
+    const refreshing = store.refreshOwnerSnapshot(ownerBill.id)
+    await store.setPayer(ownerBill.id, 'lim')
+    slow.resolve({ data: asGeneratedBill(ownerBill), meta: meta() })
+    await refreshing
+
+    expect(store.bill?.payer?.displayName).toBe('Uncle Lim')
   })
 
   it('keeps the newer owner bill when an older owner fetch resolves late', async () => {
@@ -386,49 +454,32 @@ describe('bill split mutation integrity', () => {
     expect(localStorage.getItem('duit_guest_participant_token-b')).toBe('participant-b')
   })
 
-  it('ignores a delayed guest selection failure after the active share token changes', async () => {
-    const delayedSelection = createDeferred<{ data: GuestBillSummaryResponse; meta: ReturnType<typeof meta> }>()
+  it('ignores a delayed tap failure after the active share token changes', async () => {
+    const delayedTap = createDeferred<ApiResponseGuestPicksResponse>()
     localStorage.setItem('duit_guest_participant_token-a', 'participant-a')
     localStorage.setItem('duit_guest_participant_token-b', 'participant-b')
     vi.mocked(getGuestBill).mockImplementation((shareToken) => Promise.resolve({
-      data: asGeneratedGuestBill({
-        ...guestBill,
-        merchantName: shareToken === 'token-a' ? 'TOKEN_A_BILL' : 'TOKEN_B_BILL',
-      }),
+      data: asGeneratedGuestBill({ ...guestBill, merchantName: shareToken === 'token-a' ? 'TOKEN_A_BILL' : 'TOKEN_B_BILL' }),
       meta: meta(),
     }))
-    vi.mocked(getGuestSummary).mockImplementation((shareToken) => Promise.resolve({
-      data: asGeneratedGuestSummary({
-        ...guestSummary,
-        displayName: shareToken === 'token-a' ? 'Guest A' : 'Guest B',
-      }),
-      meta: meta(),
-    }))
-    vi.mocked(selectItems).mockReturnValue(delayedSelection.promise)
+    vi.mocked(getGuestSummary).mockResolvedValue({ data: asGeneratedGuestSummary(guestSummary), meta: meta() })
+    vi.mocked(pickBillItem).mockReturnValue(delayedTap.promise)
     const store = useBillStore()
 
     await store.fetchGuestBill('token-a')
-    const selectionA = store.selectGuestItems('token-a', ['item-a'])
-    expect(store.saving).toBe(true)
-
+    const tapA = store.pickItem('item-a', 1)
     await store.fetchGuestBill('token-b')
-    expect(store.guestShareToken).toBe('token-b')
-    expect(store.guestSummary?.displayName).toBe('Guest B')
-    expect(store.participantToken).toBe('participant-b')
-    expect(store.saving).toBe(false)
+    expect(store.savingTaps).toBe(false)
 
-    delayedSelection.reject(apiError('ERR_BILL_EXPIRED_410', 410, 'Token A expired'))
-    await selectionA
+    delayedTap.reject(apiError('ERR_BILL_EXPIRED_410', 410, 'Token A expired'))
+    await tapA
 
-    expect(store.guestShareToken).toBe('token-b')
     expect(store.guestBill?.merchantName).toBe('TOKEN_B_BILL')
-    expect(store.guestSummary?.displayName).toBe('Guest B')
     expect(store.participantToken).toBe('participant-b')
     expect(store.error).toBeNull()
     expect(store.guestTerminalState).toBeNull()
-    expect(store.saving).toBe(false)
+    expect(getGuestPicks).not.toHaveBeenCalled()
     expect(localStorage.getItem('duit_guest_participant_token-a')).toBe('participant-a')
-    expect(localStorage.getItem('duit_guest_participant_token-b')).toBe('participant-b')
   })
 
   it('does not refetch or contaminate bill B when an old mark-paid mutation for bill A becomes stale', async () => {
@@ -451,7 +502,7 @@ describe('bill split mutation integrity', () => {
     expect(store.bill?.merchantName).toBe('BILL_B')
     expect(store.saving).toBe(false)
 
-    staleMarkPaid.reject(staleBillConflict())
+    staleMarkPaid.reject(apiError('ERR_BILL_STALE_409', 409, 'Bill changed'))
     await markPaidA
 
     expect(getBill).toHaveBeenCalledTimes(2)
@@ -489,17 +540,17 @@ describe('bill split mutation integrity', () => {
     expect(store.saving).toBe(false)
   })
 
-  it('saves a discount against the loaded version and explains a paid participant', async () => {
+  it('saves a discount and explains a paid participant', async () => {
     vi.mocked(getBill).mockResolvedValue({ data: asGeneratedBill(ownerBill), meta: meta() })
     vi.mocked(setBillDiscount).mockResolvedValueOnce({
-      data: asGeneratedBill({ ...ownerBill, totalAmount: '7.5000', discountAmount: '2.5000' }),
+      data: asGeneratedBill({ ...ownerBill, allocationVersion: 5, totalAmount: '7.5000', discountAmount: '2.5000' }),
       meta: meta(),
     })
     const store = useBillStore()
     await store.fetchBill('bill-id')
 
     await store.setDiscount('bill-id', '2.50')
-    expect(setBillDiscount).toHaveBeenCalledWith('bill-id', { discountAmount: '2.50', expectedAllocationVersion: 4 })
+    expect(setBillDiscount).toHaveBeenCalledWith('bill-id', { discountAmount: '2.50' })
     expect(store.bill?.totalAmount).toBe('7.5000')
 
     vi.mocked(setBillDiscount).mockRejectedValueOnce(apiError('ERR_BILL_PAID_ALLOCATION_CONFLICT_409', 409, 'Paid'))
@@ -509,30 +560,72 @@ describe('bill split mutation integrity', () => {
     expect(store.saving).toBe(false)
   })
 
-  it('puts owners on their own bill before giving them their first share', async () => {
-    const joined = asGeneratedBill({
-      ...ownerBill,
-      allocationVersion: 5,
-      participants: [{ id: 'me', isOwner: true }] as Bill['participants'],
-    })
+  it('puts owners on their own bill with their first share, and never for taking them off', async () => {
+    const joined = asGeneratedBill({ ...ownerBill, allocationVersion: 5, participants: [{ id: 'me', isOwner: true }] as Bill['participants'] })
     vi.mocked(getBill).mockResolvedValueOnce({ data: asGeneratedBill(ownerBill), meta: meta() }).mockResolvedValue({ data: joined, meta: meta() })
-    vi.mocked(updateBillItems).mockResolvedValue({ data: joined, meta: meta() })
+    vi.mocked(updateBillItems).mockResolvedValueOnce({ data: asGeneratedBill(ownerBill), meta: meta() }).mockResolvedValue({ data: joined, meta: meta() })
     const store = useBillStore()
     await store.fetchBill('bill-id')
 
-    expect(await store.updateItems('bill-id', [{ itemId: 'teh', shareCount: 2, shares: { [OWNER]: 1, aina: 1 } }])).toBe(true)
-    expect(joinSharedBill).toHaveBeenCalledWith(SHARE_TOKEN)
-    // Joining moved the bill on by one. A friend's change in between must still be a conflict.
-    expect(updateBillItems).toHaveBeenCalledWith('bill-id', {
-      items: [{ itemId: 'teh', shareCount: 2, shares: { me: 1, aina: 1 } }], expectedAllocationVersion: 5,
-    })
+    expect(await store.updateItems('bill-id', [{ itemId: 'teh', shares: { [OWNER]: 0, aina: 0 } }])).toBe(true)
+    expect(joinSharedBill).not.toHaveBeenCalled()
+    expect(updateBillItems).toHaveBeenLastCalledWith('bill-id', { items: [{ itemId: 'teh', shares: { aina: 0 } }] })
 
-    vi.mocked(updateBillItems).mockRejectedValueOnce(apiError('ERR_BILL_ITEM_TAKEN_409', 409, 'Taken'))
-    expect(await store.updateItems('bill-id', [{ itemId: 'teh', name: 'Teh Ais' }])).toBe(false)
+    await store.giveItem('bill-id', 'teh', OWNER, 1)
+    expect(joinSharedBill).toHaveBeenCalledExactlyOnceWith(SHARE_TOKEN)
+    expect(updateBillItems).toHaveBeenLastCalledWith('bill-id', { items: [{ itemId: 'teh', shares: { me: 1 } }] })
+
+    await store.giveItem('bill-id', 'teh', OWNER, 0)
     expect(joinSharedBill).toHaveBeenCalledTimes(1)
-    expect(store.error).toContain('Someone already claimed some of that')
+    expect(updateBillItems).toHaveBeenLastCalledWith('bill-id', { items: [{ itemId: 'teh', shares: { me: 0 } }] })
+  })
+
+  it("keeps the owner's taps for different people apart, and refreshes after one is refused", async () => {
+    vi.mocked(getBill).mockResolvedValue({ data: asGeneratedBill(ownerBill), meta: meta() })
+    vi.mocked(updateBillItems)
+      .mockResolvedValueOnce({ data: asGeneratedBill({ ...ownerBill, allocationVersion: 5 }), meta: meta() })
+      .mockRejectedValueOnce(apiError('ERR_BILL_PAID_ALLOCATION_CONFLICT_409', 409, 'Paid'))
+    const store = useBillStore()
+    await store.fetchBill('bill-id')
+
+    const tapping = Promise.all([store.giveItem('bill-id', 'teh', 'aina', 1), store.splitItem('bill-id', 'teh', 3)])
+    expect(store.taps).toEqual({ 'teh:aina': 1, 'teh:ways': 3 })
+    await tapping
+
+    expect(updateBillItems).toHaveBeenCalledWith('bill-id', { items: [{ itemId: 'teh', shares: { aina: 1 } }] })
+    expect(updateBillItems).toHaveBeenCalledWith('bill-id', { items: [{ itemId: 'teh', shareCount: 3 }] })
+    expect(store.savingTaps).toBe(false)
+    expect(store.error).toContain('Mark them unpaid')
+    expect(getBill).toHaveBeenCalledTimes(2)
+    // The refresh was read before the tap that did go through, so it does not undo it.
+    expect(store.bill?.allocationVersion).toBe(5)
   })
 })
+
+/** A guest who is on the split and looking at its items. */
+async function openedGuest() {
+  setActivePinia(createPinia())
+  localStorage.setItem(`duit_guest_participant_${SHARE_TOKEN}`, PARTICIPANT_TOKEN)
+  vi.mocked(getGuestBill).mockResolvedValue({ data: asGeneratedGuestBill(guestBill), meta: meta() })
+  vi.mocked(getGuestSummary).mockResolvedValue({ data: asGeneratedGuestSummary(guestSummary), meta: meta() })
+  const store = useBillStore()
+  await store.fetchGuestBill(SHARE_TOKEN)
+  return store
+}
+
+/** The answer to a tap: the bill at this version, with this person having `count` items of 10.00. */
+function picks(allocationVersion: number, count: number): ApiResponseGuestPicksResponse {
+  return {
+    data: {
+      bill: { ...guestBill, allocationVersion },
+      selectedItems: Array.from({ length: count }, (_, index) => ({ itemId: `item-${index}`, itemName: 'Item', allocatedAmount: '10.0000' })),
+      totalOwed: `${count * 10}.0000`,
+      isPaid: false,
+      inExpenses: false,
+    },
+    meta: meta(),
+  }
+}
 
 function meta() {
   return {
@@ -551,10 +644,6 @@ function asGeneratedGuestBill(value: GuestBill): GuestBillResponse {
 
 function asGeneratedGuestSummary(value: GuestBillSummary): GuestBillSummaryResponse {
   return value
-}
-
-function staleBillConflict() {
-  return apiError('ERR_BILL_STALE_409', 409, 'Bill changed')
 }
 
 function apiError(code: string, status: number, message: string) {

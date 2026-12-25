@@ -9,14 +9,12 @@ export type HabitKey = keyof SaveFinancialHabitsRequest
 export interface HabitOption<V extends string = string> {
   value: V
   label: string
-  hint: string
   icon: AppIconName
 }
 
 export interface HabitQuestion {
   key: HabitKey
   title: string
-  subtitle: string
   options: HabitOption[]
 }
 
@@ -26,22 +24,20 @@ export const HABIT_QUESTIONS: HabitQuestion[] = [
   {
     key: 'paymentMethod',
     title: 'How do you usually pay?',
-    subtitle: 'So Duit can suggest the easiest way to start.',
     options: [
-      { value: 'CASH', label: 'Mostly cash', hint: 'Kopitiam, pasar, hawker stalls', icon: 'receipt' },
-      { value: 'CARD', label: 'Debit or credit card', hint: 'Tap, online banking, card statements', icon: 'card' },
-      { value: 'EWALLET', label: 'E-wallets', hint: 'Touch ’n Go, GrabPay, ShopeePay', icon: 'wallet' },
-      { value: 'MIXED', label: 'A bit of everything', hint: 'Whatever is closest to hand', icon: 'list' },
+      { value: 'CASH', label: 'Mostly cash', icon: 'receipt' },
+      { value: 'CARD', label: 'Debit or credit card', icon: 'card' },
+      { value: 'EWALLET', label: 'E-wallets', icon: 'wallet' },
+      { value: 'MIXED', label: 'A bit of everything', icon: 'list' },
     ],
   },
   {
     key: 'splitFrequency',
     title: 'How often do you split bills?',
-    subtitle: 'Group dinners, shared rides, house expenses.',
     options: [
-      { value: 'RARELY', label: 'Rarely', hint: 'Mostly just me', icon: 'user' },
-      { value: 'MONTHLY', label: 'A few times a month', hint: 'Occasional group plans', icon: 'users' },
-      { value: 'WEEKLY', label: 'Every week', hint: 'Housemates, colleagues, regular gang', icon: 'users' },
+      { value: 'RARELY', label: 'Rarely', icon: 'user' },
+      { value: 'MONTHLY', label: 'A few times a month', icon: 'users' },
+      { value: 'WEEKLY', label: 'Every week', icon: 'users' },
     ],
   },
 ]
@@ -51,16 +47,15 @@ export type SetupKey = 'gmail' | 'statement' | 'scan' | 'drive'
 export interface SetupStep {
   key: SetupKey
   title: string
-  detail: string
   to: string
   icon: AppIconName
 }
 
 const SETUP: Record<SetupKey, SetupStep> = {
-  gmail: { key: 'gmail', title: 'Connect Gmail', detail: 'Find the receipts in your email', to: '/gmail', icon: 'mail' },
-  statement: { key: 'statement', title: 'Import a bank statement', detail: 'A month of spending from one PDF', to: '/statements', icon: 'card' },
-  scan: { key: 'scan', title: 'Scan a receipt', detail: 'Take a photo and Duit reads it', to: '/inbox?scan=1', icon: 'camera' },
-  drive: { key: 'drive', title: 'Save to Google Drive', detail: 'Keep your receipt photos', to: '/settings/privacy', icon: 'cloud' },
+  gmail: { key: 'gmail', title: 'Connect Gmail', to: '/gmail', icon: 'mail' },
+  statement: { key: 'statement', title: 'Import a bank statement', to: '/statements', icon: 'card' },
+  scan: { key: 'scan', title: 'Scan a receipt', to: '/inbox?scan=1', icon: 'camera' },
+  drive: { key: 'drive', title: 'Save to Google Drive', to: '/settings/privacy', icon: 'cloud' },
 }
 
 const FIRST_STEP: Record<NonNullable<FinancialHabitsResponse['paymentMethod']>, SetupKey> = {
@@ -93,31 +88,31 @@ export interface TourStep {
 const SETUP_TOUR: Partial<Record<SetupKey, Omit<TourStep, 'key'>>> = {
   gmail: {
     title: 'Receipts from Your Gmail',
-    body: 'Duit finds receipts in your last 30 days of email. You choose which ones to add.',
+    body: 'Duit finds them. You choose which to add.',
   },
   statement: {
     title: 'A Month from One PDF',
-    body: 'Upload a bank statement and Duit lists your spending for you to check.',
+    body: 'Upload a statement and pick what to add.',
   },
   drive: {
     title: 'A Copy in Your Google Drive',
-    body: 'Save each receipt photo to your own Drive, or export your expenses to a Google Sheet.',
+    body: 'Keep receipt photos, or a Sheet of your expenses.',
   },
 }
 
 /** The walkthrough: each import on Home, then adding by hand, friends, and the best first step. */
-export function tourSteps(steps: (SetupStep & { done: boolean })[], habits: FinancialHabitsResponse | null): TourStep[] {
+export function tourSteps(steps: (SetupStep & { done: boolean })[]): TourStep[] {
   const first = steps.find((step) => !step.done)
   return [
     ...steps.flatMap(({ key }) => (SETUP_TOUR[key] ? [{ key: `setup-${key}`, ...SETUP_TOUR[key] }] : [])),
-    { key: 'add', title: 'Add Anything Here', body: 'Tap + to scan a receipt, type in an expense or split a bill.' },
+    { key: 'add', title: 'Add Anything Here', body: 'Scan a receipt, type in an expense or split a bill.' },
     {
       key: 'split',
       title: 'Split with Friends',
-      body: `${habits?.splitFrequency === 'WEEKLY' ? 'You split every week, so you’ll be here often. ' : ''}Share a link and friends pick what they had. They don’t need an account.`,
+      body: 'Share a link and friends pick what they had. No account needed.',
     },
     first
-      ? { key: 'setup', title: 'Ready to Start?', body: `${first.title} first. The rest will wait for you here on Home.` }
-      : { key: 'setup', title: 'You’re All Set', body: 'Everything is connected. You can replay this from Profile.' },
+      ? { key: 'setup', title: 'Ready to Start?', body: `${first.title} first. The rest stays here on Home.` }
+      : { key: 'setup', title: 'You’re All Set', body: 'You can replay this from Profile.' },
   ]
 }

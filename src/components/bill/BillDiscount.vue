@@ -47,10 +47,6 @@ function save() {
   <details :key="discount" class="bill-discount">
     <summary class="disclosure">{{ hasDiscount ? 'Change discount' : 'Add a discount' }}</summary>
     <form novalidate @submit.prevent="save">
-      <p>
-        For money off the whole bill, like Grab Dine Out. Enter what was taken off
-        {{ formatCurrency(fullTotal, currency) }} and everyone's share drops to match.
-      </p>
       <div class="discount-rates" role="group" aria-label="Work out a percentage">
         <button
           v-for="rate in rates"

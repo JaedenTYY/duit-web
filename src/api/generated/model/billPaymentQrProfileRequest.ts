@@ -7,6 +7,5 @@
  */
 
 export interface BillPaymentQrProfileRequest {
-  expectedAllocationVersion: number;
   paymentQrProfileId?: string;
 }

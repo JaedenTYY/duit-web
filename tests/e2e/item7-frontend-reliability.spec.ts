@@ -354,6 +354,7 @@ function longOwnerBill() {
         lineTotal: '1234567.8900',
         claimantCount: 1,
         claimedQuantity: '12.0000',
+        taken: true,
       },
     ],
     inExpenses: false,

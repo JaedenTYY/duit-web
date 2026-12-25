@@ -82,7 +82,7 @@ onUnmounted(() => {
             <span class="result-check"><AppIcon name="check" :stroke-width="2.25" /></span>
             <span class="result-text">
               <b>Ikan Bakar Pak Din</b>
-              <small>Food &amp; Dining · ready to review</small>
+              <small>Food &amp; Dining · Ready to review</small>
             </span>
             <b class="result-amount">RM 84.10</b>
           </div>
@@ -378,18 +378,19 @@ small {
   border-radius: 50%;
   box-shadow: 0 0 12px currentcolor;
 }
+/* In the corners, so none of them covers what the phone is showing. */
 .chip-alert {
-  top: 70px;
+  top: -20px;
   left: -64px;
 }
 .chip-week {
-  top: 250px;
+  top: 468px;
   right: -78px;
   animation-duration: 7.5s;
   animation-delay: -2s;
 }
 .chip-mail {
-  bottom: 56px;
+  bottom: 0;
   left: -48px;
   animation-duration: 6.8s;
   animation-delay: -4s;
@@ -432,14 +433,12 @@ small {
   .story {
     zoom: 0.84;
   }
-  .chip-alert {
-    left: -14px;
+  .chip-alert,
+  .chip-mail {
+    left: -20px;
   }
   .chip-week {
-    right: -14px;
-  }
-  .chip-mail {
-    left: -10px;
+    right: -20px;
   }
 }
 

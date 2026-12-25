@@ -1,7 +1,8 @@
+import type { UpdateBillItemRequest } from '@/api/generated/model'
 import type { BillItem, BillParticipant, BillParticipantItem } from '@/types'
-import { toPresentationNumber } from '@/utils/financialDecimal'
 
 export interface SplitPerson {
+  /** Their ID on the bill, or OWNER. */
   id: string
   name: string
   /** Picks the colour of their initial. */
@@ -14,10 +15,9 @@ export const OWNER = 'owner'
 
 /** Everyone on a bill, for its owner's page: the owner first, picked or not. */
 export function splitPeople(participants: BillParticipant[]): SplitPerson[] {
-  const mine = participants.find((participant) => participant.isOwner)
   const others = participants.filter((participant) => !participant.isOwner)
   return [
-    { id: mine?.id ?? OWNER, name: 'You', tone: 0, participant: mine },
+    { id: OWNER, name: 'You', tone: 0, participant: participants.find((participant) => participant.isOwner) },
     ...others.map((participant, index) => ({ id: participant.id, name: participant.displayName, tone: index + 1, participant })),
   ]
 }
@@ -35,24 +35,37 @@ export function freeShares(item: BillItem, mine?: BillParticipantItem): number {
   return shares === null ? 1 : Math.max(0, shares - Number(item.claimedQuantity) + Number(mine?.quantity ?? 0))
 }
 
-/** Who has an item and how much of it is left, in shares. People sharing it equally have one share each. */
-export function whoHas(item: BillItem, participants: BillParticipant[]) {
+/** Where a tap on the owner's page waits until it is saved: a person's shares of an item, or how many ways it is split. */
+export const tapKey = (itemId: string, what: string) => `${itemId}:${what}`
+export const WAYS = 'ways'
+
+/** Who has an item, how many ways it is split and how much is left. Taps that are not saved yet already count. */
+export function whoHas(item: BillItem, people: SplitPerson[], taps: Record<string, number> = {}) {
   const picks: Record<string, number> = {}
-  let sharedEqually = false
-  for (const { id, selectedItems } of participants) {
-    const pick = selectedItems.find((selected) => selected.itemId === item.id)
-    if (!pick) continue
-    picks[id] = Number(pick.quantity || 1)
-    if (!pick.quantity) sharedEqually = true
+  let sharedEqually = itemShares(item) === null
+  for (const { id, participant } of people) {
+    const saved = participant?.selectedItems.find((selected) => selected.itemId === item.id)
+    // On splits from before shares were counted, several people can share "3 Teh Ais" without a number.
+    if (saved && !saved.quantity) sharedEqually = true
+    const shares = taps[tapKey(item.id, id)] ?? (saved ? Number(saved.quantity || 1) : 0)
+    if (shares) picks[id] = shares
   }
   const taken = Object.values(picks).reduce((sum, shares) => sum + shares, 0)
-  const shares = sharedEqually ? taken : (itemShares(item) ?? 1)
-  return { picks, shares, left: shares - taken }
+  const ways = Math.max(taps[tapKey(item.id, WAYS)] ?? (sharedEqually ? 1 : itemShares(item)!), taken)
+  // Something free needs nobody to pay for it.
+  return { picks, taken, ways, left: Number(item.lineTotal) ? ways - taken : 0 }
 }
 
-/** About what someone's part comes to with tax and service, until it is saved and the API works out the exact amount. */
-export function estimateShare(total: string, items: BillItem[], partOf: (item: BillItem) => number): string {
-  const all = items.reduce((sum, item) => sum + toPresentationNumber(item.lineTotal), 0)
-  const mine = items.reduce((sum, item) => sum + toPresentationNumber(item.lineTotal) * partOf(item), 0)
-  return (all ? (mine * toPresentationNumber(total)) / all : 0).toFixed(4)
+/** Everyone on the bill shares an item equally. */
+export function sharedByAll(item: BillItem, people: SplitPerson[]): UpdateBillItemRequest {
+  return {
+    itemId: item.id,
+    shares: Object.fromEntries(people.map(({ id }) => [id, 1])),
+    // "3 Teh Ais" comes in shares, so it needs one for each person. A single dish has no number to change.
+    shareCount: itemShares(item) === null ? undefined : people.length,
+  }
+}
+
+export function sharedByNobody(item: BillItem, people: SplitPerson[]): UpdateBillItemRequest {
+  return { itemId: item.id, shares: Object.fromEntries(people.map(({ id }) => [id, 0])) }
 }

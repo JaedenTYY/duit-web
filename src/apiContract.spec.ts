@@ -9,12 +9,11 @@ import { uploadReceipt } from '@/api/generated/receipt-controller/receipt-contro
 import { upload as uploadStatement } from '@/api/generated/statement-controller/statement-controller'
 import { RECEIPT_IMAGE_ACCEPT } from '@/utils/receiptFile'
 import { extractApiFailure } from '@/lib/apiError'
-import type { BillPaymentQrProfileRequest } from '@/api/generated/model/billPaymentQrProfileRequest'
 import type { CreateTransactionHeaders } from '@/api/generated/model/createTransactionHeaders'
 import type { JoinHeaders } from '@/api/generated/model/joinHeaders'
 import type { ListTransactionsParams } from '@/api/generated/model/listTransactionsParams'
 import type { MarkPaidRequest } from '@/api/generated/model/markPaidRequest'
-import type { SelectBillItemsRequest } from '@/api/generated/model/selectBillItemsRequest'
+import type { PickBillItemRequest } from '@/api/generated/model/pickBillItemRequest'
 import type { SummaryHeaders } from '@/api/generated/model/summaryHeaders'
 import type { UpdateTransactionRequest } from '@/api/generated/model/updateTransactionRequest'
 
@@ -70,9 +69,9 @@ describe('API contract integration points', () => {
     expectTypeOf<JoinHeaders>().toHaveProperty('Idempotency-Key').toEqualTypeOf<string>()
     expectTypeOf<SummaryHeaders>().toHaveProperty('X-Participant-Token').toEqualTypeOf<string>()
     expectTypeOf<UpdateTransactionRequest>().toHaveProperty('expectedVersion').toEqualTypeOf<number>()
-    expectTypeOf<SelectBillItemsRequest>().toHaveProperty('expectedAllocationVersion').toEqualTypeOf<number>()
-    expectTypeOf<MarkPaidRequest>().toHaveProperty('expectedAllocationVersion').toEqualTypeOf<number>()
-    expectTypeOf<BillPaymentQrProfileRequest>().toHaveProperty('expectedAllocationVersion').toEqualTypeOf<number>()
+    // A tap carries where one item ended up, not a version of the whole bill, so friends never block each other.
+    expectTypeOf<PickBillItemRequest>().toEqualTypeOf<{ participantToken: string; itemId: string; shares: number }>()
+    expectTypeOf<MarkPaidRequest>().toHaveProperty('amount').toEqualTypeOf<string | undefined>()
   })
 
   it('continues exposing stable error codes for frontend branching', () => {

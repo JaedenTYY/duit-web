@@ -1,5 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, reactive } from 'vue'
 import StatementImportView from './StatementImportView.vue'
 
 // jsdom has no Blob.text(); every browser Duit supports does.
@@ -11,7 +12,8 @@ Blob.prototype.text ??= function (this: Blob) {
   })
 }
 
-const { statementStore, transactionStore } = vi.hoisted(() => ({
+const { statementStore, transactionStore, consentStore } = vi.hoisted(() => ({
+  consentStore: { asking: null as string | null },
   statementStore: {
     upload: {
       id: 'upload-1', fileName: 'statement.pdf', status: 'pending',
@@ -37,11 +39,12 @@ const { statementStore, transactionStore } = vi.hoisted(() => ({
     uploading: false,
     confirming: false,
     uploadStatement: vi.fn(),
+    cancelUpload: vi.fn(),
     confirmRows: vi.fn(),
     discardUpload: vi.fn(),
   },
   transactionStore: {
-    categories: [],
+    categories: [] as Array<{ id: string; name: string }>,
     fetchCategories: vi.fn(),
     reconcileAfterFinancialMutation: vi.fn(),
   },
@@ -49,7 +52,8 @@ const { statementStore, transactionStore } = vi.hoisted(() => ({
 
 vi.mock('@/components/shared/SetupNext.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/api/generated/usage-controller/usage-controller', () => ({ getUsage: vi.fn().mockResolvedValue({ data: [] }) }))
-vi.mock('@/stores/statement', () => ({ useStatementStore: () => statementStore }))
+vi.mock('@/stores/consent', () => ({ useConsentStore: () => consentStore }))
+vi.mock('@/stores/statement', () => ({ useStatementStore: () => reactive(statementStore) }))
 vi.mock('@/stores/transaction', () => ({ useTransactionStore: () => transactionStore }))
 
 describe('StatementImportView', () => {
@@ -78,6 +82,44 @@ describe('StatementImportView', () => {
     statementStore.refreshError = null
     statementStore.uploading = false
     statementStore.confirming = false
+    consentStore.asking = null
+  })
+
+  it('covers the page while a statement is read, once the permission question is answered', () => {
+    statementStore.upload = null
+    statementStore.uploading = true
+    const options = { global: { stubs: { PageHeader: true, ErrorBanner: true, teleport: true } } }
+    consentStore.asking = 'statement_import'
+    expect(mount(StatementImportView, options).find('.scan-layer').exists()).toBe(false)
+
+    consentStore.asking = null
+    const wait = mount(StatementImportView, options).get('.scan-layer')
+    expect(wait.text()).toContain('Reading your statement…')
+    void wait.get('button').trigger('click')
+    expect(statementStore.cancelUpload).toHaveBeenCalledOnce()
+  })
+
+  it('swaps the boxes for the chosen category once the rows are imported', async () => {
+    transactionStore.categories = [{ id: 'food', name: 'Food & Dining' }]
+    const wrapper = mount(StatementImportView, { global: { stubs: { PageHeader: true, ErrorBanner: true } } })
+    await wrapper.get('tbody select').setValue('food')
+    const rows = statementStore.upload!.rows as Array<Record<string, unknown>>
+    reactive(statementStore).upload = { ...statementStore.upload, status: 'confirmed', rows: rows.map((row) => ({ ...row, status: 'imported' })) }
+    await nextTick()
+    expect(wrapper.get('tbody tr').text()).toContain('Food & Dining')
+    expect(wrapper.findAll('select')).toHaveLength(0)
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(wrapper.text()).toContain('2 transactions found')
+    expect(wrapper.text()).not.toContain('selected')
+  })
+
+  it('does not say an expense from an earlier import has no category', () => {
+    const upload = statementStore.upload!
+    const rows = upload.rows as Array<Record<string, unknown>>
+    Object.assign(upload, { status: 'confirmed', rows: rows.map((row) => ({ ...row, status: 'imported' })) })
+    const wrapper = mount(StatementImportView, { global: { stubs: { PageHeader: true, ErrorBanner: true } } })
+    expect(wrapper.text()).toContain('Imported')
+    expect(wrapper.text()).not.toContain('No category')
   })
 
   it('keeps credits visible but disables them for import', () => {

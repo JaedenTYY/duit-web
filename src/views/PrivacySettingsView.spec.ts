@@ -222,7 +222,7 @@ describe('PrivacySettingsView', () => {
     mocks.disconnectDrive.mockResolvedValue({ data: { connected: false } })
     const connected = mount(PrivacySettingsView, options)
     await flushPromises()
-    expect(connected.text()).toContain('New receipt photos will be saved to Duit/Receipts')
+    expect(connected.text()).toContain('Google Drive is connected')
     expect(connected.text()).toContain('Saving receipts')
 
     await connected.get('[data-testid="privacy-drive-receipts"]').trigger('click')

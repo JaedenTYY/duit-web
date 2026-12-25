@@ -8,7 +8,6 @@
 import type { UpdateBillItemRequest } from './updateBillItemRequest.ts';
 
 export interface UpdateBillItemsRequest {
-  expectedAllocationVersion: number;
   /**
      * Saved together or not at all. Anything left out of an item stays as it is.
      * @minItems 1

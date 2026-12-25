@@ -31,6 +31,7 @@ import type {
 } from 'vue';
 
 import type {
+  AddBillItemRequest,
   AddBillParticipantRequest,
   ApiError,
   ApiResponseBillParticipantResponse,
@@ -44,11 +45,11 @@ import type {
   PayerQrRequest,
   ReceiptImageUploadRequest,
   RecordShareRequest,
-  RemoveBillParticipantParams,
   ReviewedBillRequest,
   ServerSentEventString,
   SetBillDiscountRequest,
   SetBillPayerRequest,
+  SetPayerQrRequest,
   UpdateBillItemsRequest
 } from '../model';
 
@@ -772,6 +773,137 @@ export const useUpdateBillItems = <TError = ApiError,
       > => {
       return useMutation(getUpdateBillItemsMutationOptions(options), queryClient);
     }
+    /**
+ * The total goes up by its price, unless the items did not add up to the printed total before.
+ * @summary Add an item the scan missed
+ */
+export const addBillItem = (
+    id: MaybeRefOrGetter<string>,
+    addBillItemRequest: MaybeRefOrGetter<AddBillItemRequest>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+addBillItemRequest = toValue(addBillItemRequest);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/${id}/items`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: addBillItemRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getAddBillItemMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addBillItem>>, TError,{id: string;data: AddBillItemRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof addBillItem>>, TError,{id: string;data: AddBillItemRequest}, TContext> => {
+
+const mutationKey = ['addBillItem'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addBillItem>>, {id: string;data: AddBillItemRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addBillItem(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddBillItemMutationResult = NonNullable<Awaited<ReturnType<typeof addBillItem>>>
+    export type AddBillItemMutationBody = AddBillItemRequest
+    export type AddBillItemMutationError = ApiError
+
+    /**
+ * @summary Add an item the scan missed
+ */
+export const useAddBillItem = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addBillItem>>, TError,{id: string;data: AddBillItemRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof addBillItem>>,
+        TError,
+        {id: string;data: AddBillItemRequest},
+        TContext
+      > => {
+      return useMutation(getAddBillItemMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Take an item off a split, along with everyone's picks of it
+ */
+export const removeBillItem = (
+    id: MaybeRefOrGetter<string>,
+    itemId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+itemId = toValue(itemId);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/${id}/items/${itemId}`, method: 'DELETE', signal
+    },
+      );
+    }
+
+
+
+
+export const getRemoveBillItemMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBillItem>>, TError,{id: string;itemId: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeBillItem>>, TError,{id: string;itemId: string}, TContext> => {
+
+const mutationKey = ['removeBillItem'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeBillItem>>, {id: string;itemId: string}> = (props) => {
+          const {id,itemId} = props ?? {};
+
+          return  removeBillItem(id,itemId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveBillItemMutationResult = NonNullable<Awaited<ReturnType<typeof removeBillItem>>>
+
+    export type RemoveBillItemMutationError = ApiError
+
+    /**
+ * @summary Take an item off a split, along with everyone's picks of it
+ */
+export const useRemoveBillItem = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBillItem>>, TError,{id: string;itemId: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof removeBillItem>>,
+        TError,
+        {id: string;itemId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveBillItemMutationOptions(options), queryClient);
+    }
     export const markPaid = (
     id: MaybeRefOrGetter<string>,
     markPaidRequest: MaybeRefOrGetter<MarkPaidRequest>,
@@ -968,16 +1100,13 @@ export const useAddBillParticipant = <TError = ApiError,
 export const removeBillParticipant = (
     id: MaybeRefOrGetter<string>,
     participantId: MaybeRefOrGetter<string>,
-    params: MaybeRefOrGetter<RemoveBillParticipantParams>,
  signal?: AbortSignal
 ) => {
       id = toValue(id);
 participantId = toValue(participantId);
-params = toValue(params);
 
       return orvalMutator<ApiResponseBillResponse>(
-      {url: `/bills/${id}/participants/${participantId}`, method: 'DELETE',
-        params, signal
+      {url: `/bills/${id}/participants/${participantId}`, method: 'DELETE', signal
     },
       );
     }
@@ -986,8 +1115,8 @@ params = toValue(params);
 
 
 export const getRemoveBillParticipantMutationOptions = <TError = ApiError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBillParticipant>>, TError,{id: string;participantId: string;params: RemoveBillParticipantParams}, TContext>, }
-): UseMutationOptions<Awaited<ReturnType<typeof removeBillParticipant>>, TError,{id: string;participantId: string;params: RemoveBillParticipantParams}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBillParticipant>>, TError,{id: string;participantId: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof removeBillParticipant>>, TError,{id: string;participantId: string}, TContext> => {
 
 const mutationKey = ['removeBillParticipant'];
 const {mutation: mutationOptions} = options ?
@@ -999,10 +1128,10 @@ const {mutation: mutationOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeBillParticipant>>, {id: string;participantId: string;params: RemoveBillParticipantParams}> = (props) => {
-          const {id,participantId,params} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeBillParticipant>>, {id: string;participantId: string}> = (props) => {
+          const {id,participantId} = props ?? {};
 
-          return  removeBillParticipant(id,participantId,params,)
+          return  removeBillParticipant(id,participantId,)
         }
 
 
@@ -1020,11 +1149,11 @@ const {mutation: mutationOptions} = options ?
  * @summary Remove someone you added by name
  */
 export const useRemoveBillParticipant = <TError = ApiError,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBillParticipant>>, TError,{id: string;participantId: string;params: RemoveBillParticipantParams}, TContext>, }
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeBillParticipant>>, TError,{id: string;participantId: string}, TContext>, }
  , queryClient?: QueryClient): UseMutationReturnType<
         Awaited<ReturnType<typeof removeBillParticipant>>,
         TError,
-        {id: string;participantId: string;params: RemoveBillParticipantParams},
+        {id: string;participantId: string},
         TContext
       > => {
       return useMutation(getRemoveBillParticipantMutationOptions(options), queryClient);
@@ -1095,6 +1224,73 @@ export const useSetBillPayer = <TError = ApiError,
         TContext
       > => {
       return useMutation(getSetBillPayerMutationOptions(options), queryClient);
+    }
+    /**
+ * Shown to people who joined this split and deleted when its guest link ends or another payer is chosen.
+ * @summary Add the QR of a payer who has no Duit account, for this split only
+ */
+export const setPayerQr = (
+    id: MaybeRefOrGetter<string>,
+    setPayerQrRequest: MaybeRefOrGetter<SetPayerQrRequest>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+setPayerQrRequest = toValue(setPayerQrRequest);
+
+      return orvalMutator<ApiResponseBillResponse>(
+      {url: `/bills/${id}/payer-qr`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: setPayerQrRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getSetPayerQrMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPayerQr>>, TError,{id: string;data: SetPayerQrRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof setPayerQr>>, TError,{id: string;data: SetPayerQrRequest}, TContext> => {
+
+const mutationKey = ['setPayerQr'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPayerQr>>, {id: string;data: SetPayerQrRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  setPayerQr(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPayerQrMutationResult = NonNullable<Awaited<ReturnType<typeof setPayerQr>>>
+    export type SetPayerQrMutationBody = SetPayerQrRequest
+    export type SetPayerQrMutationError = ApiError
+
+    /**
+ * @summary Add the QR of a payer who has no Duit account, for this split only
+ */
+export const useSetPayerQr = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPayerQr>>, TError,{id: string;data: SetPayerQrRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof setPayerQr>>,
+        TError,
+        {id: string;data: SetPayerQrRequest},
+        TContext
+      > => {
+      return useMutation(getSetPayerQrMutationOptions(options), queryClient);
     }
     export const setPaymentQrProfile = (
     id: MaybeRefOrGetter<string>,

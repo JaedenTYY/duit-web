@@ -81,8 +81,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
           </li>
         </ul>
         <p class="anomaly-disclaimer">
-          Duit only compares this with your own past spending. It can't tell
-          whether something is fraud.
+          Compared with your own past spending. This isn't a fraud check.
         </p>
         <div v-if="alert.status === 'pending'" class="anomaly-actions">
           <button
@@ -193,13 +192,13 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
   margin-top: 14px;
 }
 .anomaly-actions button {
-  min-height: 42px;
-  padding: 0 11px;
+  min-height: 48px;
+  padding: 0 14px;
   border: 1px solid var(--rule);
   border-radius: var(--radius-btn);
   background: #fff;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 .anomaly-actions button:last-child {

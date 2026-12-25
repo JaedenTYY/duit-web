@@ -41,7 +41,7 @@ onMounted(load)
   <div class="permissions">
     <PageHeader
       title="AI Processing Permissions"
-      description="These are optional. Typing in expenses, your totals and bill splitting work without them."
+      description="All optional. Everything else works without them."
       :back="{ to: { name: 'privacy-settings' }, label: 'Privacy & Data' }"
     />
     <ApiErrorAlert v-if="error" :message="error" />
@@ -74,7 +74,6 @@ onMounted(load)
 <style scoped>
 .permissions {
   max-width: 760px;
-  margin-inline: auto;
 }
 .permissions .row {
   align-items: flex-start;

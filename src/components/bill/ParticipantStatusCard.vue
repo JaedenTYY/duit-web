@@ -37,7 +37,7 @@ const emit = defineEmits<{
         <span class="num">{{ formatCurrency(item.allocatedAmount, currency) }}</span>
       </div>
       <p v-if="participant.lineAdjustmentShare !== '0.0000' || participant.totalAdjustmentShare !== '0.0000'">
-        Includes a share of the receipt's rounding.
+        Includes rounding
       </p>
     </details>
     <p v-else>Nothing picked yet</p>
