@@ -136,10 +136,10 @@ async function forgetPreference(merchantId: string) {
     await forgetMerchantCategoryPreference(merchantId)
     await fetchCategorisation(merchantName.value)
     categorisationStatus.value =
-      'Saved merchant category forgotten. Your selected transaction category was kept.'
+      'Forgotten. This expense keeps its category.'
   } catch (err) {
     categorisationStatus.value =
-      'Could not forget the saved merchant category. It is still unchanged.'
+      'Could not forget the saved category. Try again.'
     logger.error('Failed to forget merchant category preference', err)
   }
 }
@@ -163,7 +163,7 @@ async function handleSubmit() {
   if (financialError.value) return
   if (!props.transaction && transactionOperationExpired(operation)) {
     financialError.value =
-      'This submission is more than 24 hours old. Review transaction history before intentionally submitting it again.'
+      'You started this over a day ago. Check Expenses before saving it again.'
     return
   }
 
@@ -267,7 +267,7 @@ function applyCurrentTransaction(current: Transaction) {
             v-model="merchantName"
             type="text"
             maxlength="255"
-            placeholder="e.g. Village Grocer"
+            placeholder="E.g. Village Grocer"
           />
           <p v-else id="transaction-merchant" class="transaction-fixed">
             {{ merchantName || 'No merchant recorded'
@@ -307,7 +307,7 @@ function applyCurrentTransaction(current: Transaction) {
           ></label
         >
         <div>
-          <label for="transaction-note">Note <span>(optional)</span></label
+          <label for="transaction-note">Note <span>(Optional)</span></label
           ><input
             id="transaction-note"
             v-model="description"

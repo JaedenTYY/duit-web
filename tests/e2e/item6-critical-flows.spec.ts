@@ -87,7 +87,7 @@ test(`receipt review confirmation from ${startPage} adds the generated transacti
   await page.getByRole('dialog').getByRole('button', { name: /Add an expense/ }).click()
 
   await expect(page.getByRole('heading', { name: 'Check the details' })).toBeVisible()
-  await expect(page.getByPlaceholder('e.g. Kopitiam')).toHaveValue('Receipt Cafe')
+  await expect(page.getByPlaceholder('E.g. Kopitiam')).toHaveValue('Receipt Cafe')
   const category = page.locator('form select')
   if (browserName === 'chromium') {
     // Escape closes the open list, not the dialog holding the scanned receipt.

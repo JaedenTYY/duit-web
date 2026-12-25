@@ -240,7 +240,7 @@ describe('OwnerBillSplitView', () => {
     expect(billApi.setBillPayer).toHaveBeenCalledWith('bill-1', { participantId: 'aina' })
 
     expect(wrapper.text()).toContain('Pay Aina')
-    expect(wrapper.text()).toContain('Waiting for Aina to say yes to showing their QR.')
+    expect(wrapper.text()).toContain('Waiting for Aina to share their QR.')
     expect(wrapper.find('.qr-frame').exists()).toBe(false)
     // Aina is owed, so only Ben is on the list.
     expect(wrapper.findAll('.participant-row h3').map((row) => row.text())).toEqual(['Ben'])
@@ -254,7 +254,7 @@ describe('OwnerBillSplitView', () => {
     billApi.getBill.mockResolvedValue({ data: paidBy('declined') })
     await useBillStore().refreshOwnerSnapshot('bill-1')
     await flushPromises()
-    expect(wrapper.text()).toContain("Aina isn't showing a QR. Pay them directly.")
+    expect(wrapper.text()).toContain("Aina isn't showing a QR.")
     expect(wrapper.find('input[type="file"]').exists()).toBe(false)
   })
 
@@ -292,7 +292,7 @@ describe('OwnerBillSplitView', () => {
     await press('Add to my expenses')
     expect(billApi.recordSharedBillExpense).toHaveBeenCalledWith('share-1', { participantToken: 'p-jae', fxRate: '0.13' })
     expect(add()).toBeUndefined()
-    expect(wrapper.text()).toContain('Only your share counts as spending.')
+    expect(wrapper.get('.owner-added').text()).toBe('Added')
   })
 
   it("shows only the items of a group's receipt, because the group has the people and who paid", async () => {

@@ -79,20 +79,19 @@ async function save() {
       v-if="loaded"
       @submit.prevent="save"
     >
-      <p>Duit can write a review of each finished week, Monday to Sunday, in your time zone.</p>
       <p
         v-if="!available"
         class="schedule-note"
         role="status"
       >
-        Automatic reviews are turned off right now. Duit will keep your choice for later.
+        Automatic reviews are paused. Your choice is saved.
       </p>
       <label class="schedule-check">
         <input
           v-model="enabled"
           type="checkbox"
         >
-        Write my review automatically
+        Write my review every week
       </label>
       <label class="schedule-field">
         Time zone

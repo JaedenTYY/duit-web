@@ -61,7 +61,7 @@ function splitDate(value: string) {
 function whoPaid(bill: BillSummaryResponse) {
   if (!bill.participantCount) return 'No one has joined yet'
   const people = `${bill.participantCount} ${bill.participantCount === 1 ? 'person' : 'people'}`
-  return bill.paidCount === bill.participantCount ? `${people} · all paid` : `${people} · ${bill.paidCount} paid`
+  return bill.paidCount === bill.participantCount ? `${people} · All paid` : `${people} · ${bill.paidCount} paid`
 }
 
 onMounted(async () => {
@@ -123,7 +123,7 @@ onMounted(async () => {
         <div v-else-if="loaded" class="friends-card friends-empty">
           <span class="friends-empty-icon"><AppIcon name="users" /></span>
           <b>No groups yet</b>
-          <p>For a trip or a house. Add receipts, then settle once.</p>
+          <p>Add receipts, then settle once.</p>
           <RouterLink :to="{ name: 'new-group' }" class="pill-btn">
             <AppIcon name="plus" /> Create a group
           </RouterLink>
@@ -176,7 +176,7 @@ onMounted(async () => {
         :provider="paymentQr.profile.value.provider"
       />
       <div v-else-if="!paymentQr.loading.value" class="friends-empty">
-        <p>Add the QR from your bank or eWallet app so friends can pay you back.</p>
+        <p>Friends scan your QR to pay you back.</p>
         <RouterLink to="/settings" class="pill-btn">Add on Profile</RouterLink>
       </div>
     </AppSheet>

@@ -178,7 +178,7 @@ async function handleReceiptClose() {
         {{ store.monthlySummary.transactionCount }}
         {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}<template
           v-if="Number(store.monthlySummary.paidOut) > Number(store.monthlySummary.totalSpend)"
-        > · your share of shared bills</template>
+        > · Your share only</template>
       </p>
     </section>
 
@@ -198,8 +198,8 @@ async function handleReceiptClose() {
     </div>
 
     <p v-if="search || activeFilterCount" role="status" class="activity-count">
-      Showing {{ visibleTransactions.length }} of
-      {{ store.transactions.length }} loaded transactions
+      {{ visibleTransactions.length }} of
+      {{ store.transactions.length }} expenses
       <button type="button" class="btn b3" @click="clearFilters">Clear</button>
     </p>
 
@@ -226,7 +226,7 @@ async function handleReceiptClose() {
         v-if="store.transactions.length === 0"
         icon="receipt"
         title="No expenses yet"
-        message="Bring in a month at once, or add them one by one."
+        message="Import a month, or add one."
         action-label="Import Spending"
         @action="router.push('/inbox')"
       >
@@ -317,7 +317,7 @@ async function handleReceiptClose() {
           </dd>
         </div>
         <div>
-          <dt>Captured via</dt>
+          <dt>Source</dt>
           <dd style="text-transform: capitalize">
             {{ selectedTransaction.source }}
           </dd>

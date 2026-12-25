@@ -202,8 +202,7 @@ function closeModal() {
       />
       <template v-if="step === 'upload'"
         ><p class="receipt-help">
-          Fit the whole receipt in the photo. You'll check everything before
-          it's saved.
+          Fit the whole receipt in the photo.
         </p>
         <ReceiptUploadStep
           action-label="Continue"
@@ -216,10 +215,7 @@ function closeModal() {
         >
           <span class="receipt-choice-icon"><AppIcon name="plus" /></span
           ><span
-            ><strong>Add an expense</strong
-            ><small
-              >Review merchant, amount, date, and category.</small
-            ></span
+            ><strong>Add an expense</strong></span
           ><b>›</b></button
         ><button
           type="button"
@@ -228,8 +224,7 @@ function closeModal() {
         >
           <span class="receipt-choice-icon"><AppIcon name="users" /></span
           ><span
-            ><strong>Split this bill</strong
-            ><small>Let friends choose items from the receipt.</small></span
+            ><strong>Split this bill</strong></span
           ><b>›</b></button
         ><button type="button" class="receipt-back" @click="handleBack">
           Choose another image
@@ -257,7 +252,7 @@ function closeModal() {
           <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         </span>
         <h3>Saved to Expenses</h3>
-        <p>{{ savedLine }}<template v-if="savedLine"> · </template>You can edit it any time.</p>
+        <p v-if="savedLine">{{ savedLine }}</p>
         <p v-if="driveNote === 'saved'" class="receipt-drive" role="status">Photo saved to Duit/Receipts in Google Drive.</p>
         <p v-else-if="driveNote === 'failed' || driveNote === 'unknown'" class="receipt-drive" role="alert">
           {{ driveNote === 'failed' ? "The photo wasn't saved to Google Drive." : "Duit couldn't check whether to save the photo to Google Drive." }}
@@ -325,10 +320,6 @@ function closeModal() {
 .receipt-choice strong {
   font-size: 14px;
   font-weight: 600;
-}
-.receipt-choice small {
-  color: var(--muted);
-  font-size: 12px;
 }
 .receipt-choice b {
   color: var(--accent);

@@ -24,7 +24,7 @@ onMounted(() => setup.refresh())
     <RouterLink :to="next.to" class="setup-next-step">
       <span class="setup-next-icon"><AppIcon :name="next.icon" /></span>
       <span class="setup-next-text"><small>Next step</small><b>{{ next.title }}</b></span>
-      <span aria-hidden="true">→</span>
+      <span aria-hidden="true">›</span>
     </RouterLink>
   </nav>
 </template>

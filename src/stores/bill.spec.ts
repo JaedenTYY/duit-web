@@ -298,7 +298,7 @@ describe('bill split mutation integrity', () => {
       response: { status: 409 },
     })
 
-    expect(store.error).toContain('join attempt is already tied to another name')
+    expect(store.error).toContain('already started joining with another name')
     expect(localStorage.getItem(`duit_guest_join_operation_${SHARE_TOKEN}`)).toBe(JOIN_KEY)
   })
 

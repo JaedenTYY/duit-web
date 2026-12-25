@@ -64,7 +64,7 @@ async function create() {
           required
           maxlength="120"
           autofocus
-          placeholder="e.g. Penang trip"
+          placeholder="E.g. Penang trip"
         />
       </label>
       <CurrencyPicker v-model="currency" label="Currency" named :disabled="saving" />
@@ -74,14 +74,14 @@ async function create() {
           <input v-model="fxRate" inputmode="decimal" autocomplete="off" placeholder="Optional" />
         </label>
         <p :role="rateProblem ? 'alert' : undefined">
-          {{ rateProblem ?? 'Fills in the rate when someone adds their share to their expenses in ringgit.' }}
+          {{ rateProblem ?? 'Used when someone adds their share to their expenses.' }}
         </p>
       </div>
       <div>
         <div class="new-group-add">
           <label class="field">
             People
-            <input v-model="person" maxlength="120" autocomplete="off" placeholder="e.g. Mei" @keydown.enter.prevent="addPerson" />
+            <input v-model="person" maxlength="120" autocomplete="off" placeholder="E.g. Mei" @keydown.enter.prevent="addPerson" />
           </label>
           <button type="button" class="pill-soft" :disabled="!person.trim() || people.length >= 50" @click="addPerson">Add</button>
         </div>
@@ -91,7 +91,7 @@ async function create() {
             <button type="button" :aria-label="`Remove ${added}`" @click="people.splice(index, 1)">×</button>
           </li>
         </ul>
-        <p>For anyone without a phone. Everyone else joins from your link.</p>
+        <p>Everyone else joins from your link.</p>
       </div>
       <button type="submit" class="btn b1" :disabled="saving || !name.trim() || rateProblem !== null">
         {{ saving ? 'Creating…' : 'Create group' }}

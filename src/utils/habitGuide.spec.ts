@@ -30,9 +30,9 @@ describe('habitGuide', () => {
   })
 
   it('introduces Gmail, statements and Drive, then hands over to the first unfinished step', () => {
-    const tour = tourSteps(withDone('gmail'), null)
+    const tour = tourSteps(withDone('gmail'))
     expect(tour.map((s) => s.key)).toEqual(['setup-gmail', 'setup-statement', 'setup-drive', 'add', 'split', 'setup'])
     expect(tour.at(-1)!.body).toContain('Import a bank statement first')
-    expect(tourSteps(withDone('gmail', 'statement', 'scan', 'drive'), null).at(-1)!.title).toBe('You’re All Set')
+    expect(tourSteps(withDone('gmail', 'statement', 'scan', 'drive')).at(-1)!.title).toBe('You’re All Set')
   })
 })

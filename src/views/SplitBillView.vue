@@ -71,10 +71,9 @@ async function splitRecorded() {
       </section>
       <section v-else class="split-card" aria-labelledby="scan-title">
         <h2 id="scan-title">Start With a Receipt</h2>
-        <p>Check the items, tick what you had, then share the link.</p>
         <button type="button" class="btn b1" @click="scanning = true">Scan a receipt</button>
       </section>
-      <p class="split-note">Friends pay you directly. Duit never handles the money.</p>
+      <p class="split-note">Friends pay you directly.</p>
     </div>
 
     <ReceiptUploadModal v-if="scanning" split :group-id="groupId" @close="scanning = false" />

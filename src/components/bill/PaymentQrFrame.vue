@@ -21,7 +21,7 @@ defineProps<{
       <strong>{{ name }}</strong>
       <small v-if="provider">{{ provider }}</small>
     </figcaption>
-    <p class="qr-frame-note">Pay in your own bank or eWallet app. Duit never handles the money.</p>
+    <p class="qr-frame-note">Pay in your bank or eWallet app.</p>
   </figure>
 </template>
 

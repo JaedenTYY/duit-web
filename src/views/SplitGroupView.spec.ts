@@ -79,9 +79,9 @@ describe('SplitGroupView', () => {
     expect(guestApi.getGuestSplitGroup).toHaveBeenCalledWith('group-share', { 'X-Member-Token': 'member-alex' })
     expect(wrapper.text()).toContain('Alex pays Jae')
     expect(wrapper.text()).toContain('RM 250.00')
-    expect(wrapper.text()).toContain("RM 50.00 isn't claimed by anyone yet")
+    expect(wrapper.text()).toContain("RM 50.00 isn't picked yet")
     // Jae handed over the whole RM 600, claimed or not.
-    expect(wrapper.text()).toContain('paid RM 600.00 · share RM 300.00')
+    expect(wrapper.text()).toContain('Paid RM 600.00 · Share RM 300.00')
   })
 
   it('says once that a link is wrong, and offers another try only when the network failed', async () => {

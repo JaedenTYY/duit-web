@@ -167,7 +167,7 @@ const importLabel = computed(() => {
     <section v-if="!store.upload" class="card statement-start">
       <span class="statement-icon"><AppIcon name="receipt" /></span>
       <h2>Choose a PDF Statement</h2>
-      <p>Download one from your online banking. You check every expense before it's added.</p>
+      <p>Download one from your online banking.</p>
       <p v-if="fileValidationError" role="alert" class="statement-invalid">{{ fileValidationError }}</p>
       <input
         ref="fileInput"
@@ -241,7 +241,7 @@ const importLabel = computed(() => {
                 <p v-if="row.direction === 'credit'" class="statement-note">Money in. Only spending can be added.</p>
                 <label v-else-if="row.currency !== 'MYR' && row.status === 'pending'" class="field statement-rate">
                   Exchange rate that day (MYR for 1 {{ row.currency }})
-                  <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
+                  <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="E.g. 3.32" />
                 </label>
                 <p v-if="refunds.has(row.id) && row.status === 'pending'" class="statement-note">
                   Refunded on {{ formatShortDate(refunds.get(row.id)!.occurredAt) }}<template v-if="!selectedIds.has(row.id)">, so it's left out. Tick it to add it anyway</template>.
@@ -304,7 +304,7 @@ const importLabel = computed(() => {
               </p>
               <label v-if="row.currency !== 'MYR' && row.status === 'pending'" class="field statement-rate">
                 Exchange rate that day (MYR for 1 {{ row.currency }})
-                <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="e.g. 3.32" />
+                <input v-model.trim="exchangeRates[row.id]" inputmode="decimal" placeholder="E.g. 3.32" />
               </label>
               <div v-if="row.status === 'pending'" class="field statement-rate">
                 <select v-model="categoryOverrides[row.id]" :aria-label="`Category for ${row.merchantName}`">

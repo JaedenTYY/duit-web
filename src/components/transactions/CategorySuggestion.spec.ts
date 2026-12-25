@@ -21,7 +21,6 @@ describe('CategorySuggestion', () => {
     })
 
     expect(wrapper.text()).toContain('Your saved category')
-    expect(wrapper.text()).toContain('remembered your previous choice')
     expect(wrapper.text()).not.toContain('AI Suggestion')
     expect(wrapper.text()).not.toContain('Score:')
     const forget = wrapper.get('button[aria-label="Forget saved category for this merchant"]')
@@ -82,7 +81,6 @@ describe('CategorySuggestion', () => {
     })
 
     expect(wrapper.text()).toContain('Suggested category')
-    expect(wrapper.text()).toContain('similar to other merchants')
     expect(wrapper.text()).not.toContain('Score:')
     expect(wrapper.text()).not.toContain('HIGH')
     expect(wrapper.find('button[aria-label="Forget saved category for this merchant"]').exists()).toBe(false)

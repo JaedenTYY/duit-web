@@ -64,12 +64,6 @@
 .auth-accent {
   color: #f2b544;
 }
-.auth-lead {
-  margin: 18px 0 0;
-  color: rgb(255 255 255 / 88%);
-  font-size: clamp(17px, 1.6vw, 20px);
-  line-height: 1.45;
-}
 .auth-back {
   margin: 0;
 }
@@ -204,9 +198,6 @@
   .auth-intro h1 {
     margin-top: 16px;
     font-size: 34px;
-  }
-  .auth-lead {
-    margin-top: 12px;
   }
   .auth-form-panel {
     padding: 26px 20px 22px;

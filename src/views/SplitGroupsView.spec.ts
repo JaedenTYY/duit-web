@@ -50,7 +50,7 @@ describe('SplitGroupsView', () => {
     expect(rows[0].text()).toContain('3 people · 1 paid')
     expect(rows[0].text()).toContain('84.10')
     expect(rows[1].text()).toContain('Receipt')
-    expect(rows[1].text()).toContain('2 people · all paid')
+    expect(rows[1].text()).toContain('2 people · All paid')
     expect(rows[2].text()).toContain('No one has joined yet')
     expect(rows[0].findComponent(RouterLinkStub).props('to')).toEqual({ name: 'owner-bill-split', params: { id: 'bill-1' } })
   })

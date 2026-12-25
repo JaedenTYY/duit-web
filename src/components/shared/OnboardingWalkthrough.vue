@@ -107,7 +107,7 @@ function track() {
 async function start() {
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   index.value = 0
-  steps.value = tourSteps(setup.steps.value, habits.habits)
+  steps.value = tourSteps(setup.steps.value)
   rect.value = null
   open.value = true
   await nextTick()

@@ -56,7 +56,7 @@ describe('AddTransactionModal', () => {
   it('defaults the remember checkbox to false and sends its value in a create payload', async () => {
     const wrapper = mount(AddTransactionModal)
     await wrapper.get('input[placeholder="0.00"]').setValue('12.50')
-    await wrapper.get('input[placeholder="e.g. Village Grocer"]').setValue('Coffee House')
+    await wrapper.get('input[placeholder="E.g. Village Grocer"]').setValue('Coffee House')
     await wrapper.get('select').setValue('food')
 
     const checkbox = wrapper.get('input[type="checkbox"]')
@@ -149,7 +149,7 @@ describe('AddTransactionModal', () => {
     })
 
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
-    expect(wrapper.find('input[placeholder="e.g. Village Grocer"]').exists()).toBe(false)
+    expect(wrapper.find('input[placeholder="E.g. Village Grocer"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Merchant cannot be changed')
     await wrapper.get('select').setValue('transport')
     expect(wrapper.find('input[type="checkbox"]').exists()).toBe(true)
@@ -173,9 +173,9 @@ describe('AddTransactionModal', () => {
     }))
     const wrapper = mount(AddTransactionModal)
 
-    await wrapper.get('input[placeholder="e.g. Village Grocer"]').setValue('Slow Merchant')
+    await wrapper.get('input[placeholder="E.g. Village Grocer"]').setValue('Slow Merchant')
     await vi.advanceTimersByTimeAsync(500)
-    await wrapper.get('input[placeholder="e.g. Village Grocer"]').setValue('Fast Merchant')
+    await wrapper.get('input[placeholder="E.g. Village Grocer"]').setValue('Fast Merchant')
     await vi.advanceTimersByTimeAsync(500)
 
     resolveFast({
@@ -246,7 +246,7 @@ describe('AddTransactionModal', () => {
 
     expect(merchantActions.forgetMerchantCategoryPreference).toHaveBeenCalledWith('merchant-1')
     expect(merchantActions.categoriseMerchant).toHaveBeenLastCalledWith('Coffee House')
-    expect(wrapper.text()).toContain('Saved merchant category forgotten.')
+    expect(wrapper.text()).toContain('Forgotten.')
   })
 
   it('does not announce success when forgetting a saved preference fails', async () => {
@@ -257,7 +257,7 @@ describe('AddTransactionModal', () => {
     await flushPromises()
 
     expect(merchantActions.forgetMerchantCategoryPreference).toHaveBeenCalledWith('merchant-1')
-    expect(wrapper.text()).toContain('Could not forget the saved merchant category')
-    expect(wrapper.text()).not.toContain('Saved merchant category forgotten.')
+    expect(wrapper.text()).toContain('Could not forget the saved category')
+    expect(wrapper.text()).not.toContain('Forgotten.')
   })
 })

@@ -77,10 +77,11 @@ const breakdown = computed(() => {
   const summary = guestSummary.value
   if (!summary) return []
   const lines = summary.selectedItems.map((item) => ({ name: item.itemName, amount: item.allocatedAmount }))
+  const adjustment = addDecimalStrings([summary.lineAdjustmentShare, summary.totalAdjustmentShare])
   const extras = [
     { name: 'Tax', amount: summary.taxShare },
     { name: 'Service', amount: summary.serviceChargeShare },
-    { name: 'Adjustment', amount: addDecimalStrings([summary.lineAdjustmentShare, summary.totalAdjustmentShare]) },
+    { name: Math.abs(Number(adjustment)) < 0.1 ? 'Rounding' : 'Adjustment', amount: adjustment },
     { name: 'Discount', amount: Number(summary.discountShare) ? `-${summary.discountShare}` : '0' },
   ]
   return [...lines, ...extras.filter(({ amount }) => Number(amount))]
@@ -250,7 +251,7 @@ async function answerPayerQr(show: boolean) {
             </template>
             <template v-else>
               <h2>Did you pay this bill?</h2>
-              <p>Show your saved QR to people on this split, so they can pay you back?</p>
+              <p>Show your QR so friends can pay you back?</p>
               <button type="button" class="btn b1" :disabled="saving" @click="answerPayerQr(true)">Show my QR</button>
               <button type="button" class="btn b2" :disabled="saving" @click="answerPayerQr(false)">Not now</button>
             </template>
@@ -302,7 +303,7 @@ async function answerPayerQr(show: boolean) {
               <span class="guest-done-icon"><AppIcon name="check" :stroke-width="2.5" /></span>
               <h2>{{ guestSummary.inExpenses ? 'Added to your expenses' : 'Your share' }}</h2>
               <strong class="guest-share num">{{ formatCurrency(guestSummary.totalOwed, guestSummary.currency) }}</strong>
-              <p v-if="payer?.isYou">You paid the bill. This is your part of it.</p>
+              <p v-if="payer?.isYou">You paid the bill</p>
               <p v-else-if="guestSummary.isPaid">Marked as paid</p>
               <details>
                 <summary class="disclosure">See breakdown</summary>
@@ -337,7 +338,7 @@ async function answerPayerQr(show: boolean) {
 
             <div v-if="!auth.isAuthenticated" class="guest-keep">
               <h3>Keep this in Duit?</h3>
-              <p>Add your share to your own expenses<template v-if="payer?.isYou"> and show friends your QR</template>.</p>
+              <p>Your share goes into your expenses<template v-if="payer?.isYou">, and friends can see your QR</template>.</p>
               <RouterLink class="btn b2" :to="{ name: 'register', query: { redirect: route.fullPath } }">Create account</RouterLink>
               <RouterLink class="btn b2" :to="{ name: 'login', query: { redirect: route.fullPath } }">Sign in</RouterLink>
             </div>

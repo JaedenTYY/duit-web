@@ -442,12 +442,12 @@ async function recordMine() {
               </select>
             </label>
             <template v-else-if="!shownQr">
-              <p>Add your QR once, and friends can scan it here.</p>
+              <p>Friends scan your QR to pay you back.</p>
               <RouterLink to="/settings" class="btn b2">Add my QR</RouterLink>
             </template>
           </template>
           <template v-else-if="canAddPayerQr">
-            <p v-if="!shownQr">Got {{ payer.name }}'s QR and their OK? Add it here. Only this split shows it, and it's deleted when the link ends.</p>
+            <p v-if="!shownQr">Ask {{ payer.name }} first. Their QR is deleted when the link ends.</p>
             <div class="owner-pair">
               <label class="btn b2" :class="{ 'owner-busy': readingQr || saving }">
                 <input
@@ -466,8 +466,8 @@ async function recordMine() {
           </template>
           <p v-else-if="!shownQr">{{
             currentBill.payer?.qrStatus === 'waiting'
-              ? `Waiting for ${payer.name} to say yes to showing their QR.`
-              : `${payer.name} isn't showing a QR. Pay them directly.`
+              ? `Waiting for ${payer.name} to share their QR.`
+              : `${payer.name} isn't showing a QR.`
           }}</p>
         </section>
 
@@ -498,7 +498,7 @@ async function recordMine() {
           <h2>Your expenses</h2>
           <p v-if="currentBill.inExpenses" class="owner-added">
             <AppIcon name="check" :stroke-width="2.5" />
-            {{ youPaid ? 'Added. Only your share counts as spending.' : 'Your share is added.' }}
+            {{ 'Added' }}
           </p>
           <template v-else>
             <p v-if="youPaid">Only your share counts as spending.</p>

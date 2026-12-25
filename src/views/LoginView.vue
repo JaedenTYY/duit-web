@@ -119,7 +119,7 @@ function sessionExpiryFailure(): ApiFailureDetails | null {
   return {
     message:
       route.query.reason === 'logout-local'
-        ? 'You are signed out locally. Duit could not confirm server revocation, so sign in again only if this device is trusted.'
+        ? "You're signed out here, but Duit couldn't reach the server. Sign in again only on a device you trust."
         : 'Your session has expired. Please sign in again.',
     requestId: null,
     code: null,
@@ -156,7 +156,6 @@ watch(
     <main class="auth-layout">
       <section class="auth-intro">
         <h1>Make sense of<br />what you <span class="auth-accent">spend</span>.</h1>
-        <p class="auth-lead">Receipts, bank statements and shared bills in one place.</p>
       </section>
 
       <section class="auth-form-panel">
@@ -195,7 +194,7 @@ watch(
               v-bind="emailAttrs"
               type="email"
               autocomplete="email"
-              placeholder="you@example.com"
+              placeholder="Your email"
               :aria-invalid="!!errors.email"
             />
             <p v-if="errors.email" class="auth-error">{{ errors.email }}</p>

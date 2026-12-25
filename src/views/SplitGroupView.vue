@@ -304,7 +304,7 @@ function toggleOpen() {
           <p v-else-if="!hasUnclaimed">Everyone is even so far.</p>
           <p v-if="reminderNote" role="status" class="group-note">{{ reminderNote }}</p>
           <p v-if="hasUnclaimed" class="group-warning">
-            {{ money(group.unclaimedTotal) }} isn't claimed by anyone yet, so it isn't counted.
+            {{ money(group.unclaimedTotal) }} isn't picked yet
           </p>
         </section>
 
@@ -371,9 +371,9 @@ function toggleOpen() {
             <li v-for="balance in group.balances" :key="balance.memberId" class="group-row">
               <span class="group-name">
                 {{ names.get(balance.memberId) }}
-                <small v-if="balance.memberId === viewer?.id">(you)</small>
+                <small v-if="balance.memberId === viewer?.id">(You)</small>
               </span>
-              <span class="group-sub">paid {{ money(paidBy(balance.memberId)) }} · share {{ money(balance.owed) }}</span>
+              <span class="group-sub">Paid {{ money(paidBy(balance.memberId)) }} · Share {{ money(balance.owed) }}</span>
               <span v-if="isOwner && isOpen && added.has(balance.memberId)" class="group-remind">
                 <button
                   type="button"
@@ -397,7 +397,7 @@ function toggleOpen() {
               <input v-model="fxRate" inputmode="decimal" autocomplete="off" placeholder="Optional" :disabled="busy" />
             </label>
             <p :role="rateProblem ? 'alert' : undefined">
-              {{ rateProblem ?? 'Fills in the rate when someone adds their share to their expenses in ringgit.' }}
+              {{ rateProblem ?? 'Used when someone adds their share to their expenses.' }}
             </p>
           </template>
           <button v-if="currencyChanged" type="submit" class="btn b2" :disabled="busy || rateProblem !== null">Save</button>
@@ -416,7 +416,7 @@ function toggleOpen() {
     <AppSheet v-else-if="removing" :title="`Remove ${removing.displayName}?`" :busy="busy" @close="removing = null">
       <div class="group-confirm">
         <ErrorBanner :message="error" />
-        <p>What they had on each receipt can be picked again by someone else.</p>
+        <p>Their items can be picked again.</p>
         <button type="button" class="btn b1" :disabled="busy" @click="removePerson">Remove</button>
         <button type="button" class="btn b2" :disabled="busy" @click="removing = null">Keep</button>
       </div>

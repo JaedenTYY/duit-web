@@ -38,10 +38,10 @@ const ticker = [
 ]
 
 const trust = [
-  { icon: 'receipt', title: 'No bank login', text: 'Upload a PDF statement. Duit never asks for your bank password.' },
-  { icon: 'mail', title: 'Read-only Gmail', text: "Duit looks for receipts. It can't send, change or delete your mail." },
-  { icon: 'users', title: 'Friends pay you directly', text: "Duit works out each share but doesn't process payments." },
-  { icon: 'check', title: 'Your data, your call', text: 'Download or delete everything from Privacy, any time.' },
+  { icon: 'receipt', title: 'No bank login', text: 'Duit never asks for your bank password.' },
+  { icon: 'mail', title: 'Read-only Gmail', text: "Duit can't send, change or delete your mail." },
+  { icon: 'users', title: 'Friends pay you directly', text: "Duit works out the shares. It never holds money." },
+  { icon: 'check', title: 'Yours to delete', text: 'Download or delete everything from your profile.' },
 ] as const
 
 // Sections fade up as they scroll into view. Without JavaScript they simply show.
@@ -110,8 +110,7 @@ onUnmounted(() => observer?.disconnect())
             </span>
           </p>
           <p class="landing-lead">
-            Everyday money without the spreadsheet. Friends join a bill split from a link, with no
-            account needed.
+            Scan receipts, import bank statements and split bills with friends.
           </p>
           <div class="hero-actions">
             <button
@@ -119,10 +118,7 @@ onUnmounted(() => observer?.disconnect())
               class="hero-primary"
               @click="router.push('/register')"
             >
-              Get started with Duit <span
-                class="hero-arrow"
-                aria-hidden="true"
-              >→</span>
+              Get started
             </button>
             <button
               type="button"
@@ -160,14 +156,8 @@ onUnmounted(() => observer?.disconnect())
     <main>
       <section class="features">
         <h2 data-reveal>
-          Everyday money, made clearer
+          What Duit does
         </h2>
-        <p
-          class="features-lede"
-          data-reveal
-        >
-          Three things Duit does for you, every day.
-        </p>
 
         <div class="feature-grid">
           <article
@@ -185,10 +175,9 @@ onUnmounted(() => observer?.disconnect())
               </span>
               <span class="art-tag">Food &amp; Dining</span>
             </div>
-            <h3>Snap and sort</h3>
+            <h3>Scan a receipt</h3>
             <p>
-              Snap a receipt, import a PDF statement or pull receipts from Gmail. Duit suggests the
-              category, and you check before anything is saved.
+              You check the details before anything is saved. Bank statements and Gmail receipts work too.
             </p>
           </article>
 
@@ -225,10 +214,9 @@ onUnmounted(() => observer?.disconnect())
               </svg>
               <span class="art-tag art-tag-plum">8× usual</span>
             </div>
-            <h3>Spot what changed</h3>
+            <h3>Catch unusual spending</h3>
             <p>
-              Duit learns your usual spending and flags a purchase that doesn't fit. You always decide
-              whether it's right.
+              Duit flags a purchase that doesn't fit your usual spending.
             </p>
           </article>
 
@@ -254,10 +242,9 @@ onUnmounted(() => observer?.disconnect())
                 <b>{{ ['RM 44.08', 'RM 27.84', 'RM 12.18'][i] }}</b>
               </span>
             </div>
-            <h3>Split it fairly</h3>
+            <h3>Split a bill</h3>
             <p>
-              Share one link. Friends open it in their browser, pick what they had, and see their
-              share with tax and service included.
+              Share a link. Friends pick what they had, with tax and service included.
             </p>
           </article>
         </div>
@@ -265,7 +252,7 @@ onUnmounted(() => observer?.disconnect())
 
       <section class="trust">
         <h2 data-reveal>
-          Built to be trusted with money
+          Privacy
         </h2>
         <div class="trust-grid">
           <div
@@ -286,16 +273,12 @@ onUnmounted(() => observer?.disconnect())
         class="final aurora"
         data-reveal
       >
-        <h2>Your money, finally making sense.</h2>
-        <p>Set up takes a minute. Your first receipt takes seconds.</p>
+        <h2>Start with one receipt.</h2>
         <RouterLink
           to="/register"
           class="hero-primary"
         >
-          Create your account <span
-            class="hero-arrow"
-            aria-hidden="true"
-          >→</span>
+          Create your account
         </RouterLink>
       </section>
     </main>
@@ -472,12 +455,6 @@ onUnmounted(() => observer?.disconnect())
   transform: translateX(120%);
   transition: transform 700ms ease;
 }
-.hero-arrow {
-  transition: transform var(--dur-base) var(--ease-spring);
-}
-.hero-primary:hover .hero-arrow {
-  transform: translateX(4px);
-}
 .hero-primary:active,
 .hero-secondary:active {
   transform: scale(0.97);
@@ -542,11 +519,6 @@ onUnmounted(() => observer?.disconnect())
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
-}
-.features-lede {
-  margin: 12px 0 0;
-  color: var(--muted);
-  font-size: 17px;
 }
 .feature-grid {
   display: grid;

@@ -845,10 +845,6 @@ details[open] > .disclosure::after {
   font-weight: 500;
 }
 
-.add-sheet-option small {
-  color: var(--muted);
-  font-size: 13px;
-}
 
 .add-sheet-icon {
   display: grid;

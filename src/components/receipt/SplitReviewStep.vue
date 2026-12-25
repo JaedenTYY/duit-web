@@ -150,7 +150,7 @@ async function submit() {
     <p v-if="hardToRead" class="receipt-warning">{{ hardToRead }}</p>
 
     <div>
-      <p class="split-hint">Tick what you had. Friends pick theirs from your link.</p>
+      <p class="split-hint">Tick what you had</p>
       <ul class="receipt-lines" aria-label="Items">
         <li v-for="(item, index) in draft.items" :key="index" :class="{ 'split-open': isOpen(item) }">
           <div v-if="isOpen(item)" class="split-fields" @focusin="editing = item">
@@ -203,8 +203,7 @@ async function submit() {
     </p>
 
     <div v-if="totalDiffers" class="receipt-warning" role="status">
-      This adds up to {{ formatCurrency(addsUpTo, draft.currency) }}. If the total is right, Duit shares out the
-      difference, such as a discount or rounding.
+      This adds up to {{ formatCurrency(addsUpTo, draft.currency) }}. Duit shares out the difference.
       <button type="button" class="split-link" @click="draft.total = addsUpTo">Change the total to {{ formatCurrency(addsUpTo, draft.currency) }}</button>
     </div>
 
@@ -215,7 +214,7 @@ async function submit() {
 
     <label class="block">
       <span class="receipt-label">Merchant</span>
-      <input v-model.trim="draft.merchantName" class="receipt-input" maxlength="255" placeholder="e.g. Kopitiam" autocomplete="off" />
+      <input v-model.trim="draft.merchantName" class="receipt-input" maxlength="255" placeholder="E.g. Kopitiam" autocomplete="off" />
     </label>
 
     <div class="grid grid-cols-2 gap-3">

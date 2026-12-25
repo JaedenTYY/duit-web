@@ -38,19 +38,19 @@ function handleUploadSuccess() {
         <span class="import-icon"><AppIcon name="camera" /></span
         ><span
           ><strong>Scan receipt</strong
-          ><small>Take a photo and Duit reads it</small></span
+          ></span
         ><b aria-hidden="true">›</b></button
       ><RouterLink to="/statements" class="import-row"
         ><span class="import-icon"><AppIcon name="receipt" /></span
         ><span
           ><strong>Import statement</strong
-          ><small>A month of spending from one PDF</small></span
+          ></span
         ><b aria-hidden="true">›</b></RouterLink
       ><RouterLink to="/gmail" class="import-row"
         ><span class="import-icon"><AppIcon name="mail" /></span
         ><span
           ><strong>Gmail Receipts</strong
-          ><small>Find the receipts in your email</small></span
+          ></span
         ><b aria-hidden="true">›</b></RouterLink
       >
     </section>
@@ -108,11 +108,6 @@ function handleUploadSuccess() {
 .import-row strong {
   font-size: 15px;
   font-weight: 500;
-}
-.import-row small {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
 }
 .import-row b {
   color: var(--accent);

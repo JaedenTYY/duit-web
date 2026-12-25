@@ -82,7 +82,7 @@ onUnmounted(() => {
             <span class="result-check"><AppIcon name="check" :stroke-width="2.25" /></span>
             <span class="result-text">
               <b>Ikan Bakar Pak Din</b>
-              <small>Food &amp; Dining · ready to review</small>
+              <small>Food &amp; Dining · Ready to review</small>
             </span>
             <b class="result-amount">RM 84.10</b>
           </div>

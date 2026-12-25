@@ -89,7 +89,7 @@ export const useStatementStore = defineStore('statement', () => {
       } catch (refreshFailure: unknown) {
         if (isUserScopeStaleError(refreshFailure)) throw refreshFailure
         if (!isCurrentUserScope(scope)) throw new UserScopeStaleError()
-        refreshError.value = 'Import succeeded, but Duit could not refresh the statement draft. Open Transactions to verify the imported rows.'
+        refreshError.value = "Imported, but this list didn't refresh. Check Expenses."
         logger.error('Failed to refresh statement upload after import', refreshFailure)
       }
     } catch (err: unknown) {

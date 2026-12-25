@@ -25,7 +25,7 @@ it('makes schedule availability visible and saves the opted-in timezone', async 
   wrapper.get('details').element.open = true
   await wrapper.get('details').trigger('toggle')
   await flushPromises()
-  expect(wrapper.text()).toContain('Automatic reviews are turned off right now')
+  expect(wrapper.text()).toContain('Automatic reviews are paused')
 
   await wrapper.get('input[type="checkbox"]').setValue(true)
   await wrapper.get('input[maxlength]').setValue('Asia/Singapore')

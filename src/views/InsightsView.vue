@@ -84,7 +84,7 @@ watch(() => route.hash, focusAlerts)
       v-if="isEmpty"
       icon="insights"
       title="No insights yet"
-      message="Add some spending and Duit will sum up your week and point out anything unusual."
+      message="Add some spending first."
       action-label="Import Spending"
       @action="router.push('/inbox')"
     />
@@ -147,7 +147,7 @@ watch(() => route.hash, focusAlerts)
                   {{ insight.content.positiveNote }}
                 </p>
                 <p v-if="insight.content.recommendation" class="insight-rec">
-                  <strong>Worth trying:</strong>
+                  <strong>Tip:</strong>
                   {{ insight.content.recommendation }}
                 </p>
               </div>
@@ -158,10 +158,6 @@ watch(() => route.hash, focusAlerts)
             v-else-if="!writing && !freshInsight"
             class="insight-start"
           >
-            <p>
-              See how your week went. Duit sums up the last 7 days of spending
-              in a few lines.
-            </p>
             <button type="button" class="btn b1" @click="reviewWeek">
               Review my week
             </button>
@@ -178,9 +174,6 @@ watch(() => route.hash, focusAlerts)
           class="insight-section scroll-mt-6"
         >
           <h2 class="section-title">Unusual for You</h2>
-          <p class="section-lede">
-            Purchases that don't fit your usual spending.
-          </p>
           <AnomalyDashboard />
         </section>
       </div>
@@ -209,7 +202,6 @@ watch(() => route.hash, focusAlerts)
                 <small>
                   {{ store.monthlySummary.transactionCount }}
                   {{ store.monthlySummary.transactionCount === 1 ? 'expense' : 'expenses' }}
-                  recorded
                 </small>
               </template>
               <SpendingBreakdown

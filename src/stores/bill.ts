@@ -413,7 +413,7 @@ export const useBillStore = defineStore('bill', () => {
       if (!isCurrentGuestBillRequest(shareToken, generation)) return
       const failure = extractApiFailure(requestError)
       if (failure.code === 'ERR_BILL_JOIN_IDEMPOTENCY_CONFLICT_409') {
-        error.value = 'This join attempt is already tied to another name. Use the existing participant session if available, or reload the link before trying again.'
+        error.value = 'You already started joining with another name. Reload the link and try again.'
       } else {
         showGuestFailure(shareToken, requestError, 'Could not join this split')
       }

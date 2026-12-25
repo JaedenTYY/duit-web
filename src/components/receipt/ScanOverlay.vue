@@ -34,7 +34,7 @@ useDialogFocusManagement(dialog, { onEscape: () => emit('cancel'), canClose: () 
         </div>
         <h2 :id="titleId">{{ title }}</h2>
         <template v-if="reading">
-          <p>Keep this open. You'll check everything next.</p>
+          <p>Keep this open</p>
           <p class="scan-time" role="timer">{{ seconds }}s elapsed</p>
           <button type="button" @click="emit('cancel')">Cancel</button>
         </template>

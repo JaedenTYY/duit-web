@@ -127,10 +127,10 @@ async function confirmExtraction(extraction: EmailExtraction) {
             Gmail isn't available right now.
           </p>
           <p v-else-if="store.status?.connected">
-            Duit can read receipts, but can't change your mail.
+            Duit can't change your mail.
           </p>
           <p v-else>
-            Duit finds receipts in your last 30 days of email. You choose which to add, and it can't change your mail.
+            Duit looks for receipts from the last 30 days. It can't change your mail.
           </p>
         </div>
         <div
@@ -196,7 +196,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           class="gmail-clear"
         >
           <AppIcon name="check" />
-          Nothing to review. Tap Check for receipts to look again.
+          Nothing to review
         </p>
 
         <div
@@ -229,7 +229,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
               <AppIcon name="alert" />
               <p>
                 <b>You may already have this one.</b>
-                {{ duplicateNote(extraction) }} Skip it if it's the same purchase.
+                {{ duplicateNote(extraction) }}
               </p>
             </div>
 
@@ -245,7 +245,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
                   {{ category.name }}
                 </option>
               </select>
-              <small v-if="extraction.suggestedCategoryId">Suggested by Duit. Change it if it's wrong.</small>
+              <small v-if="extraction.suggestedCategoryId">Suggested by Duit</small>
             </label>
 
             <label
