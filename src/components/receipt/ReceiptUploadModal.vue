@@ -211,6 +211,7 @@ function closeModal() {
         ><button
           type="button"
           class="receipt-choice"
+          data-tour="add-expense"
           @click="handleAddExpense"
         >
           <span class="receipt-choice-icon"><AppIcon name="plus" /></span

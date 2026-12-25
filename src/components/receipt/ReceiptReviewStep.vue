@@ -293,7 +293,7 @@ function handleConfirm() {
 
       <div class="grid grid-cols-[0.8fr_1.2fr] gap-3 pt-2">
         <button type="button" class="btn b2" @click="emit('back')">Re-scan</button>
-        <button type="submit" class="btn b1" :disabled="confirming" :aria-busy="confirming ? 'true' : undefined">
+        <button type="submit" class="btn b1" data-tour="save-receipt" :disabled="confirming" :aria-busy="confirming ? 'true' : undefined">
           {{ confirming ? 'Saving…' : 'Confirm & Save' }}
         </button>
       </div>

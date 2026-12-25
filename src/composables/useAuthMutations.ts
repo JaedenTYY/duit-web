@@ -21,8 +21,9 @@ export function useRegisterMutation() {
   return useMutation({
     mutationFn: (credentials: RegisterRequest) => register(credentials),
     onSuccess: (response) => {
-      if (response.data) {
-        establishSession(response.data)
+      // No session while the person still has to confirm their email or be approved.
+      if (response.data.session) {
+        establishSession(response.data.session)
       }
     },
   })

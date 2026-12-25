@@ -6,6 +6,7 @@ async function mockApi(page: Page) {
   let authenticated = false
   let habits: Record<string, unknown> | undefined
   let rejectSave = false
+  const requests: string[] = []
   const session = {
     token: 'synthetic-habits-session',
     expiresAt: '2099-09-01T00:00:00Z',
@@ -14,12 +15,13 @@ async function mockApi(page: Page) {
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname
     if (!path.startsWith('/api/')) return route.continue()
+    requests.push(`${route.request().method()} ${path.slice(4)}`)
     const ok = (data: unknown) => route.fulfill({ json: { data } })
     if (path.endsWith('/csrf')) return ok({ headerName: 'X-XSRF-TOKEN', token: 'synthetic-csrf' })
     if (path.endsWith('/refresh')) return authenticated ? ok(session) : route.fulfill({ status: 401 })
     if (path.endsWith('/login') || path.endsWith('/register')) {
       authenticated = true
-      return ok(session)
+      return ok(path.endsWith('/login') ? session : { status: 'signed_in', session })
     }
     if (path === '/api/financial-habits') {
       if (route.request().method() === 'GET') return ok(habits ? { habits } : {})
@@ -36,7 +38,7 @@ async function mockApi(page: Page) {
     if (path === '/api/transactions/summary/monthly') return ok({ totalSpend: '0.0000', byCategory: [], transactionCount: 0 })
     return ok([])
   })
-  return { rejectNextSave: () => { rejectSave = true } }
+  return { requests, rejectNextSave: () => { rejectSave = true } }
 }
 
 async function signIn(page: Page, path = '/login') {
@@ -63,45 +65,95 @@ for (const width of [320, 375, 390, 414, 768, 1280]) {
 test('registration can skip, recover from a failed save, and reload as completed', async ({ page }) => {
   const api = await mockApi(page)
   await signIn(page, '/register')
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'How often do you split bills?' })).toBeVisible()
   api.rejectNextSave()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByText('Temporarily unavailable')).toBeVisible()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard/)
-  const tour = page.getByRole('dialog')
+  const tour = page.getByRole('region', { name: 'Walkthrough' })
   await expect(tour).toBeVisible()
+  await expect(page.getByText('RM 1,086.40')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(tour).toBeHidden()
+  // Their own account is back, with nothing from the sample.
+  await expect(page.getByText('Nothing this month yet')).toBeVisible()
+  await expect(page.getByText('Sample account')).toBeHidden()
   await page.goto('/dashboard')
   await expect(page).toHaveURL(/\/dashboard$/)
 })
 
 for (const width of [390, 1280]) {
-  test(`the walkthrough introduces every import and hands over to the first one at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
+  test(`the walkthrough practises on a sample account, then opens the real one at ${width}px`, async ({ page }) => {
+    test.slow()
+    await page.setViewportSize({ width, height: 800 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await mockApi(page)
+    const api = await mockApi(page)
     await signIn(page, '/register')
     await page.getByText('Debit or credit card').click()
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByText('Every week').click()
     await page.getByRole('button', { name: 'Show me around' }).click()
 
-    const tour = page.getByRole('dialog')
+    const tour = page.getByRole('region', { name: 'Walkthrough' })
+    // The card follows the page frame by frame, and WebKit draws the sample scan slowly on a busy CI machine.
+    const step = (title: string) => expect(tour.getByRole('heading', { name: title })).toBeVisible({ timeout: 15_000 })
+    const next = () => tour.getByRole('button', { name: 'Next' }).click()
+    await step('A Sample Month')
+    await expect(page.getByText('RM 1,086.40')).toBeVisible()
+    api.requests.length = 0
+    // Only the highlighted thing works.
+    await page.getByRole('link', { name: 'Profile' }).filter({ visible: true }).first().click()
+    await expect(page).toHaveURL(/\/dashboard$/)
+    await next()
+
+    await step('Add an Expense')
+    await page.getByRole('button', { name: 'Add spending' }).filter({ visible: true }).click()
+    await step('Scan a Receipt')
+    await page.getByRole('button', { name: 'Scan a receipt' }).click()
+    await step('Use This Receipt')
+    await page.getByRole('button', { name: 'Sample receipt' }).click()
+    await step('Yours or Shared?')
+    await page.getByRole('button', { name: 'Add an expense' }).click()
+    await step('Pick the Category')
+    await page.getByRole('button', { name: 'Use Food & Dining category' }).click()
+    await step('Check and Save')
+    await page.getByRole('button', { name: 'Confirm & Save' }).click()
+    await step('It Counts Right Away')
+    await expect(page.getByText('RM 1,109.80')).toBeVisible()
+    await next()
+
+    await step('Something Unusual')
+    await page.getByRole('link', { name: /Kedai Gajet/ }).filter({ hasText: 'Unusual for you' }).click()
+    await step('See Why')
+    // The browser's Back button doesn't lose the place.
+    await page.goBack()
+    await step('See Why')
+    await page.getByRole('button', { name: /Kedai Gajet/ }).click()
+    await step('Was It You?')
+    await page.getByRole('button', { name: 'This was expected' }).click()
+
+    await step('Split with Friends')
+    await page.getByRole('link', { name: 'Friends', exact: true }).filter({ visible: true }).click()
+    await step('One Trip, One Group')
+    await page.getByRole('link', { name: /Penang Weekend/ }).click()
+    await step('Settle Up Once')
+    await next()
+    await step('Friends Join by Link')
+    // Nothing practised reached the server.
+    expect(api.requests).toEqual([])
+    await next()
+
+    await step('Now Your Own Account')
+    expect(api.requests.join()).not.toContain('sample')
+    await expect(page.getByText('Sample account')).toBeHidden()
+    await expect(page.getByText('Nothing this month yet')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Get Started' })).toBeVisible()
+    await expect(page.getByText('0 of 5 done')).toBeVisible()
     // Paying by card puts the statement first.
-    for (const title of ['A Month from One PDF', 'Receipts from Your Gmail', 'A Copy in Your Google Drive', 'Add Anything Here', 'Split with Friends']) {
-      await expect(tour.getByRole('heading', { name: title })).toBeVisible()
-      await tour.getByRole('button', { name: 'Next' }).click()
-    }
-    await expect(tour.getByRole('heading', { name: 'Ready to Start?' })).toBeVisible()
     await tour.getByRole('button', { name: 'Start now' }).click()
     await expect(page).toHaveURL(/\/statements$/)
     await expect(tour).toBeHidden()
 
-    // The next step is offered on the page itself, and Back returns Home without restarting the tour.
-    await expect(page.getByRole('link', { name: /Next step.*Connect Gmail/ })).toBeVisible()
+    // The next step is offered on the page itself, and Back returns Home without restarting the walkthrough.
+    await expect(page.getByRole('link', { name: /Next step.*Scan a receipt/ })).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/dashboard$/)
     await expect(page.getByRole('heading', { name: 'Get Started' })).toBeVisible()
@@ -117,7 +169,6 @@ for (const width of [390, 1280]) {
 test('an account with no expenses gets one clear message on Expenses and Insights', async ({ page }) => {
   await mockApi(page)
   await signIn(page)
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard/)
   await page.goto('/transactions')

@@ -94,7 +94,7 @@ onUnmounted(() => observer?.disconnect())
             to="/register"
             class="landing-nav-primary"
           >
-            Get started
+            Join the beta
           </RouterLink>
         </nav>
       </header>
@@ -118,7 +118,7 @@ onUnmounted(() => observer?.disconnect())
               class="hero-primary"
               @click="router.push('/register')"
             >
-              Get started
+              Join the beta
             </button>
             <button
               type="button"
@@ -278,7 +278,7 @@ onUnmounted(() => observer?.disconnect())
           to="/register"
           class="hero-primary"
         >
-          Create your account
+          Join the beta
         </RouterLink>
       </section>
     </main>

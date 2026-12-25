@@ -6,8 +6,9 @@ import {
   useLoginMutation,
   useRegisterMutation,
 } from '@/composables/useAuthMutations'
+import { requestEmailConfirmation } from '@/api/generated/auth-controller/auth-controller'
 import ApiErrorAlert from '@/components/shared/ApiErrorAlert.vue'
-import { extractApiFailure, type ApiFailureDetails } from '@/lib/apiError'
+import { apiFailureMessage, extractApiFailure, type ApiFailureDetails } from '@/lib/apiError'
 import { useRetryAfterCooldown } from '@/composables/useRetryAfterCooldown'
 import { resolveSafeInternalRedirect } from '@/router/safeRedirect'
 import BackLink from '@/components/shared/BackLink.vue'
@@ -29,6 +30,14 @@ const loginMutation = useLoginMutation()
 const registerMutation = useRegisterMutation()
 const cooldown = useRetryAfterCooldown()
 const agreement = ref<InstanceType<typeof LegalAgreement> | null>(null)
+
+// Signed up, but not in yet: the email isn't confirmed, or nobody has approved the request.
+const held = ref<'confirm_email' | 'waiting' | null>(null)
+const HELD_BY_CODE: Record<string, 'confirm_email' | 'waiting'> = {
+  ERR_AUTH_EMAIL_UNCONFIRMED_403: 'confirm_email',
+  ERR_AUTH_WAITING_403: 'waiting',
+}
+const resend = ref<'idle' | 'sending' | 'sent'>('idle')
 
 const isLogin = computed(() => mode.value === 'login')
 // People who came from an invite can go back to it.
@@ -80,18 +89,24 @@ const onSubmit = handleSubmit(async (values) => {
     } else {
       const confirmation = agreement.value?.confirmation()
       if (!confirmation) return
-      await registerMutation.mutateAsync({
+      const { data } = await registerMutation.mutateAsync({
         email: values.email,
         password: values.password,
         fullName: values.fullName,
         ...confirmation,
       })
+      if (data.status !== 'signed_in') {
+        held.value = data.status
+        return
+      }
     }
     await router.replace(
       resolveSafeInternalRedirect(route.query.redirect, router) ?? '/dashboard'
     )
   } catch (err: unknown) {
     const failure = extractApiFailure(err)
+    held.value = HELD_BY_CODE[failure.code ?? ''] ?? null
+    if (held.value) return
     apiError.value = failure
     if (failure.status === 429) cooldown.start(failure.retryAfterSeconds)
     if (failure.code === 'ERR_LEGAL_VERSION_409') agreement.value?.askAgain()
@@ -100,6 +115,27 @@ const onSubmit = handleSubmit(async (values) => {
   // Shows a missing tick together with the field errors, not one after the other.
   agreement.value?.confirmation()
 })
+
+async function sendAgain() {
+  resend.value = 'sending'
+  apiError.value = null
+  try {
+    await requestEmailConfirmation({ email: email.value })
+    resend.value = 'sent'
+  } catch (err: unknown) {
+    resend.value = 'idle'
+    const failure = extractApiFailure(err)
+    apiError.value = { ...failure, message: apiFailureMessage(failure) }
+  }
+}
+
+function backToForm() {
+  held.value = null
+  resend.value = 'idle'
+  apiError.value = null
+  password.value = ''
+  if (!isLogin.value) toggleMode()
+}
 
 function toggleMode() {
   cooldown.clear()
@@ -136,6 +172,8 @@ watch(
   (name) => {
     mode.value = name === 'register' ? 'register' : 'login'
     apiError.value = sessionExpiryFailure()
+    held.value = null
+    resend.value = 'idle'
     resetForm()
   }
 )
@@ -149,7 +187,7 @@ watch(
         du<span class="wordmark-i" aria-hidden="true">ı</span>t
       </RouterLink>
       <button type="button" class="auth-switch-btn" @click="toggleMode">
-        {{ isLogin ? 'Create account' : 'Sign in' }}
+        {{ isLogin ? 'Join the beta' : 'Sign in' }}
       </button>
     </nav>
 
@@ -158,9 +196,39 @@ watch(
         <h1>Make sense of<br />what you <span class="auth-accent">spend</span>.</h1>
       </section>
 
-      <section class="auth-form-panel">
+      <section v-if="held" class="auth-form-panel">
+        <div class="auth-form-heading auth-held" role="status">
+          <template v-if="held === 'confirm_email'">
+            <h2>Check Your Email</h2>
+            <p>Open the link we sent to <b>{{ email }}</b>.</p>
+          </template>
+          <template v-else>
+            <h2>You're on the List</h2>
+            <p>You can sign in with <b>{{ email }}</b> once you're approved.</p>
+          </template>
+        </div>
+        <ApiErrorAlert
+          v-if="apiError"
+          :message="apiError.message"
+          :reference-id="apiError.supportWorthy ? apiError.requestId : null"
+        />
+        <button
+          v-if="held === 'confirm_email'"
+          type="button"
+          class="auth-submit auth-resend"
+          :disabled="resend !== 'idle'"
+          @click="sendAgain"
+        >
+          {{ resend === 'sending' ? 'Sending…' : resend === 'sent' ? 'Sent' : 'Send again' }}
+        </button>
+        <p class="auth-switch">
+          <button type="button" @click="backToForm">Back to sign in</button>
+        </p>
+      </section>
+
+      <section v-else class="auth-form-panel">
         <div :key="mode" class="auth-form-heading">
-          <h2>{{ isLogin ? 'Welcome Back' : 'Start with Duit' }}</h2>
+          <h2>{{ isLogin ? 'Welcome Back' : 'Join the Beta' }}</h2>
         </div>
 
         <ApiErrorAlert
@@ -232,7 +300,7 @@ watch(
                   ? `Try again in ${cooldown.remainingSeconds.value}s`
                   : isLogin
                     ? 'Sign in'
-                    : 'Create account'
+                    : 'Ask to join'
             }}
           </button>
 
@@ -249,7 +317,7 @@ watch(
         <p class="auth-switch">
           {{ isLogin ? 'New to Duit?' : 'Already have an account?' }}
           <button type="button" @click="toggleMode">
-            {{ isLogin ? 'Create account' : 'Sign in' }}
+            {{ isLogin ? 'Join the beta' : 'Sign in' }}
           </button>
         </p>
       </section>
@@ -258,3 +326,14 @@ watch(
 </template>
 
 <style scoped src="@/assets/styles/auth.css"></style>
+<style scoped>
+.auth-held b {
+  color: var(--ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.auth-resend {
+  width: 100%;
+  margin-top: 0;
+}
+</style>

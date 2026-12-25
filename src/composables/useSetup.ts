@@ -5,9 +5,10 @@ import { useAuthStore } from '@/stores/auth'
 import { useHabitsStore } from '@/stores/habits'
 import { useTransactionStore } from '@/stores/transaction'
 import { captureUserScopeEpoch, isCurrentUserScope, registerUserScopedCacheResetter } from '@/stores/resetUserScopedState'
+import { practicing } from '@/practice/practicing'
 import { nextSetupStep, setupSteps, type SetupKey } from '@/utils/habitGuide'
 
-// Gmail and Drive are read from the server. Scans and statements are spotted in the loaded expenses and
+// Gmail and Drive are read from the server. Scans, typed expenses and statements are spotted in the loaded expenses and
 // then remembered, because the first page of expenses soon stops showing them.
 // shortcut: that memory and Hide live in this browser only, move them to the preferences API if they must follow the user across devices.
 interface Saved { seen: SetupKey[]; hidden: boolean }
@@ -50,11 +51,12 @@ export function useSetup() {
     localStorage.setItem(key, JSON.stringify(saved.value))
   }
 
+  const SOURCE = { scan: 'receipt', type: 'manual', statement: 'statement' } as const
   const has = (source: string) => transactions.transactions.some((tx) => tx.source === source)
   const isDone = (step: SetupKey) => {
     if (step === 'gmail') return gmailOn.value
     if (step === 'drive') return driveOn.value
-    return saved.value.seen.includes(step) || has(step === 'scan' ? 'receipt' : 'statement')
+    return saved.value.seen.includes(step) || has(SOURCE[step])
   }
 
   const steps = computed(() =>
@@ -62,19 +64,21 @@ export function useSetup() {
       .filter((step) => step.key !== 'gmail' || gmailAvailable.value)
       .map((step) => ({ ...step, done: isDone(step.key) }))
   )
-  const active = computed(() => !saved.value.hidden && steps.value.some((step) => !step.done))
+  const active = computed(() => !practicing.value && !saved.value.hidden && steps.value.some((step) => !step.done))
 
   /** Asks the server what is connected. A failed check leaves that step as it was. */
   async function refresh() {
+    if (practicing.value) return
     const scope = captureUserScopeEpoch()
-    const [gmail, drive] = await Promise.allSettled([gmailStatus(), driveStatus()])
+    // The answers decide the order, and leaving the sample account clears them.
+    const [gmail, drive] = await Promise.allSettled([gmailStatus(), driveStatus(), habits.load()])
     if (!isCurrentUserScope(scope)) return
     if (gmail.status === 'fulfilled') {
       gmailOn.value = Boolean(gmail.value.data.connected)
       gmailAvailable.value = gmail.value.data.provider !== 'disabled'
     }
     if (drive.status === 'fulfilled') driveOn.value = Boolean(drive.value.data.connected)
-    const seen = (['scan', 'statement'] as const).filter(isDone)
+    const seen = (['scan', 'type', 'statement'] as const).filter(isDone)
     if (seen.length > saved.value.seen.length) save({ seen })
     ready.value = true
   }

@@ -1,42 +1,63 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useHabitsStore } from '@/stores/habits'
 import { useSetup } from '@/composables/useSetup'
-import { tourSteps, type TourStep } from '@/utils/habitGuide'
+import { practicing } from '@/practice/practicing'
+import { PRACTICE_STEPS, type PracticeStep } from '@/practice/steps'
+import { resetUserScopedFrontendState } from '@/stores/resetUserScopedState'
 
-// Targets are marked with data-tour="<key>" in App.vue and DashboardView.vue.
-// Desktop and mobile nav both carry the same key; the visible one is highlighted.
+// New people practise on the real screens with a sample account, then land in their own.
+// Targets are marked with data-tour="<key>" on the pages. Desktop and mobile nav both carry the
+// same key; the visible one is highlighted.
 const PAD = 8
 const GAP = 14
 // Share of the remaining distance covered each frame: the spotlight and card glide to a new
 // target and follow scrolling smoothly instead of jumping.
 const EASE = 0.2
+const PARTS = 4
 const route = useRoute()
 const router = useRouter()
-const habits = useHabitsStore()
 const setup = useSetup()
 
 const open = ref(false)
-// Fixed when the tour opens, so a late answer from the server never moves the user to another step.
-const steps = ref<TourStep[]>([])
 const index = ref(0)
+// The person tapped the highlighted thing. The step ends once the next target is on the page.
+const tapped = ref(false)
 type Box = { top: number; left: number; width: number; height: number }
 const rect = ref<Box | null>(null)
 const cardAt = ref({ top: 0, left: 0 })
 const card = ref<HTMLElement | null>(null)
 const primary = ref<HTMLButtonElement | null>(null)
 const viewport = ref({ w: window.innerWidth, h: window.innerHeight })
-const cardWidth = computed(() => Math.min(360, viewport.value.w - 32))
+const cardWidth = computed(() => Math.min(320, viewport.value.w - 32))
 
-const step = computed(() => steps.value[index.value]!)
-const isLast = computed(() => index.value === steps.value.length - 1)
 const firstStep = computed(() => setup.steps.value.find((s) => !s.done))
+type Step = Omit<PracticeStep, 'part'> & { part: number }
+// Back in the person's own account, pointing at Get Started when it's there.
+const ending = computed<Step>(() => ({
+  part: PARTS,
+  path: '/dashboard',
+  target: setup.active.value ? 'setup' : '',
+  title: 'Now Your Own Account',
+  body: setup.active.value && firstStep.value ? `Start here: ${firstStep.value.title.toLowerCase()}.` : 'The sample expenses are gone.',
+}))
+const step = computed<Step>(() => PRACTICE_STEPS[index.value] ?? ending.value)
+const canStart = computed(() => setup.active.value && firstStep.value !== undefined)
+// The last card waits until Duit knows whether there is anything left to set up.
+const shown = computed(() => rect.value !== null || (!step.value.target && setup.ready.value))
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function findTarget(key: string): HTMLElement | null {
+  if (!key) return null
   const nodes = document.querySelectorAll<HTMLElement>(`[data-tour="${key}"]`)
   return [...nodes].find((el) => el.getClientRects().length > 0) ?? null
+}
+
+/** On the page and not behind a scan or a pop-up. */
+function reachable({ target, path }: Step): HTMLElement | null {
+  if (route.path !== path || document.querySelector('.scan-layer')) return null
+  const found = findTarget(target)
+  return found && (found.closest('.sheet-layer') || !document.querySelector('.sheet-layer')) ? found : null
 }
 
 const approach = (from: number, to: number, ease: number) =>
@@ -45,7 +66,7 @@ const approach = (from: number, to: number, ease: number) =>
 // Card goes below the target when there is room, otherwise above; centred when there is no target.
 function cardTarget(target: DOMRect | null) {
   const { w, h } = viewport.value
-  const height = card.value?.offsetHeight ?? 200
+  const height = card.value?.offsetHeight ?? 160
   if (!target) return { top: (h - height) / 2, left: (w - cardWidth.value) / 2 }
   const left = Math.min(Math.max(target.left, 16), w - cardWidth.value - 16)
   const below = h - target.bottom > height + PAD + GAP + 16
@@ -53,17 +74,18 @@ function cardTarget(target: DOMRect | null) {
   return { top: Math.min(Math.max(top, 16), h - height - 16), left }
 }
 
-function measure(snap = false) {
+function measure() {
   viewport.value = { w: window.innerWidth, h: window.innerHeight }
-  const target = findTarget(step.value.key)?.getBoundingClientRect() ?? null
-  const ease = snap || reducedMotion ? 1 : EASE
+  const target = reachable(step.value)?.getBoundingClientRect() ?? null
   const was = rect.value
+  const ease = !was || reducedMotion ? 1 : EASE
   rect.value = target && {
     top: approach(was?.top ?? target.top, target.top, ease),
     left: approach(was?.left ?? target.left, target.left, ease),
     width: approach(was?.width ?? target.width, target.width, ease),
     height: approach(was?.height ?? target.height, target.height, ease),
   }
+  if (!target && step.value.target) return
   const next = cardTarget(target)
   cardAt.value = {
     top: approach(cardAt.value.top, next.top, ease),
@@ -72,10 +94,11 @@ function measure(snap = false) {
 }
 
 async function focusStep() {
-  const target = findTarget(step.value.key)
+  const target = reachable(step.value)
   target?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
   await nextTick()
-  primary.value?.focus()
+  if (step.value.tap) target?.focus({ preventScroll: true })
+  else primary.value?.focus({ preventScroll: true })
 }
 
 const spotlightStyle = computed(() => {
@@ -95,179 +118,200 @@ const cardStyle = computed(() => ({
   left: `${cardAt.value.left}px`,
 }))
 
-// Re-measure every frame while open: smooth scrolling and late-loading cards shift the
-// target without firing scroll/resize events.
+// Checked every frame while open: smooth scrolling and late-loading cards shift the target
+// without firing scroll/resize events, and a step waits for its target to appear.
 let frame = 0
-let returnFocus: HTMLElement | null = null
+let focused = ''
 function track() {
+  const next = PRACTICE_STEPS[index.value + 1]
+  if (tapped.value && next && reachable(next)) {
+    index.value += 1
+    tapped.value = false
+  }
   measure()
+  // Focus once per step, when its target is really there.
+  if (shown.value && focused !== step.value.title) {
+    focused = step.value.title
+    void focusStep()
+  }
   frame = requestAnimationFrame(track)
 }
 
 async function start() {
-  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  index.value = 0
-  steps.value = tourSteps(setup.steps.value)
-  rect.value = null
   open.value = true
-  await nextTick()
-  measure(true)
+  index.value = 0
+  tapped.value = false
+  focused = ''
+  try {
+    const { resetSample } = await import('@/practice/sampleAccount')
+    resetSample()
+    resetUserScopedFrontendState('user-switch')
+    practicing.value = true
+  } catch {
+    // The sample didn't load. Their own account still works.
+    index.value = PRACTICE_STEPS.length
+  }
+  // Out of the address first, so Back or a reload doesn't start it again.
+  await router.replace('/dashboard')
   track()
-  void focusStep()
+}
+
+/** Back to the person's own account, which loads fresh. */
+function leaveSample() {
+  if (practicing.value) resetUserScopedFrontendState('user-switch')
 }
 
 function close() {
   cancelAnimationFrame(frame)
   open.value = false
-  if (returnFocus?.isConnected) returnFocus.focus()
-  returnFocus = null
-  if (route.query.tour) void router.replace({ query: { ...route.query, tour: undefined } })
+  rect.value = null
+  if (practicing.value) void goHome()
 }
 
-// The last step hands over to the real thing. The tour leaves the address first, so Back from there doesn't restart it.
-async function begin() {
-  const to = firstStep.value?.to
-  await router.replace({ path: '/dashboard' })
-  if (to) await router.push(to)
+/** Home first, or the sample's page would ask the real account for something it doesn't have. */
+async function goHome() {
+  await router.push('/dashboard')
+  leaveSample()
 }
 
-function go(delta: number) {
-  const nextIndex = index.value + delta
-  if (nextIndex >= steps.value.length) return void begin()
-  index.value = Math.max(0, nextIndex)
-  void focusStep()
+async function next() {
+  if (index.value >= PRACTICE_STEPS.length) {
+    const to = canStart.value ? firstStep.value?.to : undefined
+    close()
+    if (to) await router.push(to)
+    return
+  }
+  index.value += 1
+  if (index.value === PRACTICE_STEPS.length) await goHome()
+}
+
+const inside = (event: Event, selector: string) =>
+  event.target instanceof Element && event.target.closest(selector) !== null
+
+// Only the highlighted thing works, so nobody wanders off into a page the sample doesn't have.
+function onClick(event: MouseEvent) {
+  if (!open.value || inside(event, '.tour-card, .practice-bar')) return
+  if (step.value.tap && !tapped.value && inside(event, `[data-tour="${step.value.target}"]`)) {
+    tapped.value = true
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (!open.value) return
-  if (event.key === 'Escape') close()
-  else if (event.key === 'ArrowRight') go(1)
-  else if (event.key === 'ArrowLeft') go(-1)
-  else if (event.key === 'Tab' && card.value) {
-    // Keep focus inside the tour card while it is open.
-    const focusable = card.value.querySelectorAll<HTMLElement>('button')
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
+  if (!open.value || event.key !== 'Escape') return
+  // Before any pop-up hears it, or that pop-up closes and the step loses its target.
+  event.preventDefault()
+  event.stopPropagation()
+  close()
 }
 
-// Started by the welcome flow (?tour=1) or by "Replay tour" in Settings.
+// Started by the welcome question (?tour=1) or by "Replay Walkthrough" in Profile.
 watch(
   () => route.path === '/dashboard' && route.query.tour === '1',
-  async (shouldStart) => {
-    if (!shouldStart) {
-      if (open.value) close()
-      return
-    }
-    await nextTick()
-    if (route.path === '/dashboard' && route.query.tour === '1' && !open.value) start()
+  (shouldStart) => {
+    if (shouldStart && !open.value) void start()
   },
   { immediate: true }
 )
 
+// The browser's Back button would leave the step behind.
+watch(() => route.path, (path) => {
+  if (open.value && practicing.value && !tapped.value && path !== step.value.path) void router.replace(step.value.path)
+})
+
+// Signing out, here or in another tab, ends the sample account with everything else.
+watch(practicing, (on) => {
+  if (!on && open.value && index.value < PRACTICE_STEPS.length) close()
+})
+
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('click', onClick, true)
+  window.addEventListener('keydown', onKeydown, true)
 })
 
 onUnmounted(() => {
   cancelAnimationFrame(frame)
-  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('click', onClick, true)
+  window.removeEventListener('keydown', onKeydown, true)
+  leaveSample()
 })
 </script>
 
 <template>
   <Teleport to="body">
-    <Transition name="tour-fade">
-    <div
-      v-if="open"
-      class="tour"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="tour-title"
-      aria-describedby="tour-body"
-    >
-      <div
-        class="tour-scrim"
-        :class="{ full: !rect }"
-        @click="close"
-      />
-      <div
-        class="tour-spotlight"
-        :style="spotlightStyle"
-        aria-hidden="true"
-      />
-
-      <section
-        ref="card"
-        class="tour-card glass glass-sheet"
-        :style="cardStyle"
-      >
-        <div class="tour-meta">
-          <ol
-            class="tour-dots"
-            aria-hidden="true"
-          >
-            <li
-              v-for="(s, i) in steps"
-              :key="s.key"
-              :class="{ on: i === index, done: i < index }"
-            />
-          </ol>
-          <span class="num">{{ index + 1 }} / {{ steps.length }}</span>
-        </div>
-        <Transition name="tour-swap" mode="out-in">
-          <div :key="index" class="tour-copy">
-            <h2 id="tour-title">
-              {{ step.title }}
-            </h2>
-            <p id="tour-body">
-              {{ step.body }}
-            </p>
-          </div>
-        </Transition>
-        <div class="tour-actions">
-          <button
-            type="button"
-            class="tour-skip"
-            @click="close"
-          >
-            {{ isLast ? 'Later' : 'Skip' }}
-          </button>
-          <button
-            v-if="index > 0"
-            type="button"
-            class="tour-btn tour-btn--ghost"
-            @click="go(-1)"
-          >
-            Back
-          </button>
-          <button
-            ref="primary"
-            type="button"
-            class="tour-btn"
-            @click="go(1)"
-          >
-            {{ !isLast ? 'Next' : firstStep ? 'Start now' : 'Done' }}
-          </button>
-        </div>
-      </section>
+    <div v-if="practicing" class="practice-bar">
+      <span>Sample account</span>
+      <button type="button" @click="close">Skip</button>
     </div>
+    <Transition name="tour-fade">
+      <div v-if="open" v-show="shown" class="tour">
+        <div class="tour-scrim" :class="{ full: !rect }" />
+        <div class="tour-spotlight" :style="spotlightStyle" aria-hidden="true" />
+
+        <section
+          ref="card"
+          class="tour-card glass glass-sheet"
+          :style="cardStyle"
+          aria-label="Walkthrough"
+        >
+          <ol class="tour-dots" aria-hidden="true">
+            <li v-for="part in PARTS" :key="part" :class="{ on: part === step.part, done: part < step.part }" />
+          </ol>
+          <Transition name="tour-swap" mode="out-in">
+            <div :key="index" class="tour-copy" aria-live="polite">
+              <h2>{{ step.title }}</h2>
+              <p>{{ step.body }}</p>
+            </div>
+          </Transition>
+          <div v-if="!step.tap" class="tour-actions">
+            <button v-if="!practicing && canStart" type="button" class="tour-skip" @click="close">Later</button>
+            <button ref="primary" type="button" class="tour-btn" @click="next">
+              {{ practicing ? 'Next' : canStart ? 'Start now' : 'Done' }}
+            </button>
+          </div>
+        </section>
+      </div>
     </Transition>
   </Teleport>
 </template>
 
 <style scoped>
+.practice-bar {
+  position: fixed;
+  z-index: 126;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.practice-bar button {
+  min-height: 44px;
+  padding: 0 16px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--saffron);
+  font: inherit;
+  cursor: pointer;
+}
+
 .tour {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  /* Above pop-ups. Everything but the card lets taps through to the page. */
+  z-index: 125;
+  pointer-events: none;
 }
 
 .tour-scrim {
@@ -301,6 +345,7 @@ onUnmounted(() => {
 
 .tour-card {
   position: fixed;
+  pointer-events: auto;
   display: grid;
   gap: 10px;
   padding: 20px;
@@ -312,15 +357,6 @@ onUnmounted(() => {
 .tour-copy {
   display: grid;
   gap: 10px;
-}
-
-.tour-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--caption);
-  font-size: 12px;
-  font-weight: 600;
 }
 
 .tour-dots {
@@ -369,7 +405,6 @@ onUnmounted(() => {
 }
 
 .tour-skip {
-  margin-inline-end: auto;
   min-height: 40px;
   border: 0;
   background: none;
@@ -380,6 +415,7 @@ onUnmounted(() => {
 }
 
 .tour-btn {
+  margin-inline-start: auto;
   min-height: 40px;
   padding: 0 16px;
   border: 0;
@@ -393,15 +429,6 @@ onUnmounted(() => {
 
 .tour-btn:hover {
   background: var(--accent-deep);
-}
-
-.tour-btn--ghost {
-  background: var(--sunken);
-  color: var(--ink);
-}
-
-.tour-btn--ghost:hover {
-  background: var(--rule);
 }
 
 @keyframes tour-pop {

@@ -52,6 +52,12 @@ const router = createRouter({
       meta: { hideNav: true }
     },
     {
+      path: '/confirm-email',
+      name: 'confirm-email',
+      component: () => import('@/views/ConfirmEmailView.vue'),
+      meta: { hideNav: true }
+    },
+    {
       path: '/welcome',
       name: 'welcome',
       component: () => import('@/views/WelcomeView.vue'),
@@ -148,6 +154,13 @@ const router = createRouter({
       component: () => import('../views/AvatarSettingsView.vue')
     },
     {
+      // The owner's own page. Nothing in the app links to it, and the server answers only to an approver.
+      path: '/admin',
+      name: 'admin',
+      component: () => import('../views/AdminView.vue'),
+      meta: { hideNav: true, requiresAuth: true }
+    },
+    {
       path: '/settings/privacy',
       name: 'privacy-settings',
       component: () => import('../views/PrivacySettingsView.vue'),
@@ -214,7 +227,10 @@ export const authenticationGuard: NavigationGuard = async (to, from, next) => {
   if ((!to.meta.hideNav || to.meta.requiresAuth) && !authenticated) {
     next(authStore.sessionExpired
       ? { name: 'login', query: { reason: 'session-expired', redirect: to.fullPath } }
-      : { name: 'landing' })
+      // Opened directly or from an email, so signing in has to lead back to it.
+      : to.name === 'admin'
+        ? { name: 'login', query: { redirect: to.fullPath } }
+        : { name: 'landing' })
   } else if ((to.name === 'landing' || to.name === 'login' || to.name === 'register') && authenticated) {
     next({ name: 'dashboard' })
   } else if (!authenticated || to.meta.hideNav || to.meta.alwaysOpen) {

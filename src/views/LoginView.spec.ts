@@ -5,6 +5,7 @@ import LoginView from './LoginView.vue'
 const mocks = vi.hoisted(() => ({
   login: vi.fn(),
   register: vi.fn(),
+  resend: vi.fn(),
   replace: vi.fn(),
   refetch: vi.fn(),
   push: vi.fn(),
@@ -22,6 +23,8 @@ vi.mock('@/composables/useAuthMutations', () => ({
     mutateAsync: mocks.register,
   }),
 }))
+
+vi.mock('@/api/generated/auth-controller/auth-controller', () => ({ requestEmailConfirmation: mocks.resend }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => mocks.route,
@@ -174,7 +177,7 @@ describe('LoginView validation and submission', () => {
 
   it('submits registration at the existing minimum lengths', async () => {
     mocks.route.name = 'register'
-    mocks.register.mockResolvedValue({})
+    mocks.register.mockResolvedValue({ data: { status: 'signed_in', session: {} } })
     await submit('aina@example.com', '12345678', 'Ai')
     expect(mocks.register).toHaveBeenCalledWith({
       email: 'aina@example.com', password: '12345678', fullName: 'Ai',
@@ -182,6 +185,45 @@ describe('LoginView validation and submission', () => {
     })
     expect(mocks.replace).toHaveBeenCalledWith('/dashboard')
     expect(mocks.login).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['confirm_email', 'Check Your Email', 1],
+    ['waiting', "You're on the List", 0],
+  ])('shows what comes next after asking to join: %s', async (status, title, buttons) => {
+    mocks.route.name = 'register'
+    mocks.register.mockResolvedValue({ data: { status, session: null } })
+    mocks.resend.mockReset().mockResolvedValue(undefined)
+    const wrapper = mount(LoginView)
+    await wrapper.get('input[type="text"]').setValue('Aina')
+    for (const tick of ['accept-terms', 'acknowledge-privacy']) await wrapper.get(`[data-testid="${tick}"]`).setValue(true)
+    await wrapper.get('input[type="email"]').setValue('aina@example.com')
+    await wrapper.get('input[type="password"]').setValue('12345678')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(title))
+    expect(wrapper.text()).toContain('aina@example.com')
+    expect(mocks.replace).not.toHaveBeenCalled()
+    expect(wrapper.findAll('.auth-resend')).toHaveLength(buttons)
+    if (!buttons) return
+    await wrapper.get('.auth-resend').trigger('click')
+    await flushPromises()
+    expect(mocks.resend).toHaveBeenCalledExactlyOnceWith({ email: 'aina@example.com' })
+    expect(wrapper.get('.auth-resend').text()).toBe('Sent')
+  })
+
+  it.each([
+    ['ERR_AUTH_EMAIL_UNCONFIRMED_403', 'Check Your Email'],
+    ['ERR_AUTH_WAITING_403', "You're on the List"],
+  ])('explains why someone cannot sign in yet: %s', async (code, title) => {
+    mocks.login.mockRejectedValue({ response: { status: 403, data: { error: { code, message: 'x' } } } })
+    const wrapper = mount(LoginView)
+    await wrapper.get('input[type="email"]').setValue('aina@example.com')
+    await wrapper.get('input[type="password"]').setValue('12345678')
+    await wrapper.get('form').trigger('submit')
+    await vi.waitFor(() => expect(wrapper.text()).toContain(title))
+    await wrapper.findAll('button').find((button) => button.text() === 'Back to sign in')!.trigger('click')
+    expect(wrapper.get<HTMLInputElement>('input[type="email"]').element.value).toBe('aina@example.com')
+    expect(wrapper.get<HTMLInputElement>('input[type="password"]').element.value).toBe('')
   })
 
   it.each([

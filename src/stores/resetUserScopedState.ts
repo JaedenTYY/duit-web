@@ -1,3 +1,4 @@
+import { practicing } from '@/practice/practicing'
 import { useAnomalyStore } from '@/stores/anomaly'
 import { useBillStore } from '@/stores/bill'
 import { useConsentStore } from '@/stores/consent'
@@ -56,6 +57,7 @@ export function registerUserScopedCacheResetter(resetter: CacheResetter): () => 
 
 export function resetUserScopedFrontendState(reason: UserScopedResetReason): void {
   userScopeEpoch += 1
+  practicing.value = false
 
   useTransactionStore().reset()
   useReceiptStore().reset()

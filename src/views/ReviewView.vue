@@ -146,7 +146,7 @@ const markTransfer = (item: ReviewItemResponse) =>
       v-if="loaded && !items.length && !error && !unusual"
       icon="check"
       title="All caught up"
-      message="Anything that needs a look shows up on Home."
+      message="Unusual spending shows up after your first 100 expenses."
     />
   </div>
 </template>

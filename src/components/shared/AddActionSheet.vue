@@ -13,7 +13,7 @@ const emit = defineEmits<{
 
 <template>
   <AppSheet title="Add to Duit" @close="emit('close')">
-    <button type="button" class="add-sheet-option" @click="emit('scan')">
+    <button type="button" class="add-sheet-option" data-tour="scan" @click="emit('scan')">
       <span class="add-sheet-icon"><AppIcon name="camera" /></span>
       <span><strong>Scan a receipt</strong></span>
     </button>

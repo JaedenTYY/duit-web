@@ -41,9 +41,9 @@ async function startAsGuest() {
     <template v-else-if="!asGuest">
       <h2 id="invite-title">How do you want to join?</h2>
       <p>With an account, your share goes into your expenses.</p>
-      <RouterLink class="btn b1" :to="{ name: 'login', query: redirect }">Sign in</RouterLink>
-      <RouterLink class="btn b2" :to="{ name: 'register', query: redirect }">Create account</RouterLink>
-      <button type="button" class="invite-text" :disabled="disabled" @click="startAsGuest">Continue as guest</button>
+      <button type="button" class="btn b1" :disabled="disabled" @click="startAsGuest">Continue as guest</button>
+      <RouterLink class="btn b2" :to="{ name: 'login', query: redirect }">Sign in</RouterLink>
+      <RouterLink class="invite-text invite-join" :to="{ name: 'register', query: redirect }">Join the beta</RouterLink>
     </template>
 
     <form v-else class="invite-form" @submit.prevent="emit('guest', displayName.trim())">
@@ -125,5 +125,9 @@ async function startAsGuest() {
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+}
+.invite-join {
+  display: grid;
+  place-items: center;
 }
 </style>

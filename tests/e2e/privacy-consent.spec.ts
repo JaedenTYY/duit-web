@@ -20,7 +20,8 @@ async function mockApi(page: Page, options: { signedIn?: boolean; unconfirmed?: 
     if (request.method() !== 'GET' && path !== '/auth/refresh') sent.push({ path, body: /upload/.test(path) ? null : request.postDataJSON() })
     if (path === '/auth/csrf') return ok({ headerName: 'X-XSRF-TOKEN', token: 'synthetic' })
     if (path === '/auth/refresh') return signedIn ? ok(session) : route.fulfill({ status: 401 })
-    if (path === '/auth/login' || path === '/auth/register') { signedIn = true; return ok(session) }
+    if (path === '/auth/login') { signedIn = true; return ok(session) }
+    if (path === '/auth/register') { signedIn = true; return ok({ status: 'signed_in', session }) }
     if (path === '/financial-habits') return ok(completedHabits)
     if (path.startsWith('/legal/documents/')) return ok(legalDocument(request.url()))
     if (path === '/legal/acceptances') confirmed = true

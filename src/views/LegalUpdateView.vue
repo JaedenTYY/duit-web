@@ -24,6 +24,7 @@ const updated = computed(() => [
 const PRIVACY_CHANGES = [
   ['1.1', 'People can now be added to a bill by name, and a bill can say who paid for it.'],
   ['1.2', "If the person who paid has no Duit account, their payment QR can now be added to that one bill. It's deleted soon after the bill's link stops working."],
+  ['1.3', 'Duit is invite-only for now. The person who runs it sees who asks to join, and email addresses are confirmed.'],
 ]
 const changes = computed(() => {
   const confirmed = legal.status?.privacy.confirmedVersion

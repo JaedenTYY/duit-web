@@ -105,7 +105,7 @@ onMounted(async () => {
         <h2 id="friends-groups-title" class="group-label">Groups</h2>
         <ul v-if="groups.length" class="friends-card group-list" aria-label="Your groups">
           <li v-for="group in groups" :key="group.id">
-            <RouterLink :to="{ name: 'split-group', params: { id: group.id } }" class="group-list-item">
+            <RouterLink :to="{ name: 'split-group', params: { id: group.id } }" class="group-list-item" data-tour="group">
               <span class="friends-icon"><AppIcon name="users" /></span>
               <span class="group-list-text">
                 <b>{{ group.name }}</b>
