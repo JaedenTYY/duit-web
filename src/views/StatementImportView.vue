@@ -167,7 +167,7 @@ const importLabel = computed(() => {
     <section v-if="!store.upload" class="card statement-start">
       <span class="statement-icon"><AppIcon name="receipt" /></span>
       <h2>Choose a PDF Statement</h2>
-      <p>Download one from your online banking.</p>
+      <p>Download one without a password from your online banking.</p>
       <p v-if="fileValidationError" role="alert" class="statement-invalid">{{ fileValidationError }}</p>
       <input
         ref="fileInput"

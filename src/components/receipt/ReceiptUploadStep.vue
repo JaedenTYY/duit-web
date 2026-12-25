@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
+import { practicing } from '@/practice/practicing'
+import { sampleReceiptFile, sampleReceiptPhoto } from '@/practice/sampleReceipt'
 import {
   RECEIPT_IMAGE_ACCEPT,
   validateReceiptImageFile,
@@ -68,6 +70,10 @@ function formatSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i]
 }
 
+async function pickSample() {
+  emit('fileSelected', await sampleReceiptFile())
+}
+
 function handleScan() {
   if (selectedFile.value) {
     emit('fileSelected', selectedFile.value)
@@ -80,7 +86,11 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="receipt-upload">
+  <button v-if="practicing" type="button" class="receipt-sample" data-tour="sample-receipt" @click="pickSample">
+    <img :src="sampleReceiptPhoto" alt="" />
+    <strong>Sample receipt</strong>
+  </button>
+  <div v-else class="receipt-upload">
     <div
       v-if="!selectedFile"
       class="receipt-drop"
@@ -117,6 +127,28 @@ onUnmounted(() => {
   </div>
 </template>
 <style scoped>
+.receipt-sample {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 20px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.receipt-sample img {
+  width: 150px;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px -12px rgb(28 27 25 / 45%);
+}
+.receipt-sample strong {
+  font-size: 14px;
+  font-weight: 600;
+}
 .receipt-drop {
   border: 1px dashed #a59f93;
   border-radius: var(--radius-card);

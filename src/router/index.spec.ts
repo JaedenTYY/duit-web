@@ -85,6 +85,12 @@ describe('authenticationGuard', () => {
     expect(store.isAuthenticated).toBe(false)
   })
 
+  it('brings an approver back to the requests after signing in', async () => {
+    const next = vi.fn()
+    await authenticationGuard(route('/admin', 'admin', { hideNav: true, requiresAuth: true }), route('/', 'landing', { hideNav: true }), next)
+    expect(next).toHaveBeenCalledWith({ name: 'login', query: { redirect: '/admin' } })
+  })
+
   it('protects privacy settings while allowing a valid in-memory session', async () => {
     const anonymousNext = vi.fn()
     await authenticationGuard(

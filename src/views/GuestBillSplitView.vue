@@ -339,7 +339,7 @@ async function answerPayerQr(show: boolean) {
             <div v-if="!auth.isAuthenticated" class="guest-keep">
               <h3>Keep this in Duit?</h3>
               <p>Your share goes into your expenses<template v-if="payer?.isYou">, and friends can see your QR</template>.</p>
-              <RouterLink class="btn b2" :to="{ name: 'register', query: { redirect: route.fullPath } }">Create account</RouterLink>
+              <RouterLink class="btn b2" :to="{ name: 'register', query: { redirect: route.fullPath } }">Join the beta</RouterLink>
               <RouterLink class="btn b2" :to="{ name: 'login', query: { redirect: route.fullPath } }">Sign in</RouterLink>
             </div>
 

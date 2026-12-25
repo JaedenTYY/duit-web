@@ -275,7 +275,7 @@ function toggleOpen() {
 
     <div v-if="group" class="group-layout">
       <div class="group-column">
-        <section class="group-card" aria-labelledby="settle-title">
+        <section class="group-card" data-tour="settle" aria-labelledby="settle-title">
           <h2 id="settle-title" class="section-title">Settle Up</h2>
           <ul v-if="group.transfers.length" class="group-list">
             <li v-for="transfer in group.transfers" :key="`${transfer.fromMemberId}-${transfer.toMemberId}`" class="group-transfer">
@@ -404,7 +404,7 @@ function toggleOpen() {
         </form>
 
         <template v-if="isOwner">
-          <QRShareCard v-if="isOpen" :share-url="shareUrl" />
+          <QRShareCard v-if="isOpen" data-tour="share" :share-url="shareUrl" />
           <button type="button" class="btn b2" :disabled="busy" @click="toggleOpen">
             {{ isOpen ? 'Close group' : 'Reopen group' }}
           </button>

@@ -1002,6 +1002,11 @@ details[open] > .disclosure::after {
 
 /* Each new screen fades up as the router swaps it in (the view root is a fresh element).
    backwards, not both: a held transform would trap position:fixed children of the view. */
+/* Room for the sample account label, so it covers no title. */
+.app-content.practice {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 68px);
+}
+
 .app-content > * {
   animation: rise var(--dur-base) var(--ease-out) backwards;
 }

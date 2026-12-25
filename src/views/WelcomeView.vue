@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useHabitsStore } from '@/stores/habits'
 import type { SaveFinancialHabitsRequest } from '@/api/generated/model'
-import { HABIT_QUESTIONS, type HabitKey } from '@/utils/habitGuide'
+import { PAYMENT_QUESTION, type HabitKey } from '@/utils/habitGuide'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 
@@ -13,17 +13,11 @@ const auth = useAuthStore()
 const habitsStore = useHabitsStore()
 
 const answers = reactive<Partial<Record<HabitKey, string>>>({})
-const step = ref(0)
-// Changing answers from Profile goes back there instead of starting the walkthrough again.
+// Changing the answer from Profile goes back there instead of starting the walkthrough again.
 const retaking = ref(false)
-const direction = ref<'forward' | 'back'>('forward')
-const heading = ref<HTMLElement | null>(null)
-
-const total = HABIT_QUESTIONS.length
-const isLast = computed(() => step.value === total - 1)
-const question = computed(() => HABIT_QUESTIONS[step.value])
 const firstName = computed(() => auth.user?.fullName?.split(' ')[0] || 'there')
-const edited = new Set<HabitKey>()
+const question = PAYMENT_QUESTION
+let edited = false
 
 onMounted(async () => {
   await habitsStore.load()
@@ -31,30 +25,22 @@ onMounted(async () => {
   retaking.value = saved !== null
   // Saving replaces every answer, so earlier ones that are no longer asked are sent back unchanged.
   if (saved) for (const key of ['paymentMethod', 'incomeCycle', 'topSpendArea', 'splitFrequency', 'primaryGoal'] as const) {
-    if (!edited.has(key)) answers[key] = saved[key] ?? undefined
+    if (key !== question.key || !edited) answers[key] = saved[key] ?? undefined
   }
 })
 
-async function goTo(index: number) {
-  direction.value = index >= step.value ? 'forward' : 'back'
-  step.value = Math.min(Math.max(index, 0), total - 1)
-  await nextTick()
-  heading.value?.focus()
-}
-
 function choose(value: string) {
-  edited.add(question.value.key)
-  answers[question.value.key] = value
+  edited = true
+  answers[question.key] = value
 }
 
 function skip() {
-  edited.add(question.value.key)
-  delete answers[question.value.key]
-  void next()
+  edited = true
+  delete answers[question.key]
+  void save()
 }
 
-async function next() {
-  if (!isLast.value) return goTo(step.value + 1)
+async function save() {
   const saved = await habitsStore.save(answers as SaveFinancialHabitsRequest)
   if (saved) await router.replace(retaking.value ? '/settings' : { path: '/dashboard', query: { tour: '1' } })
 }
@@ -75,104 +61,66 @@ async function next() {
         class="wordmark-i"
         aria-hidden="true"
       >ı</span>t</span>
-      <span class="welcome-count num">{{ step + 1 }} of {{ total }}</span>
     </header>
 
-    <ol
-      class="welcome-progress"
-      aria-label="Progress"
-    >
-      <li
-        v-for="(q, i) in HABIT_QUESTIONS"
-        :key="q.key"
-        :class="{ done: i < step, current: i === step }"
-        :aria-current="i === step ? 'step' : undefined"
-      >
-        <span class="sr-only">{{ q.title }}{{ answers[q.key] ? ' (answered)' : '' }}</span>
-      </li>
-    </ol>
-
     <main class="welcome-card">
-      <Transition
-        :name="`slide-${direction}`"
-        mode="out-in"
-        @after-enter="heading?.focus()"
-      >
-        <section
-          :key="question.key"
-          class="welcome-step"
-        >
-          <p
-            v-if="step === 0"
-            class="welcome-eyebrow"
-          >
-            Hi {{ firstName }}, two quick questions
-          </p>
-          <h1
-            ref="heading"
-            tabindex="-1"
-          >
+      <section class="welcome-step">
+        <p class="welcome-eyebrow">
+          Hi {{ firstName }}
+        </p>
+        <h1>
+          {{ question.title }}
+        </h1>
+
+        <fieldset class="welcome-options">
+          <legend class="sr-only">
             {{ question.title }}
-          </h1>
-
-          <fieldset class="welcome-options">
-            <legend class="sr-only">
-              {{ question.title }}
-            </legend>
-            <label
-              v-for="option in question.options"
-              :key="option.value"
-              class="welcome-option"
-              :class="{ selected: answers[question.key] === option.value }"
+          </legend>
+          <label
+            v-for="option in question.options"
+            :key="option.value"
+            class="welcome-option"
+            :class="{ selected: answers[question.key] === option.value }"
+          >
+            <input
+              type="radio"
+              class="sr-only"
+              :name="question.key"
+              :value="option.value"
+              :checked="answers[question.key] === option.value"
+              @change="choose(option.value)"
             >
-              <input
-                type="radio"
-                class="sr-only"
-                :name="question.key"
-                :value="option.value"
-                :checked="answers[question.key] === option.value"
-                @change="choose(option.value)"
-              >
-              <span class="welcome-option-icon"><AppIcon :name="option.icon" /></span>
-              <span class="welcome-option-text">
-                <b>{{ option.label }}</b>
-              </span>
-              <span
-                class="welcome-option-check"
-                aria-hidden="true"
-              ><AppIcon
-                name="check"
-                :stroke-width="2.5"
-              /></span>
-            </label>
-          </fieldset>
+            <span class="welcome-option-icon"><AppIcon :name="option.icon" /></span>
+            <span class="welcome-option-text">
+              <b>{{ option.label }}</b>
+            </span>
+            <span
+              class="welcome-option-check"
+              aria-hidden="true"
+            ><AppIcon
+              name="check"
+              :stroke-width="2.5"
+            /></span>
+          </label>
+        </fieldset>
 
-          <ErrorBanner :message="habitsStore.error" />
+        <ErrorBanner :message="habitsStore.error" />
 
-          <div class="welcome-nav">
-            <button
-              v-if="step > 0"
-              type="button"
-              class="welcome-back"
-              @click="goTo(step - 1)"
-            >
-              Back
-            </button>
-            <button type="button" class="welcome-back" :disabled="habitsStore.saving" @click="skip">
-              Skip
-            </button>
-            <button
-              v-if="answers[question.key]"
-              type="button"
-              class="welcome-next"
-              :disabled="habitsStore.saving"
-              @click="next"
-            >
-              {{ habitsStore.saving ? 'Saving…' : !isLast ? 'Continue' : retaking ? 'Save' : 'Show me around' }}
-            </button>
-          </div>
-        </section>
-      </Transition>
+        <div class="welcome-nav">
+          <button type="button" class="welcome-back" :disabled="habitsStore.saving" @click="skip">
+            Skip
+          </button>
+          <button
+            v-if="answers[question.key]"
+            type="button"
+            class="welcome-next"
+            :disabled="habitsStore.saving"
+            @click="save"
+          >
+            {{ habitsStore.saving ? 'Saving…' : retaking ? 'Save' : 'Show me around' }}
+          </button>
+        </div>
+      </section>
     </main>
 
     <p class="welcome-privacy">
@@ -206,7 +154,6 @@ async function next() {
 }
 
 .welcome-top,
-.welcome-progress,
 .welcome-card,
 .welcome-privacy {
   position: relative;
@@ -219,37 +166,6 @@ async function next() {
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
-}
-
-.welcome-count {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.welcome-progress {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.welcome-progress li {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--rule);
-  transition: background-color 300ms ease;
-}
-
-.welcome-progress li.done {
-  background: var(--accent);
-}
-
-.welcome-progress li.current {
-  background: linear-gradient(90deg, var(--accent) 50%, var(--rule) 50%);
 }
 
 .welcome-card {
@@ -408,27 +324,6 @@ async function next() {
   text-align: center;
 }
 
-.slide-forward-enter-active,
-.slide-forward-leave-active,
-.slide-back-enter-active,
-.slide-back-leave-active {
-  transition:
-    opacity 200ms ease,
-    transform 200ms ease;
-}
-
-.slide-forward-enter-from,
-.slide-back-leave-to {
-  opacity: 0;
-  transform: translateX(24px);
-}
-
-.slide-forward-leave-to,
-.slide-back-enter-from {
-  opacity: 0;
-  transform: translateX(-24px);
-}
-
 @media (min-width: 640px) {
   .welcome {
     padding-top: 48px;
@@ -441,11 +336,7 @@ async function next() {
 
 @media (prefers-reduced-motion: reduce) {
   .welcome-option,
-  .welcome-option-check,
-  .slide-forward-enter-active,
-  .slide-forward-leave-active,
-  .slide-back-enter-active,
-  .slide-back-leave-active {
+  .welcome-option-check {
     transition: none;
   }
 }

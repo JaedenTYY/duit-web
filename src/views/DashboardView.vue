@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { listReviewItems } from '@/api/generated/review-controller/review-controller'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useTransactionStore } from '@/stores/transaction'
 import { useBillStore } from '@/stores/bill'
 import { useAnomalyStore } from '@/stores/anomaly'
@@ -22,7 +22,6 @@ import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import { useAvatarStore } from '@/stores/avatar'
 import { useAuthStore } from '@/stores/auth'
 
-const route = useRoute()
 const router = useRouter()
 const transactions = useTransactionStore()
 const bills = useBillStore()
@@ -56,8 +55,7 @@ const forFriends = computed(() => {
 })
 
 const recent = computed(() => transactions.transactions.slice(0, 5))
-// The walkthrough points at these rows, so replaying it brings the card back even when it was hidden.
-const showSetup = computed(() => setup.active.value || route.query.tour === '1')
+const showSetup = setup.active
 const setupDone = computed(() => setup.steps.value.filter((step) => step.done).length)
 // With nothing recorded, sections that would only say "nothing yet" stay off the page. A user who hasn't
 // finished any first step is assumed new while loading, so those sections don't flash up and vanish.
@@ -234,7 +232,6 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 :to="step.to"
                 class="home-plan-step"
                 :class="{ done: step.done }"
-                :data-tour="`setup-${step.key}`"
               >
                 <span class="home-plan-check" aria-hidden="true">
                   <AppIcon :name="step.done ? 'check' : step.icon" />
@@ -250,7 +247,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <button type="button" class="home-plan-hide" @click="setup.hide">Hide this</button>
         </section>
 
-        <section class="home-spend" aria-labelledby="home-spend-title">
+        <section class="home-spend" data-tour="spend" aria-labelledby="home-spend-title">
           <h2 id="home-spend-title" class="home-caption">Spent So Far</h2>
 
           <LoadingSkeleton
@@ -323,6 +320,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               v-if="pendingAlert"
               to="/review"
               class="row"
+              data-tour="alert"
             >
               <span class="av home-alert-icon">
                 <svg viewBox="0 0 24 24" aria-hidden="true">

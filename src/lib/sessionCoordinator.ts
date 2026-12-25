@@ -420,7 +420,7 @@ export async function redirectToLoginIfProtected(
   const { default: router } = await import('@/router')
   if (!isCurrentSessionLifecycle(expected) || useAuthStore().isAuthenticated) return
   const currentRoute = router.currentRoute.value
-  const isPublicRoute = !currentRoute.name || Boolean(currentRoute.meta.hideNav) ||
+  const isPublicRoute = !currentRoute.name || Boolean(currentRoute.meta.hideNav && !currentRoute.meta.requiresAuth) ||
     currentRoute.name === 'landing' ||
     currentRoute.name === 'login' ||
     currentRoute.name === 'register' ||

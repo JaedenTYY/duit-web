@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/auth'
 import { logger } from '@/utils/logger'
 import { CONFIG } from '@/config'
 import { extractApiFailure } from '@/lib/apiError'
+import { practicing } from '@/practice/practicing'
 import { AUTH_REQUEST_TIMEOUT_MS } from '@/lib/authTransport'
 import {
   getSessionLifecycle,
@@ -30,12 +31,13 @@ const api = axios.create({
 
 api.interceptors.request.use(
   (config) => {
+    if (practicing.value) return Promise.reject(new Error('The sample account sends nothing'))
     if (!targetsTrustedApiOrigin(config)) {
       return Promise.reject(new Error('Refusing credentialed request to an untrusted origin'))
     }
     config.withCredentials = true
     if (config.url === '/auth/login' || config.url === '/auth/register' || config.url === '/financial-habits' ||
-        config.url?.startsWith('/auth/password-reset/')) {
+        /^\/auth\/(password-reset|email-confirmation)\//.test(config.url ?? '')) {
       config.timeout ||= AUTH_REQUEST_TIMEOUT_MS
       config.adapter = ['fetch', 'xhr']
     }

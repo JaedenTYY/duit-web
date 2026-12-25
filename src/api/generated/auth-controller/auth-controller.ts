@@ -33,8 +33,11 @@ import type {
   ApiError,
   ApiResponseAuthResponse,
   ApiResponseCsrfBootstrapResponse,
+  ApiResponseEmailConfirmationResponse,
   ApiResponseLogoutResponse,
   ApiResponsePasswordResetResponse,
+  ApiResponseRegistrationResponse,
+  EmailConfirmationRequest,
   LoginRequest,
   PasswordResetLinkRequest,
   PasswordResetRequest,
@@ -119,6 +122,135 @@ export function useCsrf<TData = Awaited<ReturnType<typeof csrf>>, TError = ApiEr
 
 
 /**
+ * @summary Confirm an email address with the link that was sent to it
+ */
+export const confirmEmail = (
+    emailConfirmationRequest: MaybeRefOrGetter<EmailConfirmationRequest>,
+ signal?: AbortSignal
+) => {
+      emailConfirmationRequest = toValue(emailConfirmationRequest);
+
+      return orvalMutator<ApiResponseEmailConfirmationResponse>(
+      {url: `/auth/email-confirmation/confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: emailConfirmationRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getConfirmEmailMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmEmail>>, TError,{data: EmailConfirmationRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof confirmEmail>>, TError,{data: EmailConfirmationRequest}, TContext> => {
+
+const mutationKey = ['confirmEmail'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmEmail>>, {data: EmailConfirmationRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmEmail(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmEmailMutationResult = NonNullable<Awaited<ReturnType<typeof confirmEmail>>>
+    export type ConfirmEmailMutationBody = EmailConfirmationRequest
+    export type ConfirmEmailMutationError = ApiError
+
+    /**
+ * @summary Confirm an email address with the link that was sent to it
+ */
+export const useConfirmEmail = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmEmail>>, TError,{data: EmailConfirmationRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof confirmEmail>>,
+        TError,
+        {data: EmailConfirmationRequest},
+        TContext
+      > => {
+      return useMutation(getConfirmEmailMutationOptions(options), queryClient);
+    }
+    /**
+ * Gives the same answer whether or not the email is waiting to be confirmed.
+ * @summary Email the confirmation link again
+ */
+export const requestEmailConfirmation = (
+    passwordResetLinkRequest: MaybeRefOrGetter<PasswordResetLinkRequest>,
+ signal?: AbortSignal
+) => {
+      passwordResetLinkRequest = toValue(passwordResetLinkRequest);
+
+      return orvalMutator<unknown>(
+      {url: `/auth/email-confirmation/request`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: passwordResetLinkRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getRequestEmailConfirmationMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestEmailConfirmation>>, TError,{data: PasswordResetLinkRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof requestEmailConfirmation>>, TError,{data: PasswordResetLinkRequest}, TContext> => {
+
+const mutationKey = ['requestEmailConfirmation'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestEmailConfirmation>>, {data: PasswordResetLinkRequest}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestEmailConfirmation(data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestEmailConfirmationMutationResult = NonNullable<Awaited<ReturnType<typeof requestEmailConfirmation>>>
+    export type RequestEmailConfirmationMutationBody = PasswordResetLinkRequest
+    export type RequestEmailConfirmationMutationError = ApiError
+
+    /**
+ * @summary Email the confirmation link again
+ */
+export const useRequestEmailConfirmation = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestEmailConfirmation>>, TError,{data: PasswordResetLinkRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof requestEmailConfirmation>>,
+        TError,
+        {data: PasswordResetLinkRequest},
+        TContext
+      > => {
+      return useMutation(getRequestEmailConfirmationMutationOptions(options), queryClient);
+    }
+    /**
  * Returns a short-lived access token and sets an opaque HttpOnly refresh cookie. The refresh token is never returned in JSON.
  * @summary Authenticate and start a browser session
  */
@@ -441,8 +573,8 @@ export const useRefresh = <TError = ApiError,
       return useMutation(getRefreshMutationOptions(options), queryClient);
     }
     /**
- * Returns a short-lived access token and sets an opaque HttpOnly refresh cookie. The refresh token is never returned in JSON.
- * @summary Register and start a browser session
+ * While Duit is invite-only this makes an account that cannot sign in until the email address is confirmed and an approver lets the person in. Otherwise it starts a browser session like signing in does.
+ * @summary Ask to join
  */
 export const register = (
     registerRequest: MaybeRefOrGetter<RegisterRequest>,
@@ -450,7 +582,7 @@ export const register = (
 ) => {
       registerRequest = toValue(registerRequest);
 
-      return orvalMutator<ApiResponseAuthResponse>(
+      return orvalMutator<ApiResponseRegistrationResponse>(
       {url: `/auth/register`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: registerRequest, signal
@@ -493,7 +625,7 @@ const {mutation: mutationOptions} = options ?
     export type RegisterMutationError = ApiError
 
     /**
- * @summary Register and start a browser session
+ * @summary Ask to join
  */
 export const useRegister = <TError = ApiError,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof register>>, TError,{data: RegisterRequest}, TContext>, }

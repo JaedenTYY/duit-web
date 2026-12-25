@@ -12,6 +12,7 @@ import PixelAvatar from '@/components/avatar/PixelAvatar.vue'
 import { useAvatarStore } from '@/stores/avatar'
 import PermissionPrompt from '@/components/legal/PermissionPrompt.vue'
 import { useConsentStore } from '@/stores/consent'
+import { practicing } from '@/practice/practicing'
 
 const route = useRoute()
 const router = useRouter()
@@ -157,7 +158,7 @@ function openPage(to: string) {
 
     <!-- Main Content -->
     <RouterView v-if="hideNav" />
-    <main v-else id="main-content" class="app-content" tabindex="-1">
+    <main v-else id="main-content" class="app-content" :class="{ practice: practicing }" tabindex="-1">
       <div v-if="missedDrivePhoto" class="drive-missed" role="alert">
         <p>
           <template v-if="missedDrivePhoto === 'reconnect'">
@@ -173,7 +174,8 @@ function openPage(to: string) {
         </p>
         <button type="button" class="btn b2" @click="missedDrivePhoto = null">Dismiss</button>
       </div>
-      <RouterView />
+      <!-- A new key loads the page again when the sample account takes over or leaves. -->
+      <RouterView :key="practicing ? 'sample' : 'own'" />
     </main>
 
     <!-- Mobile Navigation (5 Slots: Home, Expenses, Add, Friends, Profile) -->

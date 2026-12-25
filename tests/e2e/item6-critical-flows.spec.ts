@@ -202,7 +202,7 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   refreshActive = false
   await page.goto('/guest/bills/share-token-1')
   await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Create account' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Join the beta' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('duit-split-invite.png'), fullPage: true })
   await page.getByRole('button', { name: 'Continue as guest' }).click()
@@ -297,7 +297,7 @@ test('an invited friend signs up, picks items, adds the share and continues to t
     if (path === '/auth/csrf') return route.fulfill(ok({ headerName: 'X-XSRF-TOKEN', token: 'csrf-item6' }))
     if (path === '/auth/register') {
       refreshActive = true
-      return route.fulfill(ok(authResponse()))
+      return route.fulfill(ok({ status: 'signed_in', session: authResponse() }))
     }
     if (path === '/auth/refresh') return route.fulfill(refreshActive ? ok(authResponse()) : authError())
     if (path === '/financial-habits') return route.fulfill(ok({ habits: null }))

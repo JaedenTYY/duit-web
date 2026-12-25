@@ -33,7 +33,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
       @action="anomalyStore.fetchAnomalies"
     />
     <p v-if="loaded && !anomalies.length && !error" class="anomaly-empty">
-      Nothing unusual needs a review right now.
+      Nothing unusual. Alerts start after your first 100 expenses.
     </p>
     <article
       v-for="alert in anomalies"
@@ -44,6 +44,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
       <button
         type="button"
         class="anomaly-open"
+        data-tour="alert-row"
         :aria-expanded="expanded === alert.id"
         @click="expanded = expanded === alert.id ? null : alert.id"
       >
@@ -86,6 +87,7 @@ async function resolve(id: string, action: 'confirm' | 'dismiss') {
         <div v-if="alert.status === 'pending'" class="anomaly-actions">
           <button
             type="button"
+            data-tour="alert-expected"
             :disabled="resolvingIds.has(alert.id)"
             @click="resolve(alert.id, 'dismiss')"
           >
