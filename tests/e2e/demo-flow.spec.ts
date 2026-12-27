@@ -25,6 +25,7 @@ test.describe('FYP Demo Flow Smoke Tests', () => {
       id: 'tx-1',
       userId: 'user-1',
       amount: '18.4000',
+      personalAmount: '18.4000',
       currency: 'MYR',
       amountMyr: '18.4000',
       fxRate: '1.000000',

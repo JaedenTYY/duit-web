@@ -65,7 +65,10 @@ function avatarStyle(categoryName?: string | null) {
       <small>{{ transaction.categoryName || 'Uncategorised' }}</small>
     </span>
     <span class="transaction-amount">
-      {{ formatCurrency(transaction.amount, transaction.currency) }}
+      {{ formatCurrency(transaction.personalAmount, transaction.currency) }}
+      <small v-if="Number(transaction.personalAmount) !== Number(transaction.amount)">
+        of {{ formatCurrency(transaction.amount, transaction.currency) }}
+      </small>
     </span>
   </button>
 </template>
@@ -144,5 +147,12 @@ function avatarStyle(categoryName?: string | null) {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: #1c1b19;
+  text-align: right;
+}
+.transaction-amount small {
+  display: block;
+  color: #57534c;
+  font-size: 13px;
+  font-weight: 400;
 }
 </style>

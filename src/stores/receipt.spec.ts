@@ -195,6 +195,7 @@ function generatedTransaction(overrides: Partial<TransactionResponse> = {}): Tra
     id: '22222222-2222-4222-8222-222222222222',
     userId: '33333333-3333-4333-8333-333333333333',
     amount: '12.3400',
+    personalAmount: '12.3400',
     currency: 'MYR',
     amountMyr: '12.3400',
     fxRate: '1.000000',

@@ -7,7 +7,7 @@ import {
   recordSharedBillExpense,
   updateBillItems,
 } from '@/api/generated/bill-controller/bill-controller'
-import { addSplitGroupBill, getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
+import { getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
 import type { BillResponse, SplitGroupResponse } from '@/api/generated/model'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import { noteMissedPhoto, saveReceiptPhoto } from '@/lib/driveReceipts'
@@ -129,9 +129,9 @@ async function submit() {
     const { data: bill } = await createFromReviewedReceipt({
       extractionId, merchantName, currency, subtotal: subtotal.value, tax, serviceCharge, total,
       items: items.map(({ name, quantity, unitPrice }) => ({ name, quantity, unitPrice })),
+      groupId: props.groupId,
     })
     void saveReceiptPhoto(extractionId, props.photo).then(noteMissedPhoto)
-    if (props.groupId) await addSplitGroupBill(props.groupId, { billId: bill.id })
     const ticked = items.filter((item) => item.mine)
     // The split is made by now. If this part fails, its page still offers "Pick my items".
     if (ticked.length) await claimMine(bill, ticked).catch(() => undefined)

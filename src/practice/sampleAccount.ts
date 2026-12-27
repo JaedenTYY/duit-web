@@ -35,7 +35,7 @@ function daysAgo(days: number): string {
 
 function expense(id: string, merchantName: string, categoryName: string, amount: string, occurredAt: string): TransactionResponse {
   return {
-    id, merchantName, categoryName, categoryId: categoryName, amount, amountMyr: amount, occurredAt,
+    id, merchantName, categoryName, categoryId: categoryName, amount, amountMyr: amount, personalAmount: amount, occurredAt,
     createdAt: occurredAt, currency: 'MYR', fxRate: '1.000000', source: 'manual', userId: 'sample', version: 0,
   }
 }
@@ -110,6 +110,7 @@ function group(): SplitGroupResponse {
   })
   return {
     id: 'sample', name: 'Penang Weekend', currency: 'MYR', shareToken: 'sample', status: 'open', unclaimedTotal: '0.0000',
+    payments: [], viewerUnrecordedShare: '0.0000',
     members: [person('you', useAuthStore().user?.fullName ?? 'You', true), person('mei', 'Mei'), person('arjun', 'Arjun')],
     bills: [bill('stay', 'Homestay', '360.0000', 'you'), bill('dinner', 'Laksa dinner', '84.0000', 'mei')],
     balances: [

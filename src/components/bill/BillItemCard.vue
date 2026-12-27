@@ -45,7 +45,7 @@ const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
         <b><template v-if="Number(item.quantity) !== 1">{{ formatQuantity(item.quantity) }} × </template>{{ item.name }}</b>
         <span v-if="having.length" class="bill-item-who">
           <span class="bill-item-people">
-            <PersonAvatar v-for="person in having.slice(0, 3)" :key="person.id" :name="person.name" :tone="person.tone" small />
+            <PersonAvatar v-for="person in having.slice(0, 3)" :key="person.id" :name="person.realName" :tone="person.tone" small />
           </span>
           <span class="bill-item-names">{{ who }}</span>
           <span v-if="held.left" class="bill-item-left">{{ held.left }} of {{ held.ways }} left</span>
@@ -80,7 +80,7 @@ const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
             :disabled="isPaid(person)"
             @click="emit('give', person.id, held.picks[person.id] ? 0 : 1)"
           >
-            <PersonAvatar :name="person.name" :tone="person.tone" small />
+            <PersonAvatar :name="person.realName" :tone="person.tone" small />
             <span>{{ person.name }}<template v-if="held.picks[person.id]! > 1"> ×{{ held.picks[person.id] }}</template></span>
             <span v-if="isPaid(person)" class="bill-item-icon"><AppIcon name="lock" /></span>
             <span v-else-if="held.picks[person.id]" class="bill-item-icon"><AppIcon name="check" :stroke-width="2.5" /></span>

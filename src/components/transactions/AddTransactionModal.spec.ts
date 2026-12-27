@@ -79,7 +79,7 @@ describe('AddTransactionModal', () => {
     const wrapper = mount(AddTransactionModal, {
       props: {
         transaction: {
-          id: 'transaction-1', userId: 'user-1', amount: '12.5000', currency: 'SGD',
+          id: 'transaction-1', userId: 'user-1', amount: '12.5000', personalAmount: '12.5000', currency: 'SGD',
           amountMyr: '40.0000', fxRate: '3.200000', merchantId: null,
           merchantName: null, categoryId: 'food', categoryName: 'Food & Dining',
           categoryIcon: '🍔', categoryColor: '#FF5733', description: null, source: 'manual',
@@ -105,7 +105,7 @@ describe('AddTransactionModal', () => {
     const wrapper = mount(AddTransactionModal, {
       props: {
         transaction: {
-          id: 'transaction-1', userId: 'user-1', amount: '12.5000', currency: 'SGD',
+          id: 'transaction-1', userId: 'user-1', amount: '12.5000', personalAmount: '12.5000', currency: 'SGD',
           amountMyr: '40.0000', fxRate: '3.200000', merchantId: null,
           merchantName: null, categoryId: 'food', categoryName: 'Food & Dining',
           categoryIcon: '🍔', categoryColor: '#FF5733', description: null, source: 'manual',
@@ -139,7 +139,7 @@ describe('AddTransactionModal', () => {
     const wrapper = mount(AddTransactionModal, {
       props: {
         transaction: {
-          id: 'transaction-1', userId: 'user-1', amount: '12.5000', currency: 'MYR',
+          id: 'transaction-1', userId: 'user-1', amount: '12.5000', personalAmount: '12.5000', currency: 'MYR',
           amountMyr: '12.5000', fxRate: '1.000000', merchantId: 'merchant-1',
           merchantName: 'Coffee House', categoryId: 'food', categoryName: 'Food & Dining',
           categoryIcon: '🍔', categoryColor: '#FF5733', description: null, source: 'manual',
@@ -230,7 +230,7 @@ describe('AddTransactionModal', () => {
     const wrapper = mount(AddTransactionModal, {
       props: {
         transaction: {
-          id: 'transaction-1', userId: 'user-1', amount: '12.5000', currency: 'MYR',
+          id: 'transaction-1', userId: 'user-1', amount: '12.5000', personalAmount: '12.5000', currency: 'MYR',
           amountMyr: '12.5000', fxRate: '1.000000', merchantId: 'merchant-1',
           merchantName: 'Coffee House', categoryId: 'food', categoryName: 'Food & Dining',
           categoryIcon: '🍔', categoryColor: '#FF5733', description: null, source: 'manual',

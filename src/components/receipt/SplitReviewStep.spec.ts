@@ -7,7 +7,7 @@ import {
   recordSharedBillExpense,
   updateBillItems,
 } from '@/api/generated/bill-controller/bill-controller'
-import { addSplitGroupBill, getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
+import { getSplitGroup } from '@/api/generated/split-group-controller/split-group-controller'
 import type { ReceiptExtractionResponse } from '@/types'
 import SplitReviewStep from './SplitReviewStep.vue'
 
@@ -16,7 +16,7 @@ vi.mock('@/api/generated/bill-controller/bill-controller', () => ({
   createFromReviewedReceipt: vi.fn(), getBill: vi.fn(), joinSharedBill: vi.fn(), recordSharedBillExpense: vi.fn(),
   updateBillItems: vi.fn(),
 }))
-vi.mock('@/api/generated/split-group-controller/split-group-controller', () => ({ addSplitGroupBill: vi.fn(), getSplitGroup: vi.fn() }))
+vi.mock('@/api/generated/split-group-controller/split-group-controller', () => ({ getSplitGroup: vi.fn() }))
 
 // The sample receipt given to testers: four lines, 10% service charge, no tax.
 const line = (name: string, qty: string, unitPrice: string, total: string) => ({ name, qty, unitPrice, lineTotal: total })
@@ -129,7 +129,7 @@ it('adds the split to the group it was opened from', async () => {
   const wrapper = mountWithScan('group-1')
   await wrapper.get('form').trigger('submit')
   await flushPromises()
-  expect(addSplitGroupBill).toHaveBeenCalledWith('group-1', { billId: 'bill-1' })
+  expect(createFromReviewedReceipt).toHaveBeenCalledWith(expect.objectContaining({ groupId: 'group-1' }))
 })
 
 it("uses the group's currency and rate, and says so when the receipt looks like another one", async () => {

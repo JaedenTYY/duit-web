@@ -5,6 +5,8 @@ export interface SplitPerson {
   /** Their ID on the bill, or OWNER. */
   id: string
   name: string
+  /** Whose initial is on their circle: "You" still shows the first letter of your own name. */
+  realName: string
   /** Picks the colour of their initial. */
   tone: number
   participant?: BillParticipant
@@ -14,11 +16,11 @@ export interface SplitPerson {
 export const OWNER = 'owner'
 
 /** Everyone on a bill, for its owner's page: the owner first, picked or not. */
-export function splitPeople(participants: BillParticipant[]): SplitPerson[] {
+export function splitPeople(participants: BillParticipant[], ownerName = 'You'): SplitPerson[] {
   const others = participants.filter((participant) => !participant.isOwner)
   return [
-    { id: OWNER, name: 'You', tone: 0, participant: participants.find((participant) => participant.isOwner) },
-    ...others.map((participant, index) => ({ id: participant.id, name: participant.displayName, tone: index + 1, participant })),
+    { id: OWNER, name: 'You', realName: ownerName, tone: 0, participant: participants.find((participant) => participant.isOwner) },
+    ...others.map((participant, index) => ({ id: participant.id, name: participant.displayName, realName: participant.displayName, tone: index + 1, participant })),
   ]
 }
 

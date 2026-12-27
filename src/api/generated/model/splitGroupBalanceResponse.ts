@@ -8,7 +8,7 @@
 
 export interface SplitGroupBalanceResponse {
   memberId: string;
-  /** Positive: the group owes this member. Negative: this member owes the group. */
+  /** Paid minus owed, after payments already made. Positive: the group owes this member. Negative: this member owes the group. */
   net: string;
   owed: string;
   paid: string;

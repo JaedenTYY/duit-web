@@ -26,6 +26,6 @@ export const PRACTICE_STEPS: PracticeStep[] = [
   { part: 2, path: '/review', target: 'alert-expected', tap: true, title: 'Was It You?', body: 'If so, tell Duit it was expected.' },
   { part: 3, path: '/review', target: 'split', tap: true, title: 'Split with Friends', body: 'Tap Friends.' },
   { part: 3, path: '/friends', target: 'group', tap: true, title: 'One Trip, One Group', body: 'Every receipt goes in here.' },
-  { part: 3, path: '/split-groups/sample', target: 'settle', title: 'Settle Up Once', body: 'Friends pay each other directly. Duit only does the maths.' },
+  { part: 3, path: '/split-groups/sample', target: 'settle', tap: true, title: 'Settle Up Once', body: 'Friends pay each other directly. Duit only does the maths.' },
   { part: 3, path: '/split-groups/sample', target: 'share', title: 'Friends Join by Link', body: 'They pick what they had, with no account.' },
 ]

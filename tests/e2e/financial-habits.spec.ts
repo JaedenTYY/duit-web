@@ -135,7 +135,8 @@ for (const width of [390, 1280]) {
     await step('One Trip, One Group')
     await page.getByRole('link', { name: /Penang Weekend/ }).click()
     await step('Settle Up Once')
-    await next()
+    await page.getByRole('link', { name: 'Settle Up', exact: true }).click()
+    await expect(page.getByText('Arjun pays you')).toBeVisible()
     await step('Friends Join by Link')
     // Nothing practised reached the server.
     expect(api.requests).toEqual([])

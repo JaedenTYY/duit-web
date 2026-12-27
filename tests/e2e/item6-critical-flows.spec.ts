@@ -655,6 +655,7 @@ function transaction(overrides: Record<string, unknown> = {}) {
     id: 'tx-1',
     userId: user.id,
     amount: '23.4500',
+    personalAmount: '23.4500',
     currency: 'MYR',
     amountMyr: '23.4500',
     fxRate: '1.000000',
