@@ -79,7 +79,7 @@ async function startAsGuest() {
   gap: 12px;
 }
 .invite {
-  padding: 28px 24px;
+  padding: var(--card-pad);
   border-radius: var(--radius-card);
   background: var(--panel);
 }

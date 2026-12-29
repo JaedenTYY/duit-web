@@ -9,13 +9,14 @@ import { observeBill } from '@/lib/billLiveUpdates'
 import { qrPictureToDataUrl } from '@/composables/useMyPaymentQr'
 import { sharedByAll, sharedByNobody, type SplitPerson, splitPeople, whoHas } from '@/utils/billShares'
 import { formatCurrency } from '@/utils/currency'
-import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
+import { validateFxRateInput } from '@/utils/financialDecimal'
 import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
 import AddPersonSheet from '@/components/bill/AddPersonSheet.vue'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import BillItemSheet from '@/components/bill/BillItemSheet.vue'
+import BillTotals from '@/components/bill/BillTotals.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
 import ParticipantStatusCard from '@/components/bill/ParticipantStatusCard.vue'
@@ -95,12 +96,6 @@ const owes = (person: SplitPerson) => {
   const creditor = youPaid.value ? 'you' : payer.value.name
   return person === you.value ? `You owe ${creditor}` : `Owes ${creditor}`
 }
-// The receipt can round, or its items can add up to something else than it says.
-const adjustment = computed(() => {
-  const current = currentBill.value
-  return current ? addDecimalStrings([current.lineAdjustment, current.totalAdjustment]) : '0.0000'
-})
-
 const items = computed(() => currentBill.value?.items ?? [])
 const unassigned = computed(() => items.value.filter((item) => whoHas(item, people.value, taps.value).left > 0))
 const anyPicked = computed(() => participants.value.some((participant) => participant.selectedItems.length))
@@ -219,15 +214,6 @@ async function removePerson() {
 async function choosePayer(person: SplitPerson) {
   const participantId = person.id === you.value.id ? undefined : person.id
   if (person.id === payer.value.id || (await billStore.setPayer(billId.value, participantId))) sheet.value = null
-}
-
-/** The quick list everyone else uses, as the owner's own person on the bill. */
-async function pickMyItems() {
-  const token = currentBill.value?.shareToken
-  if (!token) return
-  await billStore.joinAsUser(token)
-    .then(() => router.push({ name: 'guest-bill-split', params: { shareToken: token } }))
-    .catch(() => undefined)
 }
 
 const reminderNote = ref('')
@@ -388,14 +374,7 @@ async function recordMine() {
             <button v-if="!isClosed" type="button" class="owner-add" @click="editItem()">
               <span><AppIcon name="plus" /></span>Add an item
             </button>
-            <dl>
-              <div><dt>Subtotal</dt><dd>{{ money(addDecimalStrings(items.map((item) => item.lineTotal))) }}</dd></div>
-              <div v-if="Number(currentBill.taxAmount)"><dt>Tax</dt><dd>{{ money(currentBill.taxAmount) }}</dd></div>
-              <div v-if="Number(currentBill.serviceCharge)"><dt>Service</dt><dd>{{ money(currentBill.serviceCharge) }}</dd></div>
-              <div v-if="Number(adjustment)"><dt>Adjustment</dt><dd>{{ money(adjustment) }}</dd></div>
-              <div v-if="Number(currentBill.discountAmount)"><dt>Discount</dt><dd>{{ money(`-${currentBill.discountAmount}`) }}</dd></div>
-              <div class="owner-total"><dt>Total</dt><dd>{{ money(currentBill.totalAmount) }}</dd></div>
-            </dl>
+            <BillTotals :bill="currentBill" />
             <BillDiscount
               v-if="!isClosed"
               :currency="currentBill.currency"
@@ -581,16 +560,7 @@ async function recordMine() {
           </ul>
           <p v-else>Nothing picked yet.</p>
           <button
-            v-if="shownPerson === you && !isClosed && !isExpired"
-            type="button"
-            class="btn b1"
-            :disabled="saving"
-            @click="pickMyItems"
-          >
-            {{ shownPerson.participant?.selectedItems.length ? 'Change my items' : 'Pick my items' }}
-          </button>
-          <button
-            v-else-if="shownPerson.participant?.removable && !isClosed"
+            v-if="shownPerson.participant?.removable && !isClosed"
             type="button"
             class="btn b2"
             :disabled="saving"

@@ -175,7 +175,7 @@ describe('bill split mutation integrity', () => {
 
     const tapping = Promise.all([store.pickItem('teh', 1), store.pickItem('teh', 2), store.pickItem('teh', 0)])
     // The page shows the newest tap straight away.
-    expect(store.taps).toEqual({ teh: 0 })
+    expect(store.taps).toEqual({ 'teh:me': 0 })
     expect(store.savingTaps).toBe(true)
     first.resolve(picks(8, 1))
     await tapping
@@ -187,6 +187,25 @@ describe('bill split mutation integrity', () => {
     expect(store.savingTaps).toBe(false)
     expect(store.guestSummary?.selectedItems).toEqual([])
     expect(store.guestBill?.allocationVersion).toBe(9)
+  })
+
+  it('splits an item after the tap before it, and never brings back one that was just put back', async () => {
+    const store = await openedGuest()
+    const first = createDeferred<ApiResponseGuestPicksResponse>()
+    vi.mocked(pickBillItem).mockReturnValueOnce(first.promise).mockResolvedValueOnce(picks(9, 1)).mockResolvedValueOnce(picks(10, 0))
+
+    const tapping = Promise.all([store.pickItem('teh', 1), store.splitPick('teh', 3)])
+    await Promise.resolve()
+    expect(pickBillItem).toHaveBeenCalledOnce()
+    first.resolve(picks(8, 1))
+    await tapping
+    await Promise.all([store.pickItem('teh', 0), store.splitPick('teh', 4)])
+
+    expect(vi.mocked(pickBillItem).mock.calls.map(([, body]) => body)).toEqual([
+      { participantToken: PARTICIPANT_TOKEN, itemId: 'teh', shares: 1 },
+      { participantToken: PARTICIPANT_TOKEN, itemId: 'teh', shares: 1, shareCount: 3 },
+      { participantToken: PARTICIPANT_TOKEN, itemId: 'teh', shares: 0 },
+    ])
   })
 
   it('never lets an answer that arrives late undo a newer one', async () => {

@@ -2768,6 +2768,13 @@
             "minLength" : 1,
             "type" : "string"
           },
+          "shareCount" : {
+            "description" : "How many ways to split this item, for someone who has it. Never fewer than the shares people have. Left out, it stays as it is.",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          },
           "shares" : {
             "description" : "How many shares of this item the person has now; 0 puts it back. A single dish is shared equally by everyone who picked it, so there it is 0 or 1.",
             "format" : "int32",

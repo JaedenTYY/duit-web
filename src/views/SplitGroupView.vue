@@ -351,7 +351,7 @@ function toggleOpen() {
 </script>
 
 <template>
-  <main :class="isOwner ? 'owner-page' : 'group-guest'">
+  <main :class="isOwner ? 'owner-page' : 'group-guest app-scale'">
     <PageHeader
       :title="group?.name ?? 'Group'"
       :description="group ? (needsJoin ? `You were invited · ${meta}` : meta) : undefined"
@@ -602,7 +602,7 @@ function toggleOpen() {
   padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(40px + env(safe-area-inset-bottom, 0px));
 }
 .group-invite {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 /* Set out like the people above, with who paid underneath. Doubled to win over the plain row. */
 .owner-people li > .group-receipt.group-receipt {
@@ -623,8 +623,8 @@ function toggleOpen() {
   place-items: center;
   width: 40px;
   height: 40px;
-  border-radius: 10px;
-  background: var(--sunken);
+  border-radius: 12px;
+  background: var(--accent-tint);
   color: var(--accent);
 }
 .group-icon svg {

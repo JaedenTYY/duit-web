@@ -9,9 +9,11 @@ import { observeBill } from '@/lib/billLiveUpdates'
 import { formatCurrency } from '@/utils/currency'
 import { formatExpiry } from '@/utils/localDateTime'
 import BackLink from '@/components/shared/BackLink.vue'
+import PageHeader from '@/components/shared/PageHeader.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
-import GuestBillItemCard from '@/components/bill/GuestBillItemCard.vue'
+import BillItemCard from '@/components/bill/BillItemCard.vue'
+import BillTotals from '@/components/bill/BillTotals.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
 import PaymentQrCard from '@/components/bill/PaymentQrCard.vue'
 import SplitInvite from '@/components/bill/SplitInvite.vue'
@@ -19,6 +21,7 @@ import SplitTotalBar from '@/components/bill/SplitTotalBar.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import { useMyPaymentQr } from '@/composables/useMyPaymentQr'
 import type { BillItem } from '@/types'
+import { type ItemPerson, ME, whoHas } from '@/utils/billShares'
 import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
 
 const route = useRoute()
@@ -66,13 +69,25 @@ const terminalMessage = computed(() => {
   return null
 })
 
-const savedPick = (item: BillItem) => guestSummary.value?.selectedItems.find((pick) => pick.itemId === item.id)
-/** What this person has of an item. A tap counts at once, before it is saved. */
-const sharesOf = (item: BillItem) => {
-  const pick = savedPick(item)
-  return taps.value[item.id] ?? (pick ? Number(pick.quantity || 1) : 0)
+const me = computed<ItemPerson>(() => ({
+  id: ME,
+  name: 'You',
+  realName: guestSummary.value?.displayName ?? 'You',
+  tone: 0,
+  participant: guestSummary.value ?? undefined,
+}))
+/** Whether this person has an item. A tap counts at once, before it is saved. */
+const hasItem = (item: BillItem) => Boolean(whoHas(item, [me.value], taps.value).picks[ME])
+const nothingPicked = computed(() => !currentGuestBill.value?.items.some(hasItem))
+const openItem = ref<string | null>(null)
+/** Opening an item says you had it, so most people need one tap. Tapping "You" takes it off again. */
+async function toggleItem(item: BillItem) {
+  openItem.value = openItem.value === item.id ? null : item.id
+  if (!openItem.value || hasItem(item)) return
+  await billStore.pickItem(item.id, 1)
+  // Not saved, so the next tap on it tries again instead of closing it.
+  if (error.value && openItem.value === item.id && !hasItem(item)) openItem.value = null
 }
-const nothingPicked = computed(() => !currentGuestBill.value?.items.some((item) => sharesOf(item)))
 const breakdown = computed(() => {
   const summary = guestSummary.value
   if (!summary) return []
@@ -94,9 +109,9 @@ const actionLabel = computed(() => auth.isAuthenticated && !guestSummary.value?.
 const payer = computed(() => guestSummary.value?.payer)
 // The split someone came from. A direct link or a trip through login has none.
 const previousPage = String(window.history.state?.back ?? '')
-const cameFromSplit = /^\/(split-bill|split-groups|guest\/groups)\//.test(previousPage)
+const cameFromSplit = /^\/(split-groups|guest\/groups)\//.test(previousPage)
 const back = computed(() => {
-  if (cameFromSplit) return { to: previousPage, label: previousPage.startsWith('/split-bill') ? 'Bill' : 'Group' }
+  if (cameFromSplit) return { to: previousPage, label: 'Group' }
   return auth.isAuthenticated ? { to: { name: 'split-groups' }, label: 'Friends' } : null
 })
 
@@ -195,28 +210,17 @@ async function answerPayerQr(show: boolean) {
 
 <template>
   <main class="guest-page">
-    <div class="guest-wrap">
-      <BackLink v-if="back" :to="back.to" :label="back.label" />
-      <header class="guest-head">
-        <div v-if="!back" class="wordmark guest-wordmark" aria-label="Duit">
-          du<span class="wordmark-i" aria-hidden="true">ı</span>t
-        </div>
-
-        <div v-if="currentGuestBill" class="guest-bill-intro">
-          <h1 class="guest-title">
-            {{ currentGuestBill.merchantName || 'Shared Bill' }}
-          </h1>
-          <p class="guest-meta">
-            {{
-              formatCurrency(
-                currentGuestBill.totalAmount,
-                currentGuestBill.currency
-              )
-            }}
-            · {{ formatExpiry(currentGuestBill.expiresAt) }}
-          </p>
-        </div>
-      </header>
+    <div class="guest-wrap app-scale">
+      <div v-if="!back" class="wordmark guest-wordmark" aria-label="Duit">
+        du<span class="wordmark-i" aria-hidden="true">ı</span>t
+      </div>
+      <PageHeader
+        v-if="currentGuestBill"
+        :title="currentGuestBill.merchantName || 'Shared Bill'"
+        :description="`${formatCurrency(currentGuestBill.totalAmount, currentGuestBill.currency)} · ${formatExpiry(currentGuestBill.expiresAt)}`"
+        :back="back ?? undefined"
+      />
+      <BackLink v-else-if="back" :to="back.to" :label="back.label" />
 
       <!-- A link that has ended says so once: here, or in place of a bill that can't open. While picking, the bar at the bottom says what went wrong. -->
       <ErrorBanner
@@ -262,39 +266,33 @@ async function answerPayerQr(show: boolean) {
 
           <!-- Step 2: pick items -->
           <template v-if="picking">
-            <h2 class="guest-section-title">{{ guestSummary?.isPaid ? "You're marked as paid" : 'Tap what you had' }}</h2>
+            <h2 class="section-title guest-section-title">{{ guestSummary?.isPaid ? "You're marked as paid" : 'Tap what you had' }}</h2>
 
-            <ul class="guest-items">
-              <GuestBillItemCard
-                v-for="item in currentGuestBill.items"
-                :key="item.id"
-                :item="item"
-                :currency="currentGuestBill.currency"
-                :saved="savedPick(item)"
-                :shares="sharesOf(item)"
-                :disabled="isTerminalBill || guestSummary?.isPaid"
-                @update:shares="billStore.pickItem(item.id, $event)"
-              />
-            </ul>
+            <div class="owner-card owner-receipt">
+              <ul>
+                <BillItemCard
+                  v-for="item in currentGuestBill.items"
+                  :key="item.id"
+                  guest
+                  :item="item"
+                  :currency="currentGuestBill.currency"
+                  :people="[me]"
+                  :taps="taps"
+                  :open="openItem === item.id"
+                  :locked="isTerminalBill || guestSummary?.isPaid"
+                  @toggle="toggleItem(item)"
+                  @give="(_person, shares) => billStore.pickItem(item.id, shares)"
+                  @split="billStore.splitPick(item.id, $event)"
+                />
+              </ul>
+              <BillTotals :bill="currentGuestBill" />
+            </div>
 
             <div v-if="needsFxRate" class="guest-keep">
               <label for="guest-rate">Exchange rate: 1 {{ currentGuestBill.currency }} in ringgit</label>
               <input id="guest-rate" ref="rateField" v-model="fxRate" type="text" inputmode="decimal" autocomplete="off" class="guest-input" />
               <p v-if="rateProblem" role="alert">{{ rateProblem }}</p>
             </div>
-
-            <SplitTotalBar
-              v-if="!isTerminalBill"
-              :currency="currentGuestBill.currency"
-              :total="guestSummary?.totalOwed ?? '0'"
-              :saving="savingTaps"
-              :saved="!nothingPicked"
-              :error="error"
-              :busy="finishing || saving"
-              :disabled="nothingPicked"
-              :action-label="actionLabel"
-              @submit="finish"
-            />
           </template>
 
           <!-- Step 3: what it came to, and who to pay -->
@@ -361,6 +359,20 @@ async function answerPayerQr(show: boolean) {
         @action="loadGuestBill(shareToken)"
       />
     </div>
+
+    <!-- Outside the smaller page: iOS Safari misplaces fixed things inside one. -->
+    <SplitTotalBar
+      v-if="currentGuestBill && participantToken && picking && !isTerminalBill"
+      :currency="currentGuestBill.currency"
+      :total="guestSummary?.totalOwed ?? '0'"
+      :saving="savingTaps"
+      :saved="!nothingPicked"
+      :error="error"
+      :busy="finishing || saving"
+      :disabled="nothingPicked"
+      :action-label="actionLabel"
+      @submit="finish"
+    />
   </main>
 </template>
 
@@ -380,27 +392,6 @@ async function answerPayerQr(show: boolean) {
   margin-bottom: 24px;
 }
 
-.guest-bill-intro {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 24px;
-}
-
-.guest-title {
-  font-size: 28px;
-  line-height: 34px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #1c1b19;
-}
-
-.guest-meta {
-  margin: 4px 0 0;
-  color: #57534c;
-  font-size: 13px;
-}
-
 .guest-input {
   width: 100%;
   min-height: 48px;
@@ -418,7 +409,7 @@ async function answerPayerQr(show: boolean) {
 .guest-keep {
   display: grid;
   gap: 12px;
-  padding: 24px;
+  padding: var(--card-pad);
   border-radius: var(--radius-card);
   background: var(--panel);
 }
@@ -504,12 +495,18 @@ async function answerPayerQr(show: boolean) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 0;
+  min-height: var(--row);
+  padding: 12px 0;
   overflow-wrap: anywhere;
 }
 
 .guest-owed li + li {
   border-top: 1px solid var(--rule);
+}
+
+.guest-owed b {
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .guest-owed small {
@@ -519,7 +516,7 @@ async function answerPayerQr(show: boolean) {
 }
 
 .guest-keep h3 {
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
 }
 
@@ -565,20 +562,11 @@ async function answerPayerQr(show: boolean) {
 .guest-claim-section {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .guest-section-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.guest-items {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 </style>
+<style scoped src="../assets/styles/splitPage.css"></style>

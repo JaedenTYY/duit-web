@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { BillItem } from '@/types'
+import type { BillItem, BillParticipantItem } from '@/types'
 import PersonAvatar from '@/components/bill/PersonAvatar.vue'
 import AppIcon from '@/components/shared/AppIcon.vue'
 import CountStepper from '@/components/shared/CountStepper.vue'
-import { itemShares, type SplitPerson, whoHas } from '@/utils/billShares'
+import { type ItemPerson, itemShares, othersHave, whoHas } from '@/utils/billShares'
 import { formatCurrency, formatQuantity } from '@/utils/currency'
 import { partOf } from '@/utils/financialDecimal'
 
-// One line of the bill on its owner's page. Opened, it shows a face to tap for everyone who had it.
+// One line of a bill. Opened, it shows a face to tap for everyone who had it: on a friend's page, only their own.
 const props = defineProps<{
   item: BillItem
   currency: string
-  people: SplitPerson[]
+  people: ItemPerson[]
   /** Taps that are not saved yet. */
   taps: Record<string, number>
   open: boolean
   locked?: boolean
+  /** On a friend's page: they see and change only their own part. */
+  guest?: boolean
 }>()
 const emit = defineEmits<{
   toggle: []
@@ -26,7 +28,10 @@ const emit = defineEmits<{
   edit: []
 }>()
 
-const held = computed(() => whoHas(props.item, props.people, props.taps))
+const saved = computed<BillParticipantItem | undefined>(() =>
+  props.people[0]?.participant?.selectedItems.find((pick) => pick.itemId === props.item.id))
+const others = computed(() => (props.guest ? othersHave(props.item, saved.value) : { people: 0, shares: 0 }))
+const held = computed(() => whoHas(props.item, props.people, props.taps, others.value.shares))
 const having = computed(() => props.people.filter(({ id }) => held.value.picks[id]))
 const everyone = computed(() => having.value.length === props.people.length)
 const who = computed(() => {
@@ -34,32 +39,42 @@ const who = computed(() => {
   const names = having.value.map(({ name }) => name)
   return names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ')
 })
+// A dish without a number of shares always has room for one more, unless whoever had it already paid.
+const gone = computed(() => props.guest === true && !having.value.length &&
+  ((itemShares(props.item) !== null && held.value.left <= 0) || (props.item.taken && !saved.value)))
+const unpicked = computed(() => {
+  if (itemShares(props.item) !== null) return `${held.value.left} of ${held.value.ways} left`
+  const { people } = others.value
+  return people ? `${people} ${people === 1 ? 'person has' : 'people have'} this` : ''
+})
 // What someone marked as paid had stays the way they paid it.
-const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
+const isPaid = (person: ItemPerson) => person.participant?.isPaid === true
 </script>
 
 <template>
-  <li class="bill-item" :class="{ open }">
-    <button type="button" class="bill-item-row" :aria-expanded="open" :disabled="locked" @click="emit('toggle')">
+  <li class="bill-item" :class="{ open, gone }">
+    <button type="button" class="bill-item-row" :aria-expanded="open" :disabled="locked || gone" @click="emit('toggle')">
       <span class="bill-item-text">
         <b><template v-if="Number(item.quantity) !== 1">{{ formatQuantity(item.quantity) }} × </template>{{ item.name }}</b>
         <span v-if="having.length" class="bill-item-who">
           <span class="bill-item-people">
             <PersonAvatar v-for="person in having.slice(0, 3)" :key="person.id" :name="person.realName" :tone="person.tone" small />
           </span>
-          <span class="bill-item-names">{{ who }}</span>
+          <span class="bill-item-names">{{ who }}<template v-if="others.people"> +{{ others.people }}</template></span>
           <span v-if="held.left" class="bill-item-left">{{ held.left }} of {{ held.ways }} left</span>
         </span>
+        <span v-else-if="gone" class="bill-item-who"><span class="bill-item-icon"><AppIcon name="lock" /></span>Taken</span>
+        <template v-else-if="guest"><span v-if="unpicked" class="bill-item-who">{{ unpicked }}</span></template>
         <span v-else-if="held.left" class="bill-item-who bill-item-left"><AppIcon name="alert" />Tap to assign</span>
         <span v-else class="bill-item-who">Free</span>
       </span>
       <strong class="num">{{ formatCurrency(item.lineTotal, currency) }}</strong>
-      <span v-if="!locked" class="bill-item-chevron" aria-hidden="true" />
+      <span v-if="!locked && !gone" class="bill-item-chevron" aria-hidden="true" />
     </button>
 
-    <div v-if="open && !locked" class="bill-item-panel">
+    <div v-if="open && !locked && !gone" class="bill-item-panel">
       <div class="bill-item-line">
-        <h3>Who had this?</h3>
+        <h3>{{ guest ? 'Did you have this?' : 'Who had this?' }}</h3>
         <button
           v-if="people.length > 1 && !people.some(isPaid)"
           type="button"
@@ -105,14 +120,14 @@ const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
             :label="`ways to split ${item.name}`"
             :min="Math.max(1, held.taken)"
             :max="100"
-            :disabled="having.some(isPaid)"
+            :disabled="having.some(isPaid) || (guest && !having.length)"
             @update:model-value="emit('split', $event)"
           />
           {{ held.ways === 1 ? 'way' : 'ways' }}
         </span>
         <b class="num">{{ formatCurrency(partOf(item.lineTotal, 1, held.ways), currency) }} each</b>
       </div>
-      <button type="button" class="bill-item-edit" :aria-label="`Edit ${item.name}`" @click="emit('edit')">Edit name or price</button>
+      <button v-if="!guest" type="button" class="bill-item-edit" :aria-label="`Edit ${item.name}`" @click="emit('edit')">Edit name or price</button>
     </div>
   </li>
 </template>
@@ -130,8 +145,8 @@ const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 72px;
-  padding: 12px 16px;
+  min-height: var(--row);
+  padding: 12px var(--card-pad);
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -143,6 +158,11 @@ const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
 }
 .bill-item-row:disabled {
   cursor: default;
+}
+/* Nothing left to take, so it must not look like something to tap. */
+.gone .bill-item-row {
+  background: var(--sunken);
+  color: var(--caption);
 }
 .bill-item-text {
   flex: 1;
@@ -208,7 +228,7 @@ const isPaid = (person: SplitPerson) => person.participant?.isPaid === true
 .bill-item-panel {
   display: grid;
   gap: 12px;
-  padding: 12px 16px 8px;
+  padding: 12px var(--card-pad) 8px;
   border-top: 1px solid var(--rule);
   background: var(--row-hover);
 }

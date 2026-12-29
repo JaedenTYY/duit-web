@@ -133,7 +133,7 @@ async function submit() {
     })
     void saveReceiptPhoto(extractionId, props.photo).then(noteMissedPhoto)
     const ticked = items.filter((item) => item.mine)
-    // The split is made by now. If this part fails, its page still offers "Pick my items".
+    // The split is made by now. If this part fails, they can still pick on its page.
     if (ticked.length) await claimMine(bill, ticked).catch(() => undefined)
     emit('created', bill)
   } catch (failure) {

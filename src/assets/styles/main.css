@@ -16,6 +16,8 @@
   --sunken: #efece5;
   /* One corner size per kind of thing: cards and sections, buttons (pills), text fields. */
   --radius-card: 18px;
+  --card-pad: 20px;
+  --row: 64px;
   --radius-btn: 14px;
   --radius-field: 12px;
   --row-hover: #faf9f6;
@@ -136,7 +138,7 @@ code {
     font-size: 16px !important;
   }
   /* Zoomed pages need a bigger value to still render at 16px. */
-  .duit-app--with-nav :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']), textarea) {
+  :is(.duit-app--with-nav, .app-scale) :is(input:not([type='checkbox'], [type='radio'], [type='color'], [type='file']), textarea) {
     font-size: calc(16px / var(--app-zoom)) !important;
   }
   /* Native dropdowns (Safari) zoom the page too; custom ones keep their 14px list. */
@@ -144,7 +146,7 @@ code {
     select {
       font-size: 16px !important;
     }
-    .duit-app--with-nav select {
+    :is(.duit-app--with-nav, .app-scale) select {
       font-size: calc(16px / var(--app-zoom)) !important;
     }
   }
@@ -339,10 +341,15 @@ h1 {
   min-height: 100svh;
 }
 
-/* Signed-in pages draw 10% smaller. Viewport units ignore zoom, so full-height rules divide by it. */
-.duit-app--with-nav {
+/* The app draws 10% smaller, and so do the split pages friends open from a link. */
+.duit-app--with-nav,
+.app-scale {
   --app-zoom: 0.9;
   zoom: var(--app-zoom);
+}
+
+/* Viewport units ignore zoom, so full-height rules divide by it. */
+.duit-app--with-nav {
   min-height: calc(100svh / var(--app-zoom));
 }
 
@@ -765,7 +772,7 @@ details[open] > .disclosure::after {
 }
 
 .card {
-  padding: 20px;
+  padding: var(--card-pad);
   border-radius: var(--radius-card);
   background: var(--panel);
 }

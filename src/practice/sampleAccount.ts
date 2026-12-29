@@ -80,9 +80,9 @@ function summary(): MonthlySummaryResponse {
 }
 
 const extraction = (): ReceiptExtractionResponse => ({
-  extractionId: 'sample-receipt', confidence: '0.98', duplicateImageWarning: false, rawOcrText: '',
+  extractionId: 'sample-receipt', confidence: 'high', duplicateImageWarning: false, rawOcrText: '',
   extractedData: {
-    merchantName: PLACE, currency: 'MYR', total: '23.4000', confidence: '0.98',
+    merchantName: PLACE, currency: 'MYR', total: '23.4000', confidence: 'high',
     paymentMethod: 'cash', fieldsNeedingReview: [], date: new Date().toISOString(),
     lineItems: [
       { name: 'Nasi lemak ayam', qty: '1', unitPrice: '12.5000', lineTotal: '12.5000' },

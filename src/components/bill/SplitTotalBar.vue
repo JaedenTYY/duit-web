@@ -40,7 +40,7 @@ const emit = defineEmits<{ submit: [] }>()
   gap: 12px;
   max-width: 596px;
   margin: auto;
-  padding: 16px;
+  padding: 16px var(--card-pad);
   border-radius: var(--radius-card);
 }
 .split-total-main {

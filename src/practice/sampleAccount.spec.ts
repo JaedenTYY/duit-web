@@ -7,7 +7,8 @@ import { practicing } from '@/practice/practicing'
 import { resetSample } from '@/practice/sampleAccount'
 import { PRACTICE_STEPS } from '@/practice/steps'
 import { resetUserScopedFrontendState } from '@/stores/resetUserScopedState'
-import type { MonthlySummaryResponse, SplitGroupResponse, TransactionResponse } from '@/api/generated/model'
+import { hardToReadNote } from '@/utils/receiptFile'
+import type { MonthlySummaryResponse, ReceiptExtractionResponse, SplitGroupResponse, TransactionResponse } from '@/api/generated/model'
 
 const ask = async <T>(url: string, method = 'GET', data?: unknown) => (await orvalMutator<{ data: T }>({ url, method, data })).data
 const month = () => ask<MonthlySummaryResponse>('/transactions/summary/monthly')
@@ -32,6 +33,10 @@ describe('sample account', () => {
     allowExpectedConsoleError(/API ERROR/)
     // Calls that skip the generated client are stopped too.
     await expect(api.get('/transactions')).rejects.toThrow('The sample account sends nothing')
+  })
+
+  it('reads the sample receipt without a warning', async () => {
+    expect(hardToReadNote(await ask<ReceiptExtractionResponse>('/receipt/upload', 'POST'))).toBeNull()
   })
 
   it('adds the scanned receipt to the total by exactly what the walkthrough says', async () => {

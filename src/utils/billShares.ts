@@ -12,6 +12,12 @@ export interface SplitPerson {
   participant?: BillParticipant
 }
 
+/** Someone on a bill, as far as one item needs to know. */
+export type ItemPerson = Omit<SplitPerson, 'participant'> & { participant?: Pick<BillParticipant, 'selectedItems' | 'isPaid'> }
+
+/** A friend on their own page, where nobody else is named. */
+export const ME = 'me'
+
 /** Stands for the bill's owner, who only gets a row of their own once they have something on the bill. */
 export const OWNER = 'owner'
 
@@ -31,18 +37,25 @@ export function itemShares({ shareCount, quantity }: Pick<BillItem, 'shareCount'
   return Number.isInteger(units) && units > 1 ? units : null
 }
 
-/** The most shares one person can have of an item, given what they already have saved. */
-export function freeShares(item: BillItem, mine?: BillParticipantItem): number {
-  const shares = itemShares(item)
-  return shares === null ? 1 : Math.max(0, shares - Number(item.claimedQuantity) + Number(mine?.quantity ?? 0))
+/**
+ * What the others have of an item, for a friend's page. Their own part is left out. The bill and their own picks can
+ * arrive a moment apart, so theirs may not be counted yet.
+ */
+export function othersHave(item: BillItem, mine?: BillParticipantItem): { people: number; shares: number } {
+  const people = Math.max(0, item.claimantCount - (mine ? 1 : 0))
+  const shares = itemShares(item) === null ? people : Number(item.claimedQuantity) - (mine ? Number(mine.quantity || 1) : 0)
+  return { people, shares: Math.max(0, shares) }
 }
 
-/** Where a tap on the owner's page waits until it is saved: a person's shares of an item, or how many ways it is split. */
+/** Where a tap waits until it is saved: a person's shares of an item, or how many ways it is split. */
 export const tapKey = (itemId: string, what: string) => `${itemId}:${what}`
 export const WAYS = 'ways'
 
-/** Who has an item, how many ways it is split and how much is left. Taps that are not saved yet already count. */
-export function whoHas(item: BillItem, people: SplitPerson[], taps: Record<string, number> = {}) {
+/**
+ * Who has an item, how many ways it is split and how much is left. Taps that are not saved yet already count.
+ * `others` are shares held by people who are not named here.
+ */
+export function whoHas(item: BillItem, people: ItemPerson[], taps: Record<string, number> = {}, others = 0) {
   const picks: Record<string, number> = {}
   let sharedEqually = itemShares(item) === null
   for (const { id, participant } of people) {
@@ -52,7 +65,7 @@ export function whoHas(item: BillItem, people: SplitPerson[], taps: Record<strin
     const shares = taps[tapKey(item.id, id)] ?? (saved ? Number(saved.quantity || 1) : 0)
     if (shares) picks[id] = shares
   }
-  const taken = Object.values(picks).reduce((sum, shares) => sum + shares, 0)
+  const taken = Object.values(picks).reduce((sum, shares) => sum + shares, others)
   const ways = Math.max(taps[tapKey(item.id, WAYS)] ?? (sharedEqually ? 1 : itemShares(item)!), taken)
   // Something free needs nobody to pay for it.
   return { picks, taken, ways, left: Number(item.lineTotal) ? ways - taken : 0 }

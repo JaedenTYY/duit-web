@@ -37,10 +37,11 @@ import type {
   AddBillItemRequest,
   CreatePaymentQrProfileRequest,
   GuestPicksResponse,
+  PickBillItemRequest,
   UpdateBillItemRequest,
   UpdatePaymentQrProfileRequest,
 } from '@/api/generated/model'
-import { OWNER, tapKey, WAYS } from '@/utils/billShares'
+import { ME, OWNER, tapKey, WAYS } from '@/utils/billShares'
 import { normalizeReceiptUploadError } from '@/utils/receiptFile'
 import { apiFailureMessage, extractApiFailure } from '@/lib/apiError'
 import {
@@ -79,7 +80,7 @@ export const useBillStore = defineStore('bill', () => {
   const loading = ref(false)
   const saving = ref(false)
   const error = ref<string | null>(null)
-  // Shares that were tapped and are not saved yet, by item for a guest and by tapKey for the owner. Pages show these first.
+  // Shares that were tapped and are not saved yet, by tapKey. Pages show these first.
   const taps = ref<Record<string, number>>({})
   let ownerBillFetchGeneration = 0
   let guestBillFetchGeneration = 0
@@ -493,14 +494,39 @@ export const useBillStore = defineStore('bill', () => {
   }
 
   /** One tap, saved by itself: this person now has `shares` of an item, 0 to put it back. */
-  async function pickItem(itemId: string, shares: number): Promise<void> {
+  const pickItem = (itemId: string, shares: number) =>
+    tapPick(itemId, ME, shares, (latest) => ({ shares: latest }))
+
+  /** This person had the item with others, so it is split this many ways. */
+  const splitPick = (itemId: string, ways: number) =>
+    tapPick(itemId, WAYS, ways, (latest) => ({ shares: myShares(itemId), shareCount: latest }))
+
+  function myShares(itemId: string): number {
+    const saved = guestSummary.value?.selectedItems.find((pick) => pick.itemId === itemId)
+    return taps.value[tapKey(itemId, ME)] ?? (saved ? Number(saved.quantity || 1) : 0)
+  }
+
+  // Having an item and splitting it go one after the other, so a split never brings back an item just put back.
+  const lastPick = new Map<string, Promise<unknown>>()
+
+  async function tapPick(
+    itemId: string, what: string, count: number, change: (count: number) => Pick<PickBillItemRequest, 'shares' | 'shareCount'>,
+  ): Promise<void> {
     const shareToken = guestShareToken.value
     const participant = participantToken.value
     if (!shareToken || !participant) return
     error.value = null
-    await saveTap(itemId, shares, async (latest) => {
-      const { data } = await pickBillItemContract(shareToken, { participantToken: participant, itemId, shares: latest })
-      if (isCurrentGuest(shareToken, participant)) applyPicks(data)
+    await saveTap(tapKey(itemId, what), count, async (latest) => {
+      const send = async () => {
+        const body = change(latest)
+        if (body.shareCount && !body.shares) return
+        const { data } = await pickBillItemContract(shareToken, { participantToken: participant, itemId, ...body })
+        if (isCurrentGuest(shareToken, participant)) applyPicks(data)
+      }
+      const before = lastPick.get(itemId)
+      const sending = before ? before.then(send, send) : send()
+      lastPick.set(itemId, sending)
+      await sending.finally(() => { if (lastPick.get(itemId) === sending) lastPick.delete(itemId) })
     }, async (requestError) => {
       if (!isCurrentGuest(shareToken, participant)) return
       showGuestFailure(shareToken, requestError, 'That tap was not saved. Try again.')
@@ -694,7 +720,7 @@ export const useBillStore = defineStore('bill', () => {
     const { code } = extractApiFailure(requestError)
     error.value = guestTerminalState.value?.message ??
       (code === 'ERR_BILL_005' ? "You're not on this split any more. Join again to pick your items."
-        : code === 'ERR_BILL_PAID_ALLOCATION_CONFLICT_409' ? "You're marked as paid, so your items can't change."
+        : code === 'ERR_BILL_PAID_ALLOCATION_CONFLICT_409' ? "This is already paid, so it can't change."
           : billMutationError(requestError, fallback))
   }
 
@@ -755,6 +781,7 @@ export const useBillStore = defineStore('bill', () => {
     recordShare,
     answerPayerQr,
     pickItem,
+    splitPick,
     refreshPicks,
     fetchGuestSummary,
     resetOwnerBill,

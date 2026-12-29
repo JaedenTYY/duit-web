@@ -29,13 +29,13 @@ withDefaults(defineProps<{
 
 <style scoped>
 .payment-qr {
-  padding: 18px;
+  padding: var(--card-pad);
   border-radius: var(--radius-card);
   background: #fff;
 }
 .payment-qr h2 {
-  margin: 0 0 14px;
-  font-size: 16px;
+  margin: 0 0 12px;
+  font-size: 18px;
 }
 .payment-qr p {
   margin: 0;

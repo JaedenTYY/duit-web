@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BillItem, BillParticipant } from '@/types'
-import { freeShares, itemShares, OWNER, sharedByAll, sharedByNobody, splitPeople, whoHas } from './billShares'
+import { itemShares, ME, othersHave, OWNER, sharedByAll, sharedByNobody, splitPeople, whoHas } from './billShares'
 
 const item = (overrides: Partial<BillItem> = {}) =>
   ({ id: 'teh', name: 'Teh Ais', quantity: '3.0000', unitPrice: '4.0000', lineTotal: '12.0000', claimedQuantity: '0.0000', claimantCount: 0, taken: false, ...overrides }) as BillItem
@@ -42,11 +42,14 @@ describe('bill shares', () => {
     expect(sharedByNobody(item(), three)).toEqual({ itemId: 'teh', shares: { owner: 0, aina: 0, ben: 0 } })
   })
 
-  it("leaves someone's own shares free for them to change", () => {
+  it("counts what friends have without naming them, and leaves out someone's own part", () => {
     const mine = { itemId: 'teh', itemName: 'Teh Ais', quantity: '1.0000', allocatedAmount: '4.0000' }
-    expect(freeShares(item({ claimedQuantity: '2.0000' }), mine)).toBe(2)
-    expect(freeShares(item({ claimedQuantity: '3.0000' }))).toBe(0)
-    expect(freeShares(item({ quantity: '1.0000' }))).toBe(1)
+    expect(othersHave(item({ claimedQuantity: '3.0000', claimantCount: 2 }), mine)).toEqual({ people: 1, shares: 2 })
+    // Their pick is saved, but the bill has not counted it yet.
+    expect(othersHave(item({ claimantCount: 0 }), mine)).toEqual({ people: 0, shares: 0 })
+    const dish = item({ quantity: '1.0000', claimantCount: 2 })
+    expect(othersHave(dish)).toEqual({ people: 2, shares: 2 })
+    expect(whoHas(dish, [{ id: ME, name: 'You', realName: 'Mei', tone: 0 }], { 'teh:me': 1 }, 2)).toMatchObject({ ways: 3, left: 0 })
   })
 
   it('lists the owner first and by the same ID, before and after they are on the bill', () => {

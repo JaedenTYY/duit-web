@@ -70,7 +70,7 @@ describe('API contract integration points', () => {
     expectTypeOf<SummaryHeaders>().toHaveProperty('X-Participant-Token').toEqualTypeOf<string>()
     expectTypeOf<UpdateTransactionRequest>().toHaveProperty('expectedVersion').toEqualTypeOf<number>()
     // A tap carries where one item ended up, not a version of the whole bill, so friends never block each other.
-    expectTypeOf<PickBillItemRequest>().toEqualTypeOf<{ participantToken: string; itemId: string; shares: number }>()
+    expectTypeOf<PickBillItemRequest>().toEqualTypeOf<{ participantToken: string; itemId: string; shares: number; shareCount?: number }>()
     expectTypeOf<MarkPaidRequest>().toHaveProperty('amount').toEqualTypeOf<string | undefined>()
   })
 

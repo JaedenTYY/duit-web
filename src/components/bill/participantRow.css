@@ -1,6 +1,6 @@
 .participant-row {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--sunken);
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
 }
 .participant-row:last-child {
   border-bottom: 0;
@@ -30,8 +30,8 @@
 }
 .participant-row h3,
 .participant-row strong {
-  font-size: 16px;
-  line-height: 22px;
+  font-size: 15px;
+  line-height: 20px;
   font-weight: 600;
 }
 /* Lined up with the name, past the initial. */

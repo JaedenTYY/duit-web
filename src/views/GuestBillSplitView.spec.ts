@@ -23,7 +23,7 @@ const zero = '0.0000'
 function bill(currency = 'MYR') {
   return {
     merchantName: 'Mamak', status: 'active', currency, subtotal: '9.0000', taxAmount: zero, serviceCharge: zero,
-    totalAmount: '9.0000', discountAmount: zero, unallocatedTotal: '9.0000', allocationVersion: 1, expiresAt: '2099-01-01T00:00:00Z',
+    totalAmount: '9.0000', discountAmount: zero, lineAdjustment: zero, totalAdjustment: zero, unallocatedTotal: '9.0000', allocationVersion: 1, expiresAt: '2099-01-01T00:00:00Z',
     items: [{ id: 'teh', name: 'Teh tarik', quantity: '1.0000', unitPrice: '9.0000', lineTotal: '9.0000', claimantCount: 0, claimedQuantity: zero, taken: false }],
   }
 }
@@ -108,7 +108,7 @@ describe('GuestBillSplitView', () => {
     expect(links).toEqual([['Friends', { name: 'split-groups' }], ['Continue to Duit', { name: 'dashboard' }]])
   })
 
-  it('takes one share with a tap, more with the stepper, and locks what is taken', async () => {
+  it('takes a dish with one tap, splits it, and locks what is taken', async () => {
     localStorage.setItem('duit_guest_participant_share-1', 'p-1')
     const line = { quantity: '1.0000', unitPrice: '9.0000', lineTotal: '9.0000', claimantCount: 1, claimedQuantity: zero, taken: false }
     const shared = {
@@ -117,29 +117,44 @@ describe('GuestBillSplitView', () => {
         { ...line, id: 'pizza', name: 'Pizza', shareCount: 4, claimedQuantity: '1.0000' },
         { ...line, id: 'cake', name: 'Cake', shareCount: 1, claimedQuantity: '1.0000', taken: true },
         { ...line, id: 'chips', name: 'Chips' },
+        { ...line, id: 'satay', name: 'Satay', claimantCount: 0 },
       ],
     }
     guestApi.getGuestBill.mockResolvedValue({ data: shared })
     guestApi.summary.mockResolvedValue({ data: summary() })
     const { wrapper, press } = await open(false)
-    const row = (name: string) => wrapper.findAll('.guest-item').find(item => item.text().includes(name))!
+    const row = (name: string) => wrapper.findAll('.bill-item').find(item => item.text().includes(name))!
     const done = () => wrapper.findAll('button').find(button => button.text() === 'Done')!
-    expect(row('Pizza').text()).toBe('Pizza3 of 4 leftRM 2.25')
-    expect(row('Cake').text()).toBe('CakeTaken')
-    expect(row('Cake').attributes('disabled')).toBeDefined()
+    expect(row('Pizza').text()).toBe('Pizza3 of 4 leftRM 9.00')
+    expect(row('Cake').text()).toBe('CakeTakenRM 9.00')
+    expect(row('Cake').get('button').attributes('disabled')).toBeDefined()
     expect(row('Chips').text()).toBe('Chips1 person has thisRM 9.00')
+    expect(row('Satay').text()).toBe('SatayRM 9.00')
     expect(done().attributes('disabled')).toBeDefined()
 
     // Shown at once, whatever the connection does.
     guestApi.pickBillItem.mockReturnValue(new Promise(() => undefined))
     await press('Pizza')
-    await wrapper.get('[aria-label="More: shares of Pizza"]').trigger('click')
+    expect(row('Pizza').text()).toContain('2 of 4 left')
+    expect(row('Pizza').text()).toContain('RM 2.25 each')
     await press('Chips')
-    expect(row('Pizza').text()).toContain('RM 2.25 each · 1 left')
-    expect(row('Chips').text()).toBe('ChipsShared by 2RM 4.50')
-    expect(row('Chips').attributes('aria-pressed')).toBe('true')
+    // Two people already have it, so it can't be split fewer ways.
+    expect(row('Chips').text()).toContain('RM 4.50 each')
+    expect(wrapper.get('[aria-label="Fewer: ways to split Chips"]').attributes('disabled')).toBeDefined()
+    await press('Satay')
+    expect(row('Satay').text()).toContain('RM 9.00 each')
+    await wrapper.get('[aria-label="More: ways to split Satay"]').trigger('click')
+    await wrapper.get('[aria-label="More: ways to split Satay"]').trigger('click')
+    expect(row('Satay').text()).toContain('2 of 3 left')
+    expect(row('Satay').text()).toContain('RM 3.00 each')
+    // Only the owner names people and edits the receipt.
+    expect(wrapper.text()).not.toMatch(/Everyone|Edit name or price/)
     expect(wrapper.text()).toContain('Saving…')
     expect(done().attributes('disabled')).toBeUndefined()
+
+    await row('Satay').get('.face-main').trigger('click')
+    expect(row('Satay').get('.face-main').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('[aria-label="More: ways to split Satay"]').attributes('disabled')).toBeDefined()
   })
 
   it('waits for the last tap before going on, and stays when it was not saved', async () => {
@@ -157,7 +172,7 @@ describe('GuestBillSplitView', () => {
     await flushPromises()
     // Said in the bar at the bottom, which is always on screen, and the item now looks taken.
     expect(wrapper.get('.split-total [role="alert"]').text()).toBe('Someone else took that first.')
-    expect(wrapper.get('.guest-item').text()).toBe('Teh tarikTaken')
+    expect(wrapper.get('.bill-item').text()).toBe('Teh tarikTakenRM 9.00')
     expect(wrapper.find('.guest-done').exists()).toBe(false)
 
     guestApi.getGuestPicks.mockResolvedValue(picks())
@@ -199,7 +214,7 @@ describe('GuestBillSplitView', () => {
     guestApi.getGuestPicks.mockResolvedValue(picks(zero, { ...bill(), items: [{ ...bill().items[0], claimantCount: 1, taken: true }] }))
     await observeBill.mock.calls[0]![3]()
     await flushPromises()
-    expect(wrapper.get('.guest-item').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.bill-item-row').attributes('disabled')).toBeDefined()
 
     wrapper.unmount()
     expect((observeBill.mock.calls[0]![2] as AbortSignal).aborted).toBe(true)
@@ -210,7 +225,7 @@ describe('GuestBillSplitView', () => {
     guestApi.summary.mockResolvedValue({ data: { ...summary('9.0000'), isPaid: true } })
     const { wrapper, press } = await open(true)
     expect(wrapper.text()).toContain("You're marked as paid")
-    expect(wrapper.get('.guest-item').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('.bill-item-row').attributes('disabled')).toBeDefined()
 
     billApi.recordSharedBillExpense.mockResolvedValue({ data: { ...summary('9.0000', true), isPaid: true } })
     await press('Add to my expenses')
