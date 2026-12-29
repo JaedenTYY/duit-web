@@ -388,7 +388,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
                 >
               </span>
               <span class="amt">{{
-                formatCurrency(tx.amount, tx.currency)
+                formatCurrency(tx.personalAmount, tx.currency)
               }}</span>
             </RouterLink>
           </div>

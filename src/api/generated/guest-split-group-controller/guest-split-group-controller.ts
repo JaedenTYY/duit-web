@@ -36,7 +36,8 @@ import type {
   ApiResponseSplitGroupResponse,
   GetGuestSplitGroupHeaders,
   JoinBillRequest,
-  JoinSplitGroupHeaders
+  JoinSplitGroupHeaders,
+  ServerSentEventString
 } from '../model';
 
 import { orvalMutator } from '../../../lib/orvalMutator.ts';
@@ -100,6 +101,76 @@ export function useGetGuestSplitGroup<TData = Awaited<ReturnType<typeof getGuest
  ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetGuestSplitGroupQueryOptions(shareToken,headers,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
+ * @summary Hear when something in a shared group changes
+ */
+export const guestSplitGroupEvents = (
+    shareToken: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+
+      return orvalMutator<ServerSentEventString[]>(
+      {url: `/guest/split-groups/${shareToken}/events`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getGuestSplitGroupEventsQueryKey = (shareToken: MaybeRefOrGetter<string>,) => {
+    return [
+    'guest','split-groups',shareToken,'events'
+    ] as const;
+    }
+
+
+export const getGuestSplitGroupEventsQueryOptions = <TData = Awaited<ReturnType<typeof guestSplitGroupEvents>>, TError = ApiError>(shareToken: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof guestSplitGroupEvents>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getGuestSplitGroupEventsQueryKey(shareToken);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof guestSplitGroupEvents>>> = ({ signal }) => guestSplitGroupEvents(shareToken, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(shareToken) !== null && toValue(shareToken) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof guestSplitGroupEvents>>, TError, TData>
+}
+
+export type GuestSplitGroupEventsQueryResult = NonNullable<Awaited<ReturnType<typeof guestSplitGroupEvents>>>
+export type GuestSplitGroupEventsQueryError = ApiError
+
+
+/**
+ * @summary Hear when something in a shared group changes
+ */
+
+export function useGuestSplitGroupEvents<TData = Awaited<ReturnType<typeof guestSplitGroupEvents>>, TError = ApiError>(
+ shareToken: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof guestSplitGroupEvents>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGuestSplitGroupEventsQueryOptions(shareToken,options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

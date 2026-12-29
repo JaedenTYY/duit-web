@@ -35,7 +35,7 @@ function daysAgo(days: number): string {
 
 function expense(id: string, merchantName: string, categoryName: string, amount: string, occurredAt: string): TransactionResponse {
   return {
-    id, merchantName, categoryName, categoryId: categoryName, amount, amountMyr: amount, occurredAt,
+    id, merchantName, categoryName, categoryId: categoryName, amount, amountMyr: amount, personalAmount: amount, occurredAt,
     createdAt: occurredAt, currency: 'MYR', fxRate: '1.000000', source: 'manual', userId: 'sample', version: 0,
   }
 }
@@ -80,9 +80,9 @@ function summary(): MonthlySummaryResponse {
 }
 
 const extraction = (): ReceiptExtractionResponse => ({
-  extractionId: 'sample-receipt', confidence: '0.98', duplicateImageWarning: false, rawOcrText: '',
+  extractionId: 'sample-receipt', confidence: 'high', duplicateImageWarning: false, rawOcrText: '',
   extractedData: {
-    merchantName: PLACE, currency: 'MYR', total: '23.4000', confidence: '0.98',
+    merchantName: PLACE, currency: 'MYR', total: '23.4000', confidence: 'high',
     paymentMethod: 'cash', fieldsNeedingReview: [], date: new Date().toISOString(),
     lineItems: [
       { name: 'Nasi lemak ayam', qty: '1', unitPrice: '12.5000', lineTotal: '12.5000' },
@@ -110,6 +110,7 @@ function group(): SplitGroupResponse {
   })
   return {
     id: 'sample', name: 'Penang Weekend', currency: 'MYR', shareToken: 'sample', status: 'open', unclaimedTotal: '0.0000',
+    payments: [], viewerUnrecordedShare: '0.0000',
     members: [person('you', useAuthStore().user?.fullName ?? 'You', true), person('mei', 'Mei'), person('arjun', 'Arjun')],
     bills: [bill('stay', 'Homestay', '360.0000', 'you'), bill('dinner', 'Laksa dinner', '84.0000', 'mei')],
     balances: [

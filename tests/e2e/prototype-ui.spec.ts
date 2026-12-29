@@ -11,7 +11,7 @@ for (const width of [360, 390, 1280, 1440, 1920]) {
       if (!pathname.startsWith('/api/')) return route.continue()
       const path = pathname.replace(/^\/api/, '')
       const tx = (id: string, merchantName: string, source: string) => ({
-        id, merchantName, source, amount: '23.4000', amountMyr: '23.4000', currency: 'MYR',
+        id, merchantName, source, amount: '23.4000', personalAmount: '23.4000', amountMyr: '23.4000', currency: 'MYR',
         categoryName: 'Food & Drink', occurredAt: '2026-10-14T10:00:00Z', createdAt: '2026-10-14T10:00:00Z',
         fxRate: '1.000000', userId: 'test-user', version: 0,
       })

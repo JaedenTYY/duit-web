@@ -225,9 +225,6 @@ test(`bill owner and guest split lifecycle uses guest idempotency and external s
   refreshActive = true
   await page.goto('/split-bill/bill-1')
   await expect(page.getByRole('button', { name: /^Alex/ })).toBeVisible()
-  await page.getByRole('button', { name: /^You/ }).click()
-  await expect(page.getByRole('button', { name: 'Pick my items' })).toBeVisible()
-  await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('link', { name: 'Payment', exact: true }).click()
   await page.getByRole('button', { name: 'Mark paid' }).click()
   await expect(page.getByText('1 of 1 paid')).toBeVisible()
@@ -515,11 +512,6 @@ test('every split page opens at its top with a Back button that stays on screen'
       }))))
     }
     if (path === '/bills/bill-1') return route.fulfill(ok(ownerBill({ joined: true, selected: true })))
-    if (path === '/guest/bills/share-token-1') return route.fulfill(ok(guestBill()))
-    if (path === '/bills/shared/share-token-1/join') {
-      return route.fulfill(ok({ participantToken: 'participant-token-1', summary: guestSummary() }))
-    }
-    if (path === '/guest/bills/share-token-1/summary') return route.fulfill(ok(guestSummary()))
     return route.fulfill(ok([]))
   })
 
@@ -532,12 +524,6 @@ test('every split page opens at its top with a Back button that stays on screen'
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(page.getByRole('heading', { name: 'Dinner Table' })).not.toBeInViewport()
   await expect(toFriends).toBeInViewport()
-
-  await page.getByRole('button', { name: /^You/ }).click()
-  await page.getByRole('button', { name: 'Pick my items' }).click()
-  await expect(page.getByRole('heading', { name: 'Tap what you had' })).toBeVisible()
-  await page.getByRole('link', { name: 'Back to Bill' }).click()
-  await expect(page).toHaveURL(/\/split-bill\/bill-1$/)
 
   await toFriends.click()
   await expect(page).toHaveURL(/\/friends$/)
@@ -655,6 +641,7 @@ function transaction(overrides: Record<string, unknown> = {}) {
     id: 'tx-1',
     userId: user.id,
     amount: '23.4500',
+    personalAmount: '23.4500',
     currency: 'MYR',
     amountMyr: '23.4500',
     fxRate: '1.000000',

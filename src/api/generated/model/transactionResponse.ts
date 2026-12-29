@@ -23,6 +23,8 @@ export interface TransactionResponse {
   merchantId?: string;
   merchantName?: string;
   occurredAt: string;
+  /** Your own part of amount, in the same currency: friends' shares of a bill you paid are left out. */
+  personalAmount: string;
   similarityScore?: number;
   source: string;
   suggestedCategoryId?: string;

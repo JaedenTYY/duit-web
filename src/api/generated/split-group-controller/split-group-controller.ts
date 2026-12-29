@@ -38,6 +38,9 @@ import type {
   ApiResponseListSplitGroupSummaryResponse,
   ApiResponseSplitGroupResponse,
   CreateSplitGroupRequest,
+  RecordGroupPaymentRequest,
+  RecordGroupSharesRequest,
+  ServerSentEventString,
   SetGroupBillPayerRequest,
   UpdateSplitGroupRequest
 } from '../model';
@@ -168,6 +171,73 @@ const {mutation: mutationOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateSplitGroupMutationOptions(options), queryClient);
+    }
+    /**
+ * Every receipt whose share is not there yet, in one step. Safe to repeat, and works on a closed group.
+ * @summary Add the signed-in member's shares to their expenses
+ */
+export const recordSplitGroupShares = (
+    shareToken: MaybeRefOrGetter<string>,
+    recordGroupSharesRequest: MaybeRefOrGetter<RecordGroupSharesRequest>,
+ signal?: AbortSignal
+) => {
+      shareToken = toValue(shareToken);
+recordGroupSharesRequest = toValue(recordGroupSharesRequest);
+
+      return orvalMutator<ApiResponseSplitGroupResponse>(
+      {url: `/split-groups/shared/${shareToken}/expenses`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: recordGroupSharesRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getRecordSplitGroupSharesMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSplitGroupShares>>, TError,{shareToken: string;data: RecordGroupSharesRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof recordSplitGroupShares>>, TError,{shareToken: string;data: RecordGroupSharesRequest}, TContext> => {
+
+const mutationKey = ['recordSplitGroupShares'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordSplitGroupShares>>, {shareToken: string;data: RecordGroupSharesRequest}> = (props) => {
+          const {shareToken,data} = props ?? {};
+
+          return  recordSplitGroupShares(shareToken,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordSplitGroupSharesMutationResult = NonNullable<Awaited<ReturnType<typeof recordSplitGroupShares>>>
+    export type RecordSplitGroupSharesMutationBody = RecordGroupSharesRequest
+    export type RecordSplitGroupSharesMutationError = ApiError
+
+    /**
+ * @summary Add the signed-in member's shares to their expenses
+ */
+export const useRecordSplitGroupShares = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSplitGroupShares>>, TError,{shareToken: string;data: RecordGroupSharesRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof recordSplitGroupShares>>,
+        TError,
+        {shareToken: string;data: RecordGroupSharesRequest},
+        TContext
+      > => {
+      return useMutation(getRecordSplitGroupSharesMutationOptions(options), queryClient);
     }
     /**
  * Uses the account name. Someone already in the group gets the same member back.
@@ -542,6 +612,76 @@ const {mutation: mutationOptions} = options ?
       return useMutation(getCloseSplitGroupMutationOptions(options), queryClient);
     }
     /**
+ * @summary Hear when something in your group changes
+ */
+export const splitGroupEvents = (
+    id: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return orvalMutator<ServerSentEventString[]>(
+      {url: `/split-groups/${id}/events`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getSplitGroupEventsQueryKey = (id: MaybeRefOrGetter<string>,) => {
+    return [
+    'split-groups',id,'events'
+    ] as const;
+    }
+
+
+export const getSplitGroupEventsQueryOptions = <TData = Awaited<ReturnType<typeof splitGroupEvents>>, TError = ApiError>(id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof splitGroupEvents>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getSplitGroupEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof splitGroupEvents>>> = ({ signal }) => splitGroupEvents(id, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(id) !== null && toValue(id) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof splitGroupEvents>>, TError, TData>
+}
+
+export type SplitGroupEventsQueryResult = NonNullable<Awaited<ReturnType<typeof splitGroupEvents>>>
+export type SplitGroupEventsQueryError = ApiError
+
+
+/**
+ * @summary Hear when something in your group changes
+ */
+
+export function useSplitGroupEvents<TData = Awaited<ReturnType<typeof splitGroupEvents>>, TError = ApiError>(
+ id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof splitGroupEvents>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSplitGroupEventsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
+
+
+
+
+
+
+/**
  * @summary Add someone by name, such as a friend without a phone
  */
 export const addSplitGroupMember = (
@@ -670,6 +810,137 @@ export const useRemoveSplitGroupMember = <TError = ApiError,
         TContext
       > => {
       return useMutation(getRemoveSplitGroupMemberMutationOptions(options), queryClient);
+    }
+    /**
+ * Takes one of the group's current transfers. Works on a closed group too.
+ * @summary Record that one member paid another
+ */
+export const recordSplitGroupPayment = (
+    id: MaybeRefOrGetter<string>,
+    recordGroupPaymentRequest: MaybeRefOrGetter<RecordGroupPaymentRequest>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+recordGroupPaymentRequest = toValue(recordGroupPaymentRequest);
+
+      return orvalMutator<ApiResponseSplitGroupResponse>(
+      {url: `/split-groups/${id}/payments`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: recordGroupPaymentRequest, signal
+    },
+      );
+    }
+
+
+
+
+export const getRecordSplitGroupPaymentMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSplitGroupPayment>>, TError,{id: string;data: RecordGroupPaymentRequest}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof recordSplitGroupPayment>>, TError,{id: string;data: RecordGroupPaymentRequest}, TContext> => {
+
+const mutationKey = ['recordSplitGroupPayment'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordSplitGroupPayment>>, {id: string;data: RecordGroupPaymentRequest}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recordSplitGroupPayment(id,data,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordSplitGroupPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof recordSplitGroupPayment>>>
+    export type RecordSplitGroupPaymentMutationBody = RecordGroupPaymentRequest
+    export type RecordSplitGroupPaymentMutationError = ApiError
+
+    /**
+ * @summary Record that one member paid another
+ */
+export const useRecordSplitGroupPayment = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSplitGroupPayment>>, TError,{id: string;data: RecordGroupPaymentRequest}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof recordSplitGroupPayment>>,
+        TError,
+        {id: string;data: RecordGroupPaymentRequest},
+        TContext
+      > => {
+      return useMutation(getRecordSplitGroupPaymentMutationOptions(options), queryClient);
+    }
+    /**
+ * @summary Undo a recorded payment
+ */
+export const undoSplitGroupPayment = (
+    id: MaybeRefOrGetter<string>,
+    paymentId: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+paymentId = toValue(paymentId);
+
+      return orvalMutator<ApiResponseSplitGroupResponse>(
+      {url: `/split-groups/${id}/payments/${paymentId}`, method: 'DELETE', signal
+    },
+      );
+    }
+
+
+
+
+export const getUndoSplitGroupPaymentMutationOptions = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoSplitGroupPayment>>, TError,{id: string;paymentId: string}, TContext>, }
+): UseMutationOptions<Awaited<ReturnType<typeof undoSplitGroupPayment>>, TError,{id: string;paymentId: string}, TContext> => {
+
+const mutationKey = ['undoSplitGroupPayment'];
+const {mutation: mutationOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoSplitGroupPayment>>, {id: string;paymentId: string}> = (props) => {
+          const {id,paymentId} = props ?? {};
+
+          return  undoSplitGroupPayment(id,paymentId,)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoSplitGroupPaymentMutationResult = NonNullable<Awaited<ReturnType<typeof undoSplitGroupPayment>>>
+
+    export type UndoSplitGroupPaymentMutationError = ApiError
+
+    /**
+ * @summary Undo a recorded payment
+ */
+export const useUndoSplitGroupPayment = <TError = ApiError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoSplitGroupPayment>>, TError,{id: string;paymentId: string}, TContext>, }
+ , queryClient?: QueryClient): UseMutationReturnType<
+        Awaited<ReturnType<typeof undoSplitGroupPayment>>,
+        TError,
+        {id: string;paymentId: string},
+        TContext
+      > => {
+      return useMutation(getUndoSplitGroupPaymentMutationOptions(options), queryClient);
     }
     export const reopenSplitGroup = (
     id: MaybeRefOrGetter<string>,

@@ -9,13 +9,14 @@ import { observeBill } from '@/lib/billLiveUpdates'
 import { qrPictureToDataUrl } from '@/composables/useMyPaymentQr'
 import { sharedByAll, sharedByNobody, type SplitPerson, splitPeople, whoHas } from '@/utils/billShares'
 import { formatCurrency } from '@/utils/currency'
-import { addDecimalStrings, validateFxRateInput } from '@/utils/financialDecimal'
+import { validateFxRateInput } from '@/utils/financialDecimal'
 import { payReminder, shareMessage } from '@/utils/shareMessage'
 import { formatExpiry } from '@/utils/localDateTime'
 import AddPersonSheet from '@/components/bill/AddPersonSheet.vue'
 import BillDiscount from '@/components/bill/BillDiscount.vue'
 import BillItemCard from '@/components/bill/BillItemCard.vue'
 import BillItemSheet from '@/components/bill/BillItemSheet.vue'
+import BillTotals from '@/components/bill/BillTotals.vue'
 import ErrorBanner from '@/components/bill/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/bill/LoadingSkeleton.vue'
 import ParticipantStatusCard from '@/components/bill/ParticipantStatusCard.vue'
@@ -78,7 +79,7 @@ async function openTab(next: Tab) {
 }
 
 const participants = computed(() => currentBill.value?.participants ?? [])
-const people = computed(() => splitPeople(participants.value))
+const people = computed(() => splitPeople(participants.value, authStore.user?.fullName || undefined))
 const you = computed(() => people.value[0]!)
 const payer = computed(
   () => people.value.find((person) => person.id === currentBill.value?.payer?.participantId) ?? you.value
@@ -95,12 +96,6 @@ const owes = (person: SplitPerson) => {
   const creditor = youPaid.value ? 'you' : payer.value.name
   return person === you.value ? `You owe ${creditor}` : `Owes ${creditor}`
 }
-// The receipt can round, or its items can add up to something else than it says.
-const adjustment = computed(() => {
-  const current = currentBill.value
-  return current ? addDecimalStrings([current.lineAdjustment, current.totalAdjustment]) : '0.0000'
-})
-
 const items = computed(() => currentBill.value?.items ?? [])
 const unassigned = computed(() => items.value.filter((item) => whoHas(item, people.value, taps.value).left > 0))
 const anyPicked = computed(() => participants.value.some((participant) => participant.selectedItems.length))
@@ -221,15 +216,6 @@ async function choosePayer(person: SplitPerson) {
   if (person.id === payer.value.id || (await billStore.setPayer(billId.value, participantId))) sheet.value = null
 }
 
-/** The quick list everyone else uses, as the owner's own person on the bill. */
-async function pickMyItems() {
-  const token = currentBill.value?.shareToken
-  if (!token) return
-  await billStore.joinAsUser(token)
-    .then(() => router.push({ name: 'guest-bill-split', params: { shareToken: token } }))
-    .catch(() => undefined)
-}
-
 const reminderNote = ref('')
 async function remind(participantId: string) {
   const participant = participants.value.find((p) => p.id === participantId)
@@ -310,7 +296,7 @@ async function recordMine() {
       >
         Renew guest link
       </button>
-      <nav v-if="!groupId" class="owner-tabs" :style="{ '--at': TAB_KEYS.indexOf(tab) }" aria-label="Bill views">
+      <nav v-if="!groupId" class="owner-tabs" :style="{ '--at': TAB_KEYS.indexOf(tab), '--tabs': TAB_KEYS.length }" aria-label="Bill views">
         <RouterLink
           v-for="(label, key) in TABS"
           :key="key"
@@ -335,7 +321,7 @@ async function recordMine() {
         <ul class="owner-card owner-people" aria-label="People">
           <li v-for="person in shownPeople" :key="person.id">
             <button type="button" @click="showPerson(person)">
-              <PersonAvatar :name="person.name" :tone="person.tone" />
+              <PersonAvatar :name="person.realName" :tone="person.tone" />
               <span>
                 <b>{{ person.name }}</b>
                 <small v-if="person.participant?.isPaid">Paid</small>
@@ -388,14 +374,7 @@ async function recordMine() {
             <button v-if="!isClosed" type="button" class="owner-add" @click="editItem()">
               <span><AppIcon name="plus" /></span>Add an item
             </button>
-            <dl>
-              <div><dt>Subtotal</dt><dd>{{ money(addDecimalStrings(items.map((item) => item.lineTotal))) }}</dd></div>
-              <div v-if="Number(currentBill.taxAmount)"><dt>Tax</dt><dd>{{ money(currentBill.taxAmount) }}</dd></div>
-              <div v-if="Number(currentBill.serviceCharge)"><dt>Service</dt><dd>{{ money(currentBill.serviceCharge) }}</dd></div>
-              <div v-if="Number(adjustment)"><dt>Adjustment</dt><dd>{{ money(adjustment) }}</dd></div>
-              <div v-if="Number(currentBill.discountAmount)"><dt>Discount</dt><dd>{{ money(`-${currentBill.discountAmount}`) }}</dd></div>
-              <div class="owner-total"><dt>Total</dt><dd>{{ money(currentBill.totalAmount) }}</dd></div>
-            </dl>
+            <BillTotals :bill="currentBill" />
             <BillDiscount
               v-if="!isClosed"
               :currency="currentBill.currency"
@@ -420,7 +399,7 @@ async function recordMine() {
 
       <div v-else class="owner-panel">
         <section class="owner-card owner-line">
-          <PersonAvatar :name="payer.name" :tone="payer.tone" />
+          <PersonAvatar :name="payer.realName" :tone="payer.tone" />
           <p>
             <small>Paid by</small>
             <b>{{ payer.name }}</b>
@@ -523,7 +502,7 @@ async function recordMine() {
         <ul class="owner-options">
           <li v-for="person in people" :key="person.id">
             <button type="button" :aria-pressed="person === payer" :disabled="saving" @click="choosePayer(person)">
-              <PersonAvatar :name="person.name" :tone="person.tone" />
+              <PersonAvatar :name="person.realName" :tone="person.tone" />
               <span>
                 <b>{{ person.name }}</b>
                 <small>{{
@@ -581,16 +560,7 @@ async function recordMine() {
           </ul>
           <p v-else>Nothing picked yet.</p>
           <button
-            v-if="shownPerson === you && !isClosed && !isExpired"
-            type="button"
-            class="btn b1"
-            :disabled="saving"
-            @click="pickMyItems"
-          >
-            {{ shownPerson.participant?.selectedItems.length ? 'Change my items' : 'Pick my items' }}
-          </button>
-          <button
-            v-else-if="shownPerson.participant?.removable && !isClosed"
+            v-if="shownPerson.participant?.removable && !isClosed"
             type="button"
             class="btn b2"
             :disabled="saving"
@@ -604,344 +574,4 @@ async function recordMine() {
   </div>
 </template>
 
-<style scoped>
-.owner-pair {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 8px;
-}
-.owner-alert {
-  position: sticky;
-  z-index: 5;
-  top: calc(66px + env(safe-area-inset-top, 0px));
-  background: #fdf1ef;
-}
-.owner-page {
-  max-width: 680px;
-}
-.owner-page > .btn {
-  margin-bottom: 20px;
-}
-.owner-tabs {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  margin-bottom: 20px;
-  padding: 4px;
-  border-radius: calc(var(--radius-btn) + 4px);
-  background: var(--panel);
-}
-.owner-tabs::before {
-  content: '';
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 16px) / 3);
-  border-radius: var(--radius-btn);
-  background: var(--accent);
-  transform: translateX(calc((100% + 4px) * var(--at)));
-  transition: transform 360ms var(--ease-out);
-}
-.owner-tabs a {
-  position: relative;
-  display: grid;
-  place-items: center;
-  height: 44px;
-  border-radius: var(--radius-btn);
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-  transition: color 360ms var(--ease-out);
-}
-.owner-tabs a.on {
-  color: #ffffff;
-}
-.owner-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  animation: rise var(--dur-base) var(--ease-out) backwards;
-}
-.owner-card {
-  margin: 0;
-  padding: 20px;
-  border-radius: var(--radius-card);
-  background: var(--panel);
-  list-style: none;
-}
-.owner-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.owner-line p {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.owner-line b,
-.owner-line small {
-  display: block;
-}
-.owner-line b {
-  font-size: 15px;
-  font-weight: 600;
-}
-.owner-line small,
-.owner-small,
-.owner-note {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 19px;
-}
-.owner-note {
-  margin: 0 4px;
-}
-.owner-left {
-  color: var(--saffron-deep);
-  font-size: 14px;
-  font-weight: 600;
-}
-.owner-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  margin: 8px 0;
-}
-.owner-heading .section-title {
-  margin: 0;
-}
-.owner-people,
-.owner-debts {
-  padding: 0 16px;
-}
-.owner-people li + li {
-  border-top: 1px solid var(--rule);
-}
-.owner-people li > button:not(.owner-add) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 64px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-.owner-people li > button > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
-.owner-people b,
-.owner-people small {
-  display: block;
-}
-.owner-people b {
-  overflow: hidden;
-  font-size: 15px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.owner-people small {
-  color: var(--muted);
-  font-size: 13px;
-}
-.owner-people .num {
-  flex: none;
-  font-size: 15px;
-  font-weight: 600;
-}
-.owner-people li > .owner-text {
-  min-height: 48px;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 600;
-}
-.owner-chevron {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 4px;
-  border: solid var(--muted);
-  border-width: 0 1.75px 1.75px 0;
-  transform: rotate(-45deg);
-}
-.owner-people .owner-people-add {
-  padding: 12px 0;
-}
-/* Something that is not there yet. */
-.owner-add {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 52px;
-  padding: 8px 16px;
-  border: 1.5px dashed var(--rule-strong);
-  border-radius: var(--radius-btn);
-  background: transparent;
-  color: var(--accent);
-  font-size: 15px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.owner-add > span {
-  flex: none;
-  width: 20px;
-  height: 20px;
-}
-.owner-bulk {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.owner-clear {
-  background: var(--panel);
-  color: var(--ink);
-}
-.owner-receipt {
-  padding: 0 0 8px;
-  overflow: hidden;
-}
-.owner-receipt > ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.owner-receipt > .owner-add {
-  width: calc(100% - 32px);
-  margin: 4px 16px 0;
-}
-.owner-receipt dl,
-.owner-receipt > .bill-discount {
-  margin: 16px 16px 0;
-}
-.owner-receipt dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 3px 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-.owner-receipt dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-}
-.owner-receipt dl .owner-total {
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--rule-strong);
-  color: var(--ink);
-  font-size: 17px;
-  font-weight: 600;
-}
-.owner-busy {
-  opacity: 0.5;
-}
-.owner-empty {
-  margin: 0;
-  padding: 20px 0;
-  color: var(--muted);
-  font-size: 14px;
-}
-.owner-pay {
-  display: grid;
-  gap: 12px;
-}
-.owner-pay h2 {
-  font-size: 18px;
-}
-.owner-pay p,
-.owner-form p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 20px;
-}
-.owner-pay .owner-added {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.owner-added svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--accent);
-}
-.owner-form {
-  display: grid;
-  gap: 12px;
-}
-.owner-options,
-.owner-picks {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.owner-options li + li,
-.owner-picks li + li {
-  border-top: 1px solid var(--rule);
-}
-.owner-options button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 68px;
-  padding: 8px 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
-}
-.owner-options button > span:nth-child(2) {
-  flex: 1;
-  min-width: 0;
-}
-.owner-options b,
-.owner-options small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.owner-options b {
-  font-size: 15px;
-  font-weight: 600;
-}
-.owner-options small {
-  color: var(--muted);
-  font-size: 13px;
-}
-.owner-check {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  color: var(--accent);
-}
-.owner-picks li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  font-size: 15px;
-}
-.owner-picks li > :first-child {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-</style>
+<style scoped src="../assets/styles/splitPage.css"></style>

@@ -36,8 +36,9 @@ const activeFilterCount = computed(
     Number(Boolean(filters.value.minAmount || filters.value.maxAmount))
 )
 
-function inRange(amountMyr: string) {
-  const amount = Number(amountMyr)
+/** Compares what the list shows: your own share, in ringgit. */
+function inRange(tx: Transaction) {
+  const amount = Number(tx.amountMyr) * (Number(tx.personalAmount) / Number(tx.amount))
   const min = Number(filters.value.minAmount)
   const max = Number(filters.value.maxAmount)
   return (!filters.value.minAmount || amount >= min) && (!filters.value.maxAmount || amount <= max)
@@ -48,7 +49,7 @@ const visibleTransactions = computed(() =>
     (tx) =>
       (filters.value.source === 'all' || tx.source === filters.value.source) &&
       (filters.value.category === 'all' || tx.categoryName === filters.value.category) &&
-      inRange(tx.amountMyr) &&
+      inRange(tx) &&
       `${tx.merchantName || ''} ${tx.description || ''} ${tx.categoryName || ''}`
         .toLowerCase()
         .includes(search.value.toLowerCase())
@@ -82,7 +83,7 @@ const groupedTransactions = computed(() => {
     items,
     total: items.every((item) => item.currency === items[0]?.currency)
       ? formatCurrency(
-          addDecimalStrings(items.map((item) => item.amount)),
+          addDecimalStrings(items.map((item) => item.personalAmount)),
           items[0]!.currency
         )
       : null,
@@ -291,13 +292,17 @@ async function handleReceiptClose() {
       <p class="detail-amount">
         {{
           formatCurrency(
-            selectedTransaction.amount,
+            selectedTransaction.personalAmount,
             selectedTransaction.currency
           )
         }}
       </p>
 
       <dl class="detail-list">
+        <div v-if="Number(selectedTransaction.personalAmount) !== Number(selectedTransaction.amount)">
+          <dt>Whole bill</dt>
+          <dd>{{ formatCurrency(selectedTransaction.amount, selectedTransaction.currency) }}</dd>
+        </div>
         <div>
           <dt>Category</dt>
           <dd>{{ selectedTransaction.categoryName || 'Uncategorised' }}</dd>

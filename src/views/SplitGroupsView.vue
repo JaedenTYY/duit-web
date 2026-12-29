@@ -201,7 +201,7 @@ onMounted(async () => {
 }
 .group-list {
   margin: 0;
-  padding: 4px 20px;
+  padding: 0 var(--card-pad);
   list-style: none;
 }
 .group-list li + li {
@@ -211,7 +211,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 68px;
+  min-height: var(--row);
+  padding: 12px 0;
   color: inherit;
   text-decoration: none;
 }
@@ -292,8 +293,8 @@ onMounted(async () => {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 64px;
-  padding: 12px 20px;
+  min-height: var(--row);
+  padding: 12px var(--card-pad);
   border: 0;
   color: var(--ink);
   font-size: 15px;

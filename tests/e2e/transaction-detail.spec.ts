@@ -5,6 +5,7 @@ import type { Transaction } from '../../src/types'
 const occurredAt = '2026-07-18T16:15:00Z'
 const base = {
   amount: '349.0150',
+  personalAmount: '349.0150',
   amountMyr: '349.0150',
   currency: 'MYR',
   fxRate: '1.000000',

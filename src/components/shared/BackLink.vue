@@ -5,25 +5,40 @@ defineProps<{ to: RouteLocationRaw; label: string }>()
 </script>
 
 <template>
-  <RouterLink :to="to" class="back-link" :aria-label="`Back to ${label}`">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-    {{ label }}
-  </RouterLink>
+  <div class="back-strip">
+    <RouterLink :to="to" class="back-link" :aria-label="`Back to ${label}`">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+      {{ label }}
+    </RouterLink>
+  </div>
 </template>
 
 <style scoped>
-/* Stays on screen while the page scrolls, clear of the phone's status bar. */
-.back-link {
+/* Stays on screen while the page scrolls, clear of the phone's status bar. The page blurs away under the whole
+   strip, so the button never sits on top of someone's name. */
+.back-strip {
+  --above: calc(10px + env(safe-area-inset-top, 0px));
   position: sticky;
   z-index: 20;
-  top: calc(10px + env(safe-area-inset-top, 0px));
+  top: 0;
+  align-self: stretch;
+  margin: calc(-1 * var(--above)) 0 var(--space-1);
+  padding: var(--above) 0 var(--space-2);
+}
+.back-strip::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+.back-link {
   display: flex;
   align-items: center;
-  align-self: flex-start;
   gap: 4px;
   width: max-content;
   min-height: 48px;
-  margin-bottom: var(--space-3);
   padding: 0 18px 0 12px;
   border-radius: 999px;
   background: var(--panel);

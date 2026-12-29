@@ -8,6 +8,7 @@
 import type { SplitGroupBalanceResponse } from './splitGroupBalanceResponse.ts';
 import type { SplitGroupBillResponse } from './splitGroupBillResponse.ts';
 import type { SplitGroupMemberResponse } from './splitGroupMemberResponse.ts';
+import type { SplitGroupPaymentResponse } from './splitGroupPaymentResponse.ts';
 import type { SplitGroupTransferResponse } from './splitGroupTransferResponse.ts';
 
 export interface SplitGroupResponse {
@@ -19,9 +20,13 @@ export interface SplitGroupResponse {
   id: string;
   members: SplitGroupMemberResponse[];
   name: string;
+  /** What members have already paid each other, oldest first. Transfers leave these out. */
+  payments: SplitGroupPaymentResponse[];
   shareToken: string;
   status: string;
   transfers: SplitGroupTransferResponse[];
   /** Sum of every bill total not yet claimed by anyone. Settle-up ignores it until it is claimed. */
   unclaimedTotal: string;
+  /** The viewer's shares that are not in their own expenses yet. Zero for someone without an account. */
+  viewerUnrecordedShare: string;
 }

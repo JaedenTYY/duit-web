@@ -15,6 +15,12 @@ export interface PickBillItemRequest {
      */
   participantToken: string;
   /**
+     * How many ways to split this item, for someone who has it. Never fewer than the shares people have. Left out, it stays as it is.
+     * @minimum 1
+     * @maximum 100
+     */
+  shareCount?: number;
+  /**
      * How many shares of this item the person has now; 0 puts it back. A single dish is shared equally by everyone who picked it, so there it is 0 or 1.
      * @minimum 0
      * @maximum 100

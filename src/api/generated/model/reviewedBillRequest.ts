@@ -10,6 +10,8 @@ import type { ReviewedBillItem } from './reviewedBillItem.ts';
 export interface ReviewedBillRequest {
   currency: string;
   extractionId: string;
+  /** Group to put the new split in, in the same step. */
+  groupId?: string;
   /**
      * @minItems 1
      * @maxItems 200

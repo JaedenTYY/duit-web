@@ -159,6 +159,7 @@ const sampleTransaction = {
   id: 'tx-user-a',
   userId: 'user-a',
   amount: '99.0000',
+  personalAmount: '99.0000',
   amountMyr: '99.0000',
   currency: 'MYR',
   fxRate: '1.000000',
