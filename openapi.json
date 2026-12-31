@@ -2037,6 +2037,10 @@
             "format" : "date-time",
             "type" : "string"
           },
+          "needsReconnect" : {
+            "description" : "Google ended this access; connect again.",
+            "type" : "boolean"
+          },
           "provider" : {
             "type" : "string"
           },
@@ -2050,7 +2054,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "connected", "provider", "scopes" ],
+        "required" : [ "connected", "needsReconnect", "provider", "scopes" ],
         "type" : "object"
       },
       "GmailSyncResponse" : {

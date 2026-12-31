@@ -79,8 +79,11 @@ const deletionReady = computed(() =>
   !deletionPending.value
 )
 
+// Still true after Google ends the access, so the receipt records can be deleted without reconnecting.
+const gmailLinked = computed(() => gmailStore.status?.connected || gmailStore.status?.needsReconnect)
+
 const gmailDisconnectReady = computed(() =>
-  gmailStore.status?.connected &&
+  gmailLinked.value &&
   !gmailStore.disconnecting &&
   (gmailMode.value === 'retain' || gmailDeletionConfirmed.value)
 )
@@ -296,7 +299,7 @@ async function handleAccountDeletion(): Promise<void> {
         </span>
       </div>
       <p v-if="gmailStore.status?.connected">Duit can only read your mail. It can't send, change or delete your mail.</p>
-      <p v-else>Duit can find the receipts in your email. <RouterLink to="/gmail">Connect Gmail</RouterLink></p>
+      <p v-else>Duit can find the receipts in your email. <RouterLink to="/gmail">{{ gmailStore.status?.needsReconnect ? 'Reconnect Gmail' : 'Connect Gmail' }}</RouterLink></p>
 
       <ApiErrorAlert
         v-if="gmailFailure"
@@ -305,7 +308,7 @@ async function handleAccountDeletion(): Promise<void> {
       />
       <p v-if="gmailStatus" class="privacy-ok" role="status">{{ gmailStatus }}</p>
 
-      <fieldset v-if="gmailStore.status?.connected">
+      <fieldset v-if="gmailLinked">
         <legend>If you disconnect, what should happen to your Gmail receipts?</legend>
         <label class="privacy-option" :class="{ on: gmailMode === 'retain' }">
           <input v-model="gmailMode" type="radio" value="retain">

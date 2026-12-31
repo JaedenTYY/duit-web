@@ -188,6 +188,7 @@ const sampleStatementUpload = {
 
 const sampleGmailStatus = {
   connected: true,
+  needsReconnect: false,
   provider: 'google',
   providerEmail: 'user-a@example.test',
   scopes: [],

@@ -9,6 +9,8 @@
 export interface GmailStatusResponse {
   connected: boolean;
   connectedAt?: string;
+  /** Google ended this access; connect again. */
+  needsReconnect: boolean;
   provider: string;
   providerEmail?: string;
   scopes: string[];
