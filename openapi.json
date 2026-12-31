@@ -551,6 +551,18 @@
         "required" : [ "data", "meta" ],
         "type" : "object"
       },
+      "ApiResponseInsightWeekResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/InsightWeekResponse"
+          },
+          "meta" : {
+            "$ref" : "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required" : [ "data", "meta" ],
+        "type" : "object"
+      },
       "ApiResponseJoinBillResponse" : {
         "properties" : {
           "data" : {
@@ -2420,6 +2432,71 @@
           }
         },
         "required" : [ "amount", "categoryName", "merchantName", "occurredAt" ],
+        "type" : "object"
+      },
+      "InsightWeekCategory" : {
+        "properties" : {
+          "amount" : {
+            "type" : "string"
+          },
+          "categoryName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "categoryName" ],
+        "type" : "object"
+      },
+      "InsightWeekExpense" : {
+        "properties" : {
+          "amount" : {
+            "description" : "Your own share, in ringgit.",
+            "type" : "string"
+          },
+          "categoryName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "uuid",
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "occurredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" : [ "amount", "categoryName", "id", "name", "occurredAt" ],
+        "type" : "object"
+      },
+      "InsightWeekResponse" : {
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "expenses" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InsightWeekExpense"
+            },
+            "type" : "array"
+          },
+          "periodEnd" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "periodStart" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "previousCategories" : {
+            "items" : {
+              "$ref" : "#/components/schemas/InsightWeekCategory"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "currency", "expenses", "periodEnd", "periodStart", "previousCategories" ],
         "type" : "object"
       },
       "JoinBillRequest" : {
@@ -13128,6 +13205,133 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseInsightScheduleStatus"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "410" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Gone"
+          },
+          "413" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Payload Too Large"
+          },
+          "422" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Unprocessable Entity"
+          },
+          "500" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description" : "Service Unavailable"
+          }
+        },
+        "tags" : [ "insight-controller" ]
+      }
+    },
+    "/insights/{id}/week" : {
+      "get" : {
+        "operationId" : "week",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "uuid",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseInsightWeekResponse"
                 }
               }
             },

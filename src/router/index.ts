@@ -89,6 +89,11 @@ const router = createRouter({
       component: () => import('../views/InsightsView.vue')
     },
     {
+      path: '/insights/:id',
+      name: 'insight-week',
+      component: () => import('@/views/InsightWeekView.vue'),
+    },
+    {
       path: '/review',
       name: 'review',
       component: () => import('@/views/ReviewView.vue'),

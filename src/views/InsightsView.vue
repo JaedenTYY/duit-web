@@ -16,7 +16,6 @@ import ErrorBanner from '@/components/shared/ErrorBanner.vue'
 import LoadingSkeleton from '@/components/shared/LoadingSkeleton.vue'
 import WeeklyReviewReveal from '@/components/insights/WeeklyReviewReveal.vue'
 import WeeklyInsightScheduleForm from '@/components/insights/WeeklyInsightScheduleForm.vue'
-import AppIcon from '@/components/shared/AppIcon.vue'
 
 const store = useTransactionStore()
 const insightStore = useInsightStore()
@@ -105,53 +104,41 @@ watch(() => route.hash, focusAlerts)
             :insight="freshInsight"
             :thinking="writing"
           />
+          <RouterLink v-if="freshInsight && !writing" :to="`/insights/${freshInsight.id}`" class="btn b2 insight-open">
+            See your week
+          </RouterLink>
 
           <div v-if="!insightStore.loaded && !insightStore.error">
             <LoadingSkeleton :rows="2" />
           </div>
 
           <div v-else-if="pastInsights.length" class="insight-list stagger">
-            <details
+            <RouterLink
               v-for="insight in pastInsights"
               :key="insight.id"
+              :to="`/insights/${insight.id}`"
               class="insight-entry"
             >
-              <summary>
-                <span>
-                  <strong>{{ insight.content.headline }}</strong>
-                  <small>
-                    {{
-                      new Date(insight.periodStart).toLocaleDateString(
-                        'en-MY',
-                        { day: 'numeric', month: 'short' }
-                      )
-                    }}
-                    –
-                    {{
-                      new Date(insight.periodEnd).toLocaleDateString('en-MY', {
-                        day: 'numeric',
-                        month: 'short',
-                      })
-                    }}
-                  </small>
-                </span>
-                <span class="insight-chevron" aria-hidden="true">›</span>
-              </summary>
-              <div class="insight-body">
-                <p>{{ insight.content.summary }}</p>
-                <p
-                  v-if="insight.content.positiveNote"
-                  class="insight-good"
-                >
-                  <span class="insight-check"><AppIcon name="check" :stroke-width="2.25" /></span>
-                  {{ insight.content.positiveNote }}
-                </p>
-                <p v-if="insight.content.recommendation" class="insight-rec">
-                  <strong>Tip:</strong>
-                  {{ insight.content.recommendation }}
-                </p>
-              </div>
-            </details>
+              <span>
+                <strong>{{ insight.content.headline }}</strong>
+                <small>
+                  {{
+                    new Date(insight.periodStart).toLocaleDateString(
+                      'en-MY',
+                      { day: 'numeric', month: 'short' }
+                    )
+                  }}
+                  –
+                  {{
+                    new Date(insight.periodEnd).toLocaleDateString('en-MY', {
+                      day: 'numeric',
+                      month: 'short',
+                    })
+                  }}
+                </small>
+              </span>
+              <span class="insight-chevron" aria-hidden="true">›</span>
+            </RouterLink>
           </div>
 
           <div
@@ -217,13 +204,6 @@ watch(() => route.hash, focusAlerts)
 </template>
 
 <style scoped>
-.insight-check {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-right: 4px;
-  vertical-align: -3px;
-}
 .insight-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
@@ -278,6 +258,12 @@ watch(() => route.hash, focusAlerts)
 }
 
 .insight-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  min-height: 72px;
+  padding: 14px 0;
   border-bottom: 1px solid #efece5;
 }
 
@@ -285,55 +271,26 @@ watch(() => route.hash, focusAlerts)
   border-bottom: 0;
 }
 
-.insight-entry summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  min-height: 72px;
-  padding: 14px 0;
-  cursor: pointer;
-  list-style: none;
-}
-
-.insight-entry summary::-webkit-details-marker {
-  display: none;
-}
-
-.insight-entry summary span:first-child {
+.insight-entry span:first-child {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
-.insight-entry summary strong {
+.insight-entry strong {
   font-size: 15px;
   font-weight: 600;
   line-height: 20px;
   color: #1c1b19;
 }
 
-.insight-entry summary small {
+.insight-entry small {
   color: #57534c;
   font-size: 12px;
 }
 
-.insight-body {
-  padding: 0 0 18px;
-  color: #57534c;
-  font-size: 14px;
-  line-height: 21px;
-}
-
-.insight-body p {
-  margin: 0 0 10px;
-}
-
-.insight-rec {
-  background: #f7f5f0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  margin-top: 8px;
+.insight-open {
+  margin-bottom: var(--space-4);
 }
 
 .insight-total-card {
@@ -360,11 +317,6 @@ watch(() => route.hash, focusAlerts)
 .insight-chevron {
   color: var(--accent);
   font-size: 20px;
-}
-
-.insight-good {
-  color: #2e7048;
-  font-weight: 500;
 }
 
 @media (max-width: 1079px) {
