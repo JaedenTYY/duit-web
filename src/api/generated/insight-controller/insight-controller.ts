@@ -22,6 +22,7 @@ import type {
 } from '@tanstack/vue-query';
 
 import {
+  computed,
   toValue,
   unref
 } from 'vue';
@@ -33,6 +34,7 @@ import type {
   ApiError,
   ApiResponseInsight,
   ApiResponseInsightScheduleStatus,
+  ApiResponseInsightWeekResponse,
   ApiResponseListInsight,
   InsightSchedulePreference
 } from '../model';
@@ -348,3 +350,61 @@ const {mutation: mutationOptions} = options ?
       > => {
       return useMutation(getSaveScheduleMutationOptions(options), queryClient);
     }
+    export const week = (
+    id: MaybeRefOrGetter<string>,
+ signal?: AbortSignal
+) => {
+      id = toValue(id);
+
+      return orvalMutator<ApiResponseInsightWeekResponse>(
+      {url: `/insights/${id}/week`, method: 'GET', signal
+    },
+      );
+    }
+
+
+
+
+export const getWeekQueryKey = (id: MaybeRefOrGetter<string>,) => {
+    return [
+    'insights',id,'week'
+    ] as const;
+    }
+
+
+export const getWeekQueryOptions = <TData = Awaited<ReturnType<typeof week>>, TError = ApiError>(id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof week>>, TError, TData>>, }
+) => {
+
+const {query: queryOptions} = options ?? {};
+
+  const queryKey =  getWeekQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof week>>> = ({ signal }) => week(id, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: computed(() => toValue(id) !== null && toValue(id) !== undefined), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof week>>, TError, TData>
+}
+
+export type WeekQueryResult = NonNullable<Awaited<ReturnType<typeof week>>>
+export type WeekQueryError = ApiError
+
+
+
+export function useWeek<TData = Awaited<ReturnType<typeof week>>, TError = ApiError>(
+ id: MaybeRefOrGetter<string>, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof week>>, TError, TData>>, }
+ , queryClient?: QueryClient
+ ): UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getWeekQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryReturnType<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = unref(queryOptions).queryKey as DataTag<QueryKey, TData, TError>;
+
+  return query;
+}
