@@ -39,7 +39,7 @@ export const useGmailStore = defineStore('gmail', () => {
       const response = await getGmailStatus()
       if (!isCurrentUserScope(scope)) return
       status.value = response.data
-      if (status.value.connected) await fetchExtractions()
+      if (status.value.connected || status.value.needsReconnect) await fetchExtractions()
     } catch (err: unknown) {
       if (!isCurrentUserScope(scope)) return
       handleError('Failed to load Gmail status', err)
@@ -81,7 +81,7 @@ export const useGmailStore = defineStore('gmail', () => {
       await disconnectGmail(deleteExtractions)
       if (!isCurrentUserScope(scope)) return false
       status.value = status.value
-        ? { ...status.value, connected: false, providerEmail: undefined, connectedAt: undefined, scopes: [] }
+        ? { ...status.value, connected: false, needsReconnect: false, providerEmail: undefined, connectedAt: undefined, scopes: [] }
         : null
       extractions.value = []
       lastSync.value = null
@@ -116,6 +116,12 @@ export const useGmailStore = defineStore('gmail', () => {
         error.value = `Gmail was checked a moment ago. You can check again in ${waitText(failure.retryAfterSeconds)}.`
       } else if (failure?.status === 503) {
         error.value = "Gmail or the receipt reader didn't answer. Receipts already found are saved, and you can try again now."
+      } else if (failure?.status === 422) {
+        // Google may have ended the access. The page then offers a reconnect instead of an error.
+        const latest = await getGmailStatus().catch(() => null)
+        if (!latest || !isCurrentUserScope(scope)) return
+        status.value = latest.data
+        if (latest.data.needsReconnect) error.value = null
       }
     } finally {
       if (isCurrentUserScope(scope)) syncing.value = false

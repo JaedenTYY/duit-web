@@ -6,7 +6,7 @@ const { gmailStore, transactionStore, route, router } = vi.hoisted(() => ({
   route: { query: {} as Record<string, string> },
   router: { replace: vi.fn() },
   gmailStore: {
-    status: { connected: true, provider: 'google', providerEmail: 'user@example.test', scopes: [] },
+    status: { connected: true, needsReconnect: false, provider: 'google', providerEmail: 'user@example.test', scopes: [] },
     extractions: [
       {
         id: 'email-1',
@@ -51,6 +51,7 @@ describe('GmailReceiptsView', () => {
     gmailStore.extractions[0].currency = "MYR"
     gmailStore.confirm.mockResolvedValue(true)
     gmailStore.status.connected = true
+    gmailStore.status.needsReconnect = false
     route.query = {}
   })
 
@@ -65,6 +66,18 @@ describe('GmailReceiptsView', () => {
 
     await wrapper.findAll('button').find((button) => button.text() === 'Connect Gmail')!.trigger('click')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(gmailStore.connect).toHaveBeenCalled()
+  })
+
+  it('asks to reconnect when Google ended the access, and keeps receipts waiting for review', async () => {
+    gmailStore.status.connected = false
+    gmailStore.status.needsReconnect = true
+    const wrapper = mount(GmailReceiptsView, { global: { stubs: { PageHeader: true } } })
+    await flushPromises()
+
+    expect(wrapper.text()).not.toContain('Gmail Connected')
+    expect(wrapper.text()).toContain('Cafe')
+    await wrapper.findAll('button').find((button) => button.text() === 'Reconnect Gmail')!.trigger('click')
     expect(gmailStore.connect).toHaveBeenCalled()
   })
 

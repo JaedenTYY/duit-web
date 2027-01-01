@@ -132,6 +132,20 @@ describe('gmail store generated contract behavior', () => {
     expect(store.lastSync).toBeNull()
   })
 
+  it('offers a reconnect, not an error, when Google has ended the access', async () => {
+    vi.mocked(sync).mockRejectedValueOnce(apiError('ERR_GMAIL_001', 'Gmail connection failed', 422))
+    vi.mocked(status).mockResolvedValue({ data: generatedStatus({ connected: false, needsReconnect: true }), meta: meta() })
+    const store = useGmailStore()
+    store.status = generatedStatus({ connected: true })
+    store.extractions = [generatedExtraction()]
+
+    await store.sync()
+
+    expect(store.status).toMatchObject({ connected: false, needsReconnect: true })
+    expect(store.error).toBeNull()
+    expect(store.extractions).toHaveLength(1)
+  })
+
   it('says plainly when to check again, and that nothing was lost when Google fails', async () => {
     const limited = apiError('ERR_RATE_LIMIT_429', 'Too many requests. Please try again later.', 429)
     limited.response.headers = { 'retry-after': '295' }
@@ -161,6 +175,7 @@ describe('gmail store generated contract behavior', () => {
 function generatedStatus(overrides: Partial<GmailStatusResponse> = {}): GmailStatusResponse {
   return {
     connected: false,
+    needsReconnect: false,
     provider: 'google',
     providerEmail: undefined,
     scopes: [],

@@ -20,6 +20,7 @@ const categoryOverrides = reactive<Record<string, string>>({})
 const exchangeRates = reactive<Record<string, string>>({})
 // The API reports a failed Google connection only through this redirect parameter.
 const connectFailed = ref(route.query.connected === 'false')
+const connectLabel = computed(() => store.status?.needsReconnect ? 'Reconnect Gmail' : 'Connect Gmail')
 
 onMounted(async () => {
   if (route.query.connected) void router.replace({ query: {} })
@@ -116,7 +117,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
           aria-hidden="true"
         ><AppIcon name="mail" /></span>
         <div class="gmail-connection-text">
-          <h2>{{ store.status?.connected ? 'Gmail Connected' : 'Connect Gmail' }}</h2>
+          <h2>{{ store.status?.connected ? 'Gmail Connected' : connectLabel }}</h2>
           <p
             v-if="store.status?.providerEmail"
             class="gmail-account"
@@ -128,6 +129,9 @@ async function confirmExtraction(extraction: EmailExtraction) {
           </p>
           <p v-else-if="store.status?.connected">
             Duit can't change your mail.
+          </p>
+          <p v-else-if="store.status?.needsReconnect">
+            Google ended the last connection.
           </p>
           <p v-else>
             Duit looks for receipts from the last 30 days. It can't change your mail.
@@ -164,7 +168,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
             :disabled="store.connecting"
             @click="connect"
           >
-            {{ store.connecting ? 'Connecting…' : 'Connect Gmail' }}
+            {{ store.connecting ? 'Connecting…' : connectLabel }}
           </button>
         </div>
       </section>
@@ -177,7 +181,7 @@ async function confirmExtraction(extraction: EmailExtraction) {
       </p>
 
       <section
-        v-if="store.status?.connected"
+        v-if="store.status?.connected || store.extractions.length"
         aria-labelledby="gmail-review-title"
       >
         <h2
